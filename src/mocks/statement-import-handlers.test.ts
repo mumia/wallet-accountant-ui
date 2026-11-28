@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import type { components } from "../api/schema.gen";
 import { mockDb } from "../test/server";
 import { mainConnections } from "./db";
 
@@ -10,7 +11,7 @@ import { mainConnections } from "./db";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
 const [ingExport] = mainConnections;
 
-function withColumns(columns: Record<string, { header: string }>) {
+function withColumns(columns: Partial<components["schemas"]["CsvColumns"]>) {
   const state = mockDb.read();
   const accountId = ingExport?.account_id ?? "";
   mockDb.write({
