@@ -90,7 +90,9 @@ export function mappingProblems(mapping: Partial<CsvMapping>): string[] {
     ["credit", columns.credit, layout === "DEBIT_CREDIT"],
     ["Transaction date", columns.transaction_date, false],
     ["Value date", columns.value_date, false],
+    ["payer", columns.payer, false],
     ["payee", columns.payee, false],
+    ["merchant", columns.merchant, false],
     ["bank transaction ID", columns.bank_transaction_id, false],
   ];
   const headers = new Map<string, string>();
