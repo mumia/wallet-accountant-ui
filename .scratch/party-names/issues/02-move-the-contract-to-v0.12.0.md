@@ -42,3 +42,8 @@ Ship the contract move and the rename together. Don't deploy backend v0.12.0 to 
   - **The mock keeps the Party on its Transactions** (`StoredTransaction` in `db.ts`): Accept, the three Transfer legs, a recorded cash Transaction and both its legs, and a reversal all carry it. So a change, a reversal, a replay and a Transfer suggestion's legs answer with it, as the contract says. The Account's Transactions list leaves it out: `AccountTransaction` has none in v0.12.0. The cash-record replay reads it from the stored Transaction instead of keeping its own copy.
   - Tests in `transaction-handlers.test.ts` and `imported-transaction-handlers.test.ts`.
   - `make check` (641 unit tests) and `make e2e` (161) pass.
+- 2026-11-28: brought ticket 03's mock backend part in, after the PR review.
+  - `withColumns` in `statement-import-handlers.test.ts` takes the contract's `CsvColumns`.
+  - **Mapping rules:** `csv-mapping-rules.ts` checks `payer` and `merchant` like every column, in the backend's order.
+  - **Party derivation:** the parser reads the three names into `bank_names` and derives `party` by the contract's rule; Imported transactions and mapping-test rows carry both.
+  - `make check` passes (649 unit tests, e2e included).

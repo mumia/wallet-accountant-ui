@@ -90,20 +90,26 @@ describe("a later import through a mapping with a balance column", () => {
   });
 });
 
-describe("an import through a mapping with a payee column", () => {
-  it("gives each Imported transaction the payee as its party, and none when it's blank", async () => {
-    withColumns({ payee: { header: "Payee" } });
+describe("an import through a mapping with name columns", () => {
+  it("gives each Imported transaction the bank's names and the party derived from them", async () => {
+    withColumns({ payee: { header: "Payee" }, merchant: { header: "Merchant" } });
     const { status } = await upload(
-      ["2026-11-20;Coffee;-3.50;NL-2001;Café Central", "2026-11-21;Tea;-2.00;NL-2002;"],
+      [
+        "2026-11-20;Coffee;-3.50;NL-2001;SUMUP *CAFE LUA;Cafe Lua",
+        "2026-11-21;Tea;-2.00;NL-2002;;",
+      ],
       "1229.00",
-      "Date;Description;Amount;Id;Payee",
+      "Date;Description;Amount;Id;Payee;Merchant",
     );
     expect(status).toBe(201);
     const rows = mockDb.read().importedRows?.[ingExport?.account_id ?? ""] ?? [];
     expect(rows.find((row) => row.bank_transaction_id === "NL-2001")).toMatchObject({
       description: "Coffee",
-      party: "Café Central",
+      party: "Cafe Lua",
+      bank_names: { payee: "SUMUP *CAFE LUA", merchant: "Cafe Lua" },
     });
-    expect(rows.find((row) => row.bank_transaction_id === "NL-2002")).not.toHaveProperty("party");
+    const blank = rows.find((row) => row.bank_transaction_id === "NL-2002");
+    expect(blank).not.toHaveProperty("party");
+    expect(blank).not.toHaveProperty("bank_names");
   });
 });

@@ -9,6 +9,18 @@ import { readRange } from "../lib/csv-sample";
 type CsvMapping = components["schemas"]["CsvMapping"];
 type CsvColumn = components["schemas"]["CsvColumn"];
 type RowError = components["schemas"]["RowError"];
+type BankNames = components["schemas"]["BankNames"];
+
+/**
+ * The row's Other party, by the contract's rule: the merchant; then the payee
+ * for money out (a zero amount included) or the payer for money in; then the
+ * other of the two. The UI's own code never knows this rule: only this mock,
+ * standing in for the backend, does.
+ */
+function partyOf({ payer, payee, merchant }: BankNames, amount: string): string | undefined {
+  const moneyIn = !amount.startsWith("-") && /[1-9]/.test(amount);
+  return merchant ?? (moneyIn ? (payer ?? payee) : (payee ?? payer));
+}
 
 export interface StatementRow {
   /** The line in the file, counted from 1. */
@@ -18,7 +30,10 @@ export interface StatementRow {
   transactionDate: string;
   valueDate?: string;
   description: string;
+  /** Derived from `bankNames` as the backend does it: see `partyOf`. */
   party?: string;
+  /** The names the bank gave, trimmed; absent when all three are blank. */
+  bankNames?: BankNames;
   /** Exact decimal text with the currency's places. */
   amount: string;
   bankTransactionId?: string;
@@ -217,7 +232,13 @@ export function collectStatementFile(
       errors.push({ line, reason: problems.join("; ") });
       continue;
     }
-    const party = cell(columns.payee);
+    const bankNames = Object.fromEntries(
+      (["payer", "payee", "merchant"] as const)
+        .map((name) => [name, cell(columns[name])] as const)
+        .filter(([, value]) => value !== ""),
+    ) as BankNames;
+    const hasNames = Object.keys(bankNames).length > 0;
+    const party = partyOf(bankNames, amount);
     const bankTransactionId = cell(columns.bank_transaction_id);
     rows.push({
       line,
@@ -225,7 +246,8 @@ export function collectStatementFile(
       transactionDate: transactionDate ?? bookingDate,
       ...(valueDate === undefined ? {} : { valueDate }),
       description: cell(columns.description),
-      ...(party === "" ? {} : { party }),
+      ...(party === undefined ? {} : { party }),
+      ...(hasNames ? { bankNames } : {}),
       amount: fromUnits(toUnits(amount, places), places),
       ...(bankTransactionId === "" ? {} : { bankTransactionId }),
       ...(balance === undefined ? {} : { balance }),

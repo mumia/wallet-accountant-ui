@@ -33,3 +33,5 @@ Waits on backend: no. v0.12.0 is pinned by 02.
 [spec.md](../spec.md): stories 5, 7; "The mapping editor: Payer and Merchant (ticket 03)".
 
 ## Comments
+
+- 2026-11-28: **the mock backend part is done, in ticket 02** (PR #72), after its review: `csv-mapping-rules.ts` checks `payer` and `merchant`; the parser reads `bank_names` and derives `party` by the rule above; Imported transactions and mapping-test rows carry both. Tests are in `csv-mapping-rules.test.ts`, `statement-files.test.ts` and `statement-import-handlers.test.ts`. This ticket is left with the Connection editor and its tests.

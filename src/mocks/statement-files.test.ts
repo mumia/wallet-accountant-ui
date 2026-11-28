@@ -181,6 +181,61 @@ describe("the balance column", () => {
   });
 });
 
+describe("the bank's names and the Other party", () => {
+  const mapping = {
+    delimiter: ";",
+    has_header_row: true,
+    date_format: "DD-MM-YYYY",
+    decimal_separator: ".",
+    amount_layout: "SIGNED",
+    columns: {
+      booking_date: { header: "Date" },
+      description: { header: "Text" },
+      amount: { header: "Amount" },
+      payer: { header: "Payer" },
+      payee: { header: "Payee" },
+      merchant: { header: "Merchant" },
+    },
+  } as const;
+  const row = (amount: string, payer: string, payee: string, merchant: string) => {
+    const [read] = collectStatementFile(
+      [
+        "Date;Text;Amount;Payer;Payee;Merchant",
+        `16-11-2026;Row;${amount};${payer};${payee};${merchant}`,
+      ].join("\n"),
+      mapping,
+      2,
+    ).rows;
+    return { party: read?.party, bankNames: read?.bankNames };
+  };
+
+  it("keeps each name, trimmed, and takes the merchant first", () => {
+    expect(row("-3.50", "Me", " SUMUP *CAFE LUA ", "Cafe Lua")).toEqual({
+      party: "Cafe Lua",
+      bankNames: { payer: "Me", payee: "SUMUP *CAFE LUA", merchant: "Cafe Lua" },
+    });
+  });
+
+  it("takes the payee for money out and the payer for money in", () => {
+    expect(row("-3.50", "Me", "Albert Heijn", "").party).toBe("Albert Heijn");
+    expect(row("2500.00", "ACME LDA", "Me", "").party).toBe("ACME LDA");
+  });
+
+  it("falls back to the other of the two", () => {
+    expect(row("-3.50", "Me", "", "").party).toBe("Me");
+    expect(row("2500.00", "", "Me", "").party).toBe("Me");
+  });
+
+  it("counts a zero amount as money out", () => {
+    expect(row("0.00", "ACME LDA", "Albert Heijn", "").party).toBe("Albert Heijn");
+  });
+
+  it("leaves out a blank name, and both when every name is blank", () => {
+    expect(row("-3.50", "", "Albert Heijn", " ").bankNames).toEqual({ payee: "Albert Heijn" });
+    expect(row("-3.50", "", "", "")).toEqual({ party: undefined, bankNames: undefined });
+  });
+});
+
 describe("the file's balance", () => {
   const row = (line: number, amount: string, balance: string) => ({ line, amount, balance });
 

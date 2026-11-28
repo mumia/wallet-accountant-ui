@@ -24,6 +24,7 @@ type Account = components["schemas"]["Account"];
 type Connection = components["schemas"]["Connection"];
 type AccountTransaction = components["schemas"]["AccountTransaction"];
 type MonthProblem = components["schemas"]["MonthProblem"];
+type BankNames = components["schemas"]["BankNames"];
 
 const notFound: Problem = { type: "about:blank", title: "Not Found", status: 404 };
 
@@ -103,6 +104,7 @@ type Read =
         transactionDate: string;
         description: string;
         party?: string;
+        bankNames?: BankNames;
         amount: string;
         id?: string;
       }[];
@@ -223,6 +225,7 @@ function readFile({ state, account, connection }: Found, upload: Upload): Read {
       transactionDate: row.transactionDate,
       description: row.description,
       ...(row.party === undefined ? {} : { party: row.party }),
+      ...(row.bankNames === undefined ? {} : { bankNames: row.bankNames }),
       amount: row.amount,
       ...(row.bankTransactionId === undefined ? {} : { id: row.bankTransactionId }),
     })),
@@ -622,6 +625,7 @@ export function statementImportHandlers(db: MockDb) {
           amount: money(row.amount, currency),
           description: row.description,
           ...(row.party === undefined ? {} : { party: row.party }),
+          ...(row.bankNames === undefined ? {} : { bank_names: row.bankNames }),
           ...(row.id === undefined ? {} : { bank_transaction_id: row.id }),
           ...(resembled === undefined ? {} : { resembles_id: resembled.imported_transaction_id }),
         };
