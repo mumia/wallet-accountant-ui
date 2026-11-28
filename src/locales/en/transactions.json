@@ -84,9 +84,9 @@
     "descriptionField": "Description",
     "descriptionRequired": "Say what it was",
     "descriptionTooLong": "A description has at most 500 characters",
-    "payee": "Payee (optional)",
-    "payeeHelp": "Who was paid, or who paid.",
-    "payeeTooLong": "A payee has at most 200 characters",
+    "party": "Other party (optional)",
+    "partyHelp": "Who was paid, or who paid.",
+    "partyTooLong": "The other party has at most 200 characters",
     "saveAndAddAnother": "Save and add another",
     "save": "Save",
     "saved": "Recorded: {{description}}, {{amount}}"

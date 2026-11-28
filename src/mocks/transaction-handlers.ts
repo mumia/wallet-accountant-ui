@@ -5,14 +5,13 @@
 import { parseExactJson } from "../api/exact-json";
 import type { components, Decimal } from "../api/schema.gen";
 import { categoryDirection } from "./category-direction";
-import type { MockDb, MockState } from "./db";
+import type { MockDb, MockState, StoredTransaction } from "./db";
 import { http, withExactAmounts } from "./http";
 import { monthOf, monthWords } from "./months";
 import { currencyPlaces, fromUnits, toUnits } from "./statement-files";
 import { accountKindDetail, kindRefusedFor } from "./transfer-kinds";
 
 type Problem = components["schemas"]["Problem"];
-type AccountTransaction = components["schemas"]["AccountTransaction"];
 type Account = components["schemas"]["Account"];
 type CashTransactionCreation = components["schemas"]["CashTransactionCreation"];
 
@@ -57,7 +56,7 @@ const invalidTransaction = (detail: string) =>
 const decimalPlaces = (amount: string) => (amount.split(".")[1] ?? "").replace(/0+$/, "").length;
 
 /** The ledger with `transaction` after every one booked on or before its date. */
-function inBookingOrder(ledger: AccountTransaction[], transaction: AccountTransaction) {
+function inBookingOrder(ledger: StoredTransaction[], transaction: StoredTransaction) {
   const at = ledger.findIndex(({ booking_date }) => booking_date > transaction.booking_date);
   return at === -1
     ? [...ledger, transaction]
@@ -66,7 +65,7 @@ function inBookingOrder(ledger: AccountTransaction[], transaction: AccountTransa
 
 interface Reversing {
   account: Account;
-  transaction: AccountTransaction;
+  transaction: StoredTransaction;
 }
 
 /**
@@ -92,9 +91,8 @@ function reverseWithCascade(
   state: MockState,
   householdId: string,
   account: Account,
-  transaction: AccountTransaction,
-):
-  { problem: ReturnType<typeof monthClosed> } | { state: MockState; reversal: AccountTransaction } {
+  transaction: StoredTransaction,
+): { problem: ReturnType<typeof monthClosed> } | { state: MockState; reversal: StoredTransaction } {
   const accounts = state.accounts[householdId] ?? [];
   const self: Reversing = { account, transaction };
   const matchId = transaction.match_id;
@@ -120,7 +118,7 @@ function reverseWithCascade(
     }
   }
 
-  const unmatched = (candidate: AccountTransaction) => {
+  const unmatched = (candidate: StoredTransaction) => {
     if (matchId === undefined || candidate.match_id !== matchId) {
       return candidate;
     }
@@ -137,14 +135,15 @@ function reverseWithCascade(
       ]),
     ),
   };
-  let ownReversal: AccountTransaction | undefined;
+  let ownReversal: StoredTransaction | undefined;
   for (const { account: on, transaction: original } of reversing) {
     const amount = original.amount.amount;
-    const reversal: AccountTransaction = {
+    const reversal: StoredTransaction = {
       transaction_id: crypto.randomUUID(),
       booking_date: original.booking_date,
       transaction_date: original.transaction_date,
       description: original.description,
+      ...(original.party === undefined ? {} : { party: original.party }),
       amount: {
         ...original.amount,
         amount: (amount.startsWith("-") ? amount.slice(1) : `-${amount}`) as typeof amount,
@@ -210,7 +209,7 @@ function findTransaction(
   state: MockState,
   householdId: string,
   transactionId: string,
-): { account: Account; transaction: AccountTransaction } | undefined {
+): { account: Account; transaction: StoredTransaction } | undefined {
   const isMember =
     state.registered && state.households.some(({ household_id }) => household_id === householdId);
   if (!isMember) {
@@ -227,7 +226,7 @@ function findTransaction(
   return undefined;
 }
 
-function isOpeningBalance(state: MockState, householdId: string, transaction: AccountTransaction) {
+function isOpeningBalance(state: MockState, householdId: string, transaction: StoredTransaction) {
   return (state.categories[householdId] ?? []).some(
     ({ category_id, kind, name }) =>
       category_id === transaction.category_id && kind === "INTERNAL" && name === "Opening balance",
@@ -254,7 +253,7 @@ function recordLegs(
   householdId: string,
   account: Account,
   body: CashTransactionCreation,
-): { problem: Problem } | { state: MockState; own: AccountTransaction } {
+): { problem: Problem } | { state: MockState; own: StoredTransaction } {
   const accounts = state.accounts[householdId] ?? [];
   const counterpartId = body.counterpart_account_id;
   if (counterpartId === account.account_id) {
@@ -299,11 +298,12 @@ function recordLegs(
   const amount = body.amount.amount;
   const cashToCash = counterpart.kind === "CASH";
   const matchId = cashToCash ? crypto.randomUUID() : undefined;
-  const leg = (on: Account, other: Account, signed: string): AccountTransaction => ({
+  const leg = (on: Account, other: Account, signed: string): StoredTransaction => ({
     transaction_id: crypto.randomUUID(),
     booking_date: body.date,
     transaction_date: body.date,
     description: body.description,
+    ...(body.party === undefined ? {} : { party: body.party }),
     amount: {
       amount: fromUnits(toUnits(signed, places), places) as Decimal,
       currency: on.currency,
@@ -384,14 +384,10 @@ export function transactionHandlers(db: MockDb) {
         if (account === undefined) {
           return response(404).json(notFound);
         }
-        const respond = async (transaction: AccountTransaction, payee: string | undefined) =>
+        const respond = async (transaction: StoredTransaction) =>
           response.untyped(
             await withExactAmounts(
-              response(201).json({
-                ...transaction,
-                account_id: account.account_id,
-                ...(payee === undefined ? {} : { payee }),
-              }),
+              response(201).json({ ...transaction, account_id: account.account_id }),
             ),
           );
         // A replay with the same Idempotency-Key answers with what it recorded.
@@ -401,7 +397,7 @@ export function transactionHandlers(db: MockDb) {
           ({ transaction_id }) => transaction_id === replayed?.transactionId,
         );
         if (replayed !== undefined && earlier !== undefined) {
-          return respond(earlier, replayed.payee);
+          return respond(earlier);
         }
 
         // The amount is an exact JSON number: read it as text, never as a JS number.
@@ -460,12 +456,11 @@ export function transactionHandlers(db: MockDb) {
                     [key]: {
                       accountId: account.account_id,
                       transactionId: legs.own.transaction_id,
-                      ...(body.payee === undefined ? {} : { payee: body.payee }),
                     },
                   },
                 }),
           });
-          return respond(legs.own, body.payee);
+          return respond(legs.own);
         }
         const categories = state.categories[params.household_id] ?? [];
         const isUncategorised = ({ kind, name }: { kind: string; name: string }) =>
@@ -514,11 +509,12 @@ export function transactionHandlers(db: MockDb) {
         }
 
         const amount = fromUnits(toUnits(body.amount.amount, places), places) as Decimal;
-        const recorded: AccountTransaction = {
+        const recorded: StoredTransaction = {
           transaction_id: crypto.randomUUID(),
           booking_date: body.date,
           transaction_date: body.date,
           description: body.description,
+          ...(body.party === undefined ? {} : { party: body.party }),
           amount: { amount, currency: account.currency },
           category_id: category.category_id,
           category_name: category.name,
@@ -547,15 +543,11 @@ export function transactionHandlers(db: MockDb) {
             : {
                 cashRecords: {
                   ...state.cashRecords,
-                  [key]: {
-                    accountId: account.account_id,
-                    transactionId: recorded.transaction_id,
-                    ...(body.payee === undefined ? {} : { payee: body.payee }),
-                  },
+                  [key]: { accountId: account.account_id, transactionId: recorded.transaction_id },
                 },
               }),
         });
-        return respond(recorded, body.payee);
+        return respond(recorded);
       },
     ),
 

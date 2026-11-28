@@ -539,7 +539,12 @@ export function createHandlers(db: MockDb) {
         );
         const start = Number(query.get("cursor") ?? "0");
         const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
-        const items = all.slice(start, start + limit);
+        // An AccountTransaction has no Other party: only the full Transaction does.
+        const items = all.slice(start, start + limit).map((transaction) => {
+          const listed = { ...transaction };
+          delete listed.party;
+          return listed;
+        });
         const next = start + limit < all.length ? String(start + limit) : undefined;
         return response.untyped(
           await withExactAmounts(

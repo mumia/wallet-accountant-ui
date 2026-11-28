@@ -121,7 +121,9 @@ describe("SampleTable", () => {
       "Amount",
       "Transaction date",
       "Value date",
+      "Payer",
       "Payee",
+      "Merchant",
       "Bank transaction ID",
       "Balance (after the row)",
     ]);

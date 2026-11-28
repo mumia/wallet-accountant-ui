@@ -242,7 +242,8 @@ export function connectionHandlers(db: MockDb) {
           transaction_date: row.transactionDate,
           ...(row.valueDate === undefined ? {} : { value_date: row.valueDate }),
           description: row.description,
-          ...(row.payee === undefined ? {} : { payee: row.payee }),
+          ...(row.party === undefined ? {} : { party: row.party }),
+          ...(row.bankNames === undefined ? {} : { bank_names: row.bankNames }),
           ...(row.bankTransactionId === undefined
             ? {}
             : { bank_transaction_id: row.bankTransactionId }),

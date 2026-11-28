@@ -75,7 +75,8 @@
     "notInFile": "Not in the file",
     "position": "Column {{number}}",
     "positionWithValue": "Column {{number}} ({{value}})",
-    "optional": "{{field}} (optional)"
+    "optional": "{{field}} (optional)",
+    "namesHint": "The Other party is worked out from these: the merchant if there is one, otherwise whoever was paid or who paid."
   },
   "fields": {
     "booking_date": "Booking date",
@@ -85,7 +86,9 @@
     "credit": "Credit (money in)",
     "transaction_date": "Transaction date",
     "value_date": "Value date",
+    "payer": "Payer",
     "payee": "Payee",
+    "merchant": "Merchant",
     "bank_transaction_id": "Bank transaction ID",
     "balance": "Balance (after the row)"
   },
@@ -167,7 +170,7 @@
       "transactionDate": "Transaction date",
       "valueDate": "Value date",
       "description": "Description",
-      "payee": "Payee",
+      "party": "Other party",
       "bankTransactionId": "Bank transaction ID",
       "amount": "Amount",
       "reason": "Reason",

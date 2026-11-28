@@ -793,3 +793,80 @@ describe("Accept both: a pending row on the counterpart", () => {
     expect(await cardRowState(1)).toBe("PENDING");
   });
 });
+
+describe("an Imported transaction's Other party", () => {
+  /** Main's Pending "Bol.com order 4471", −4.20, on 2026-11-18, its Party Bol.com. */
+  const bolRow = "0190f5f2-7c00-7000-8000-000000000506";
+  const card = "0190f5f2-7c00-7000-8000-000000000102";
+  const stored = (accountId: string) => mockDb.read().transactions[accountId] ?? [];
+
+  it("goes onto the Transaction an Accept records", async () => {
+    const { body } = await accept("", bolRow);
+
+    const recorded = stored(main).find(
+      ({ transaction_id }) => transaction_id === (body as ImportedTransaction).transaction_id,
+    );
+    expect(recorded).toMatchObject({ party: "Bol.com" });
+  });
+
+  it("goes onto both legs of a Transfer to cash", async () => {
+    const wallet = await addCash();
+
+    await accept(`{"transfer_account_id":"${wallet}"}`, bolRow);
+
+    expect(
+      stored(main).find(({ counterpart_account_id }) => counterpart_account_id === wallet),
+    ).toMatchObject({ party: "Bol.com" });
+    expect(
+      stored(wallet).find(({ counterpart_account_id }) => counterpart_account_id === main),
+    ).toMatchObject({ party: "Bol.com" });
+  });
+
+  it("stays each row's own when both rows are Accepted", async () => {
+    const state = mockDb.read();
+    mockDb.write({
+      ...state,
+      importedRows: {
+        ...state.importedRows,
+        [card]: [
+          {
+            imported_transaction_id: "0190f5f2-7c00-7000-8000-00000000c001",
+            statement_import_id: "0190f5f2-7c00-7000-8000-00000000c0ff",
+            state: "PENDING",
+            line: 2,
+            booking_date: "2026-11-18",
+            transaction_date: "2026-11-18",
+            amount: { amount: "4.20", currency: "EUR" },
+            description: "Payment",
+            party: "Main account",
+          },
+        ],
+      },
+    });
+
+    await accept(
+      `{"transfer_account_id":"${card}","match_imported_transaction_id":"0190f5f2-7c00-7000-8000-00000000c001"}`,
+      bolRow,
+    );
+
+    expect(
+      stored(main).find(({ counterpart_account_id }) => counterpart_account_id === card),
+    ).toMatchObject({ party: "Bol.com" });
+    expect(
+      stored(card).find(({ counterpart_account_id }) => counterpart_account_id === main),
+    ).toMatchObject({ party: "Main account" });
+  });
+
+  it("is on the In transit legs a Transfer suggestion lists", async () => {
+    const wallet = await addCash();
+    await call(
+      "POST",
+      `/households/${home}/accounts/${wallet}/transactions`,
+      `{"date":"2026-11-18","amount":{"amount":4.20,"currency":"EUR"},"description":"ATM","party":"Bol.com","counterpart_account_id":"${main}"}`,
+    );
+
+    const { body } = await suggestions(wallet, bolRow);
+
+    expect((body as TransferSuggestionList).legs).toMatchObject([{ party: "Bol.com" }]);
+  });
+});

@@ -114,7 +114,7 @@ export interface ReviewTableProps {
 
 /**
  * One section of To review (spec, "To review"): a checkbox labelled from each
- * row (Shift+click selects a range), Booking date, payee and description with
+ * row (Shift+click selects a range), Booking date, Other party and description with
  * the Resembles box, amount, the Category picker (Pending only) and the row's
  * actions. Rows keep the API's order; there is no column sorting.
  */
@@ -225,8 +225,8 @@ export function ReviewTable({
               </TableCell>
               <TableCell className="align-top whitespace-normal">
                 <div className="grid min-w-48 justify-items-start">
-                  <span className="font-medium">{row.payee ?? row.description}</span>
-                  {row.payee !== undefined && (
+                  <span className="font-medium">{row.party ?? row.description}</span>
+                  {row.party !== undefined && (
                     <span className="text-xs text-muted-foreground">{row.description}</span>
                   )}
                   <Resembles row={row} />

@@ -58,7 +58,9 @@ export const columnFields = [
   "credit",
   "transaction_date",
   "value_date",
+  "payer",
   "payee",
+  "merchant",
   "bank_transaction_id",
   "balance",
 ] as const;

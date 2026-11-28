@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import type { components } from "../api/schema.gen";
 import { mockDb } from "../test/server";
 import { mainConnections } from "./db";
 
@@ -10,7 +11,7 @@ import { mainConnections } from "./db";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
 const [ingExport] = mainConnections;
 
-function withBalanceColumn() {
+function withColumns(columns: Partial<components["schemas"]["CsvColumns"]>) {
   const state = mockDb.read();
   const accountId = ingExport?.account_id ?? "";
   mockDb.write({
@@ -23,7 +24,7 @@ function withBalanceColumn() {
               ...connection,
               csv_mapping: {
                 ...connection.csv_mapping,
-                columns: { ...connection.csv_mapping.columns, balance: { header: "Balance" } },
+                columns: { ...connection.csv_mapping.columns, ...columns },
               },
             }
           : connection,
@@ -32,11 +33,19 @@ function withBalanceColumn() {
   });
 }
 
-async function upload(rows: string[], exportBalance: string) {
+function withBalanceColumn() {
+  withColumns({ balance: { header: "Balance" } });
+}
+
+async function upload(
+  rows: string[],
+  exportBalance: string,
+  header = "Date;Description;Amount;Id;Balance",
+) {
   const form = new FormData();
   form.append(
     "file",
-    new Blob([["Date;Description;Amount;Id;Balance", ...rows].join("\n")], { type: "text/csv" }),
+    new Blob([[header, ...rows].join("\n")], { type: "text/csv" }),
     "statement.csv",
   );
   form.append("export_balance", exportBalance);
@@ -78,5 +87,29 @@ describe("a later import through a mapping with a balance column", () => {
       detail:
         "The file's balance can't be worked out, so its Export balance can't be checked: the balance column doesn't add up from one end of the file to the other. Check the CSV mapping's balance column.",
     });
+  });
+});
+
+describe("an import through a mapping with name columns", () => {
+  it("gives each Imported transaction the bank's names and the party derived from them", async () => {
+    withColumns({ payee: { header: "Payee" }, merchant: { header: "Merchant" } });
+    const { status } = await upload(
+      [
+        "2026-11-20;Coffee;-3.50;NL-2001;SUMUP *CAFE LUA;Cafe Lua",
+        "2026-11-21;Tea;-2.00;NL-2002;;",
+      ],
+      "1229.00",
+      "Date;Description;Amount;Id;Payee;Merchant",
+    );
+    expect(status).toBe(201);
+    const rows = mockDb.read().importedRows?.[ingExport?.account_id ?? ""] ?? [];
+    expect(rows.find((row) => row.bank_transaction_id === "NL-2001")).toMatchObject({
+      description: "Coffee",
+      party: "Cafe Lua",
+      bank_names: { payee: "SUMUP *CAFE LUA", merchant: "Cafe Lua" },
+    });
+    const blank = rows.find((row) => row.bank_transaction_id === "NL-2002");
+    expect(blank).not.toHaveProperty("party");
+    expect(blank).not.toHaveProperty("bank_names");
   });
 });

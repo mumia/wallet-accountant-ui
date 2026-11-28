@@ -5,7 +5,7 @@
 // suggestions.go, and internal/ledger/app/transfers.go).
 import type { components, Decimal } from "../api/schema.gen";
 import { categoryDirection } from "./category-direction";
-import type { ImportedRow, MockDb, MockState } from "./db";
+import type { ImportedRow, MockDb, MockState, StoredTransaction } from "./db";
 import { http, withExactAmounts } from "./http";
 import { monthOf, monthWords } from "./months";
 import { currencyPlaces, fromUnits, toUnits } from "./statement-files";
@@ -13,7 +13,6 @@ import { accountKindDetail, kindRefusedFor } from "./transfer-kinds";
 
 type Problem = components["schemas"]["Problem"];
 type ImportedTransaction = components["schemas"]["ImportedTransaction"];
-type AccountTransaction = components["schemas"]["AccountTransaction"];
 type Account = components["schemas"]["Account"];
 type Transaction = components["schemas"]["Transaction"];
 type TransferProblem = components["schemas"]["TransferProblem"];
@@ -269,7 +268,7 @@ function counterpartCheck(
 }
 
 /** A leg on the counterpart that could be the row's other side, the date window aside. */
-const couldMatch = (leg: AccountTransaction, rowAccount: string, row: ImportedRow) =>
+const couldMatch = (leg: StoredTransaction, rowAccount: string, row: ImportedRow) =>
   leg.counterpart_account_id === rowAccount &&
   leg.match_id === undefined &&
   leg.reversed_by_transaction_id === undefined &&
@@ -356,31 +355,34 @@ function bookTransfer(
     category_name: transferCategory.name,
     ...(matchId === undefined ? {} : { match_id: matchId }),
   };
-  const rowLeg: AccountTransaction = {
+  const party = row.party === undefined ? {} : { party: row.party };
+  const rowLeg: StoredTransaction = {
     transaction_id: crypto.randomUUID(),
     booking_date: row.booking_date,
     transaction_date: row.transaction_date,
     description: row.description,
+    ...party,
     amount: row.amount,
     imported_transaction_id: row.imported_transaction_id,
     counterpart_account_id: counterpart.account_id,
     ...against,
   };
   const cashAmount = negate(row.amount.amount, row.amount.currency);
-  const cashLeg: AccountTransaction | undefined =
+  const cashLeg: StoredTransaction | undefined =
     matchLegId === undefined && isCashCounterpart
       ? {
           transaction_id: crypto.randomUUID(),
           booking_date: row.transaction_date,
           transaction_date: row.transaction_date,
           description: row.description,
+          ...party,
           amount: { amount: cashAmount, currency: counterpart.currency },
           counterpart_account_id: rowAccount,
           created_by_transfer: true,
           ...against,
         }
       : undefined;
-  const pairedLeg: AccountTransaction | undefined =
+  const pairedLeg: StoredTransaction | undefined =
     matchRow === undefined
       ? undefined
       : {
@@ -388,6 +390,7 @@ function bookTransfer(
           booking_date: matchRow.booking_date,
           transaction_date: matchRow.transaction_date,
           description: matchRow.description,
+          ...(matchRow.party === undefined ? {} : { party: matchRow.party }),
           amount: matchRow.amount,
           imported_transaction_id: matchRow.imported_transaction_id,
           counterpart_account_id: rowAccount,
@@ -641,11 +644,12 @@ export function importedTransactionHandlers(db: MockDb) {
       if (misdirected !== undefined) {
         return response(422).json(misdirected);
       }
-      const transaction: AccountTransaction = {
+      const transaction: StoredTransaction = {
         transaction_id: crypto.randomUUID(),
         booking_date: row.booking_date,
         transaction_date: row.transaction_date,
         description: row.description,
+        ...(row.party === undefined ? {} : { party: row.party }),
         amount: row.amount,
         category_id: category.category_id,
         category_name: category.name,
@@ -724,6 +728,7 @@ export function importedTransactionHandlers(db: MockDb) {
           booking_date: leg.booking_date,
           transaction_date: leg.transaction_date,
           description: leg.description,
+          ...(leg.party === undefined ? {} : { party: leg.party }),
           category_id: leg.category_id,
           category_name: leg.category_name,
           counterpart_account_id: accountId,

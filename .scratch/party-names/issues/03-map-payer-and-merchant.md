@@ -1,6 +1,6 @@
 # 03: Map the payer and merchant columns
 
-Status: ready-for-agent
+Status: done
 Blocked by: 02
 Waits on backend: no. v0.12.0 is pinned by 02.
 
@@ -22,14 +22,21 @@ Waits on backend: no. v0.12.0 is pinned by 02.
 
 ## Acceptance criteria
 
-- [ ] The editor lists Payer, Payee, Merchant together, with the one hint, and saves and reads them back
-- [ ] Mapping one column to two name fields shows the "also" message
-- [ ] Unit tests: `columnFields` and the duplicate check with the new fields; the mock parser's `bank_names` and `party` for money in, money out, zero, and merchant present
-- [ ] E2e (`connections.spec.ts`): map all three, save, reopen; axe on the editor
-- [ ] `make check` passes
+- [x] The editor lists Payer, Payee, Merchant together, with the one hint, and saves and reads them back
+- [x] Mapping one column to two name fields shows the "also" message
+- [x] Unit tests: `columnFields` and the duplicate check with the new fields; the mock parser's `bank_names` and `party` for money in, money out, zero, and merchant present
+- [x] E2e (`connections.spec.ts`): map all three, save, reopen; axe on the editor
+- [x] `make check` passes
 
 ## Spec
 
 [spec.md](../spec.md): stories 5, 7; "The mapping editor: Payer and Merchant (ticket 03)".
 
 ## Comments
+
+- 2026-11-28: **the mock backend part is done, in ticket 02** (PR #72), after its review: `csv-mapping-rules.ts` checks `payer` and `merchant`; the parser reads `bank_names` and derives `party` by the rule above; Imported transactions and mapping-test rows carry both. Tests are in `csv-mapping-rules.test.ts`, `statement-files.test.ts` and `statement-import-handlers.test.ts`. This ticket is left with the Connection editor and its tests.
+- 2026-11-28: **the Connection editor done too, in ticket 02** (PR #72): its review found that saving a mapping dropped `payer` and `merchant`, and the fix chosen was this ticket's editor work.
+  - `columnFields` has `payer`, `payee`, `merchant` together; the labels, the sample table's picker and the duplicate check follow. The one hint follows Merchant, and each name picker points at it with `aria-describedby`.
+  - A unit test checks `columnFields` against the contract's `CsvColumns` (new `schemaProperties` in `src/test/contract.ts`), so a column the backend adds can't be dropped on save unnoticed again.
+  - E2e "maps the bank's three names, which share one hint, and reads them back": the hint on each picker, axe, the mock's Other party in the mapping test, the duplicate message, save and reopen.
+  - `make check` (653 unit tests) and `make e2e` (162) pass.
