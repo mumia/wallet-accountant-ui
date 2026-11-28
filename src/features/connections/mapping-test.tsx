@@ -1,4 +1,5 @@
 import { CircleAlertIcon, InfoIcon } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormAlert } from "../../components/form-alert";
@@ -81,7 +82,7 @@ function TestResult({ result }: { result: CsvMappingTest }) {
     file_balance_problem,
   } = result;
   const rows = [...first, ...last];
-  const caption = last.length === 0 ? t("test.tableCaption") : t("test.tableCaptionFirstAndLast");
+  const captionId = useId();
   const notShown = readable_row_count - rows.length;
   const has = {
     transactionDate: rows.some((row) => row.transaction_date !== row.booking_date),
@@ -146,17 +147,19 @@ function TestResult({ result }: { result: CsvMappingTest }) {
         </Alert>
       )}
       {first.length > 0 && (
-        <div className="max-w-full rounded-lg border">
+        <div className="max-w-full min-w-0 rounded-lg border">
           {/* With the bank's names it is often wider than the editor, so it scrolls by keyboard too. */}
           <Table
             containerProps={{
               role: "region",
-              "aria-label": caption,
+              "aria-labelledby": captionId,
               tabIndex: 0,
               className: "rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             }}
           >
-            <TableCaption className="sr-only">{caption}</TableCaption>
+            <TableCaption id={captionId} className="sr-only">
+              {last.length === 0 ? t("test.tableCaption") : t("test.tableCaptionFirstAndLast")}
+            </TableCaption>
             <TableHeader>
               <TableRow>
                 <TableHead className="text-right">{t("test.columns.line")}</TableHead>

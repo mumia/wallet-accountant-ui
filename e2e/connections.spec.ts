@@ -216,6 +216,66 @@ test("maps the bank's three names, which share one hint, and reads them back", a
   await expect(select(page, "Merchant (optional)")).toHaveValue("h:Merchant");
 });
 
+test("the bank's names show on the last rows too, and the table scrolls by keyboard", async ({
+  page,
+}) => {
+  // 24 rows with a payee only, then a card payment with all three names.
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto(`${main}/connections/new`);
+  await page.getByLabel("Open a sample file").setInputFiles({
+    name: "card.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Date;Text;Amount;Payer;Payee;Merchant",
+        ...Array.from(
+          { length: 24 },
+          (_, index) =>
+            `${String(index + 1).padStart(2, "0")}-11-2026;Row ${String(index + 1)};-1,00;;Shop ${String(index + 1)};`,
+        ),
+        "25-11-2026;Card payment;-3,50;Me;SUMUP *CAFE LUA;Cafe Lua",
+      ].join("\n"),
+    ),
+  });
+  await pickColumn(page, 1, "Booking date");
+  await pickColumn(page, 2, "Description");
+  await pickColumn(page, 3, "Amount");
+  await pickColumn(page, 4, "Payer");
+  await pickColumn(page, 5, "Payee");
+  await pickColumn(page, 6, "Merchant");
+  await page.getByRole("button", { name: "Read the sample" }).click();
+
+  // Payer and Merchant show because a last row has them; the gap spans every column.
+  const read = page.getByRole("table", { name: "The first and last rows as they will read" });
+  await expect(read.getByRole("row").first()).toHaveText(
+    "LineBooking dateDescriptionOther partyPayerPayeeMerchantAmount",
+  );
+  await expect(read.getByRole("row").nth(1)).toHaveText("2Nov 1, 2026Row 1Shop 1Shop 1-€1.00");
+  await expect(read.getByRole("cell", { name: "⋯ 5 rows not shown" })).toHaveAttribute(
+    "colspan",
+    "8",
+  );
+  await expect(read.getByRole("row").last()).toHaveText(
+    "26Nov 25, 2026Card paymentCafe LuaMeSUMUP *CAFE LUACafe Lua-€3.50",
+  );
+
+  // Too wide for the editor, it scrolls in its own region, which takes focus; the page doesn't.
+  const region = page.getByRole("region", {
+    name: "The first and last rows as they will read",
+  });
+  await expect
+    .poll(() => region.evaluate((element) => element.scrollWidth > element.clientWidth))
+    .toBe(true);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+  await region.focus();
+  await expect(region).toBeFocused();
+  await expectAccessible(page);
+});
+
 test("lines skipped at the bottom leave a bank's footer out", async ({ page }) => {
   await page.goto(`${main}/connections/new`);
   await page.getByLabel("Open a sample file").setInputFiles(footerSample);

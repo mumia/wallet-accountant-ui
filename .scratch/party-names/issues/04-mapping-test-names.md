@@ -26,5 +26,6 @@ In the mapping test's table (`mapping-test.tsx`), for both `rows` and `last_rows
 ## Comments
 
 - 2026-11-28: done. The four name columns follow Description, each shown only when some row has a value. E2e: the Dutch sample (a payee only) shows Other party and Payee; "maps the bank's three names" checks every row's Other party, Payer, Payee and Merchant.
-  - With the bank's names the table is often wider than the editor and scrolls, which axe flagged (`scrollable-region-focusable`). Its scrolling container is now a labelled region that takes focus, via a new `containerProps` on `Table` (`src/components/ui/table.tsx`).
-  - `make check` (653 unit tests, 162 e2e) passes.
+  - With the bank's names the table is often wider than the editor and scrolls, which axe flagged (`scrollable-region-focusable`). Its scrolling container is now a region that takes focus, named by the table's caption (`aria-labelledby`), via a new `containerProps` on `Table` (`src/components/ui/table.tsx`). The wrapper needs `min-w-0`: as a grid item it otherwise grows to the table's width, and the region never scrolls.
+  - E2e "the bank's names show on the last rows too, and the table scrolls by keyboard" (800 px wide): name columns shown because of a last row only, the gap row spanning all 8 columns, the region scrolling while the page doesn't, and axe.
+  - `make check` (653 unit tests, 163 e2e) passes.
