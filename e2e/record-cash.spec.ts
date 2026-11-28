@@ -61,8 +61,8 @@ test("recording spending, income and Uncategorised cash", async ({ page }) => {
   await pickOtherSide(page, "Food › Groceries");
   await date.fill("11/20/2026");
   await sheet.getByRole("textbox", { name: "Description" }).fill("Coffee");
-  await sheet.getByRole("textbox", { name: "Payee (optional)" }).fill("Café Central");
-  await sheet.getByRole("textbox", { name: "Payee (optional)" }).press("Enter");
+  await sheet.getByRole("textbox", { name: "Other party (optional)" }).fill("Café Central");
+  await sheet.getByRole("textbox", { name: "Other party (optional)" }).press("Enter");
 
   await expect(toast(page, "Recorded: Coffee, -€2.50")).toBeVisible();
   // The sheet stays, with the date kept and the rest cleared.

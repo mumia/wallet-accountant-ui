@@ -77,7 +77,7 @@ describe("POST …/accounts/{id}/transactions", () => {
 
     const { status, body } = await record(
       wallet.account_id,
-      `${coffee()},"payee":"Café Central","category_id":"${groceries}"`,
+      `${coffee()},"party":"Café Central","category_id":"${groceries}"`,
     );
 
     expect(status).toBe(201);
@@ -86,7 +86,7 @@ describe("POST …/accounts/{id}/transactions", () => {
       booking_date: today(),
       transaction_date: today(),
       description: "Coffee",
-      payee: "Café Central",
+      party: "Café Central",
       amount: { amount: "-2.50", currency: "EUR" },
       category_id: groceries,
       category_name: "Groceries",

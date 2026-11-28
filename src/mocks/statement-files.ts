@@ -18,7 +18,7 @@ export interface StatementRow {
   transactionDate: string;
   valueDate?: string;
   description: string;
-  payee?: string;
+  party?: string;
   /** Exact decimal text with the currency's places. */
   amount: string;
   bankTransactionId?: string;
@@ -217,7 +217,7 @@ export function collectStatementFile(
       errors.push({ line, reason: problems.join("; ") });
       continue;
     }
-    const payee = cell(columns.payee);
+    const party = cell(columns.payee);
     const bankTransactionId = cell(columns.bank_transaction_id);
     rows.push({
       line,
@@ -225,7 +225,7 @@ export function collectStatementFile(
       transactionDate: transactionDate ?? bookingDate,
       ...(valueDate === undefined ? {} : { valueDate }),
       description: cell(columns.description),
-      ...(payee === "" ? {} : { payee }),
+      ...(party === "" ? {} : { party }),
       amount: fromUnits(toUnits(amount, places), places),
       ...(bankTransactionId === "" ? {} : { bankTransactionId }),
       ...(balance === undefined ? {} : { balance }),

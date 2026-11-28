@@ -384,13 +384,13 @@ export function transactionHandlers(db: MockDb) {
         if (account === undefined) {
           return response(404).json(notFound);
         }
-        const respond = async (transaction: AccountTransaction, payee: string | undefined) =>
+        const respond = async (transaction: AccountTransaction, party: string | undefined) =>
           response.untyped(
             await withExactAmounts(
               response(201).json({
                 ...transaction,
                 account_id: account.account_id,
-                ...(payee === undefined ? {} : { payee }),
+                ...(party === undefined ? {} : { party }),
               }),
             ),
           );
@@ -401,7 +401,7 @@ export function transactionHandlers(db: MockDb) {
           ({ transaction_id }) => transaction_id === replayed?.transactionId,
         );
         if (replayed !== undefined && earlier !== undefined) {
-          return respond(earlier, replayed.payee);
+          return respond(earlier, replayed.party);
         }
 
         // The amount is an exact JSON number: read it as text, never as a JS number.
@@ -460,12 +460,12 @@ export function transactionHandlers(db: MockDb) {
                     [key]: {
                       accountId: account.account_id,
                       transactionId: legs.own.transaction_id,
-                      ...(body.payee === undefined ? {} : { payee: body.payee }),
+                      ...(body.party === undefined ? {} : { party: body.party }),
                     },
                   },
                 }),
           });
-          return respond(legs.own, body.payee);
+          return respond(legs.own, body.party);
         }
         const categories = state.categories[params.household_id] ?? [];
         const isUncategorised = ({ kind, name }: { kind: string; name: string }) =>
@@ -550,12 +550,12 @@ export function transactionHandlers(db: MockDb) {
                   [key]: {
                     accountId: account.account_id,
                     transactionId: recorded.transaction_id,
-                    ...(body.payee === undefined ? {} : { payee: body.payee }),
+                    ...(body.party === undefined ? {} : { party: body.party }),
                   },
                 },
               }),
         });
-        return respond(recorded, body.payee);
+        return respond(recorded, body.party);
       },
     ),
 

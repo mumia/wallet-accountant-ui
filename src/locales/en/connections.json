@@ -167,7 +167,7 @@
       "transactionDate": "Transaction date",
       "valueDate": "Value date",
       "description": "Description",
-      "payee": "Payee",
+      "party": "Other party",
       "bankTransactionId": "Bank transaction ID",
       "amount": "Amount",
       "reason": "Reason",

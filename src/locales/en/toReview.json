@@ -8,7 +8,7 @@
   "suspectedHelp": "Each looks like an earlier row. Keep the ones that really happened twice; Discard the repeats.",
   "columns": {
     "date": "Booking date",
-    "description": "Payee and description",
+    "description": "Other party and description",
     "amount": "Amount",
     "category": "Category",
     "actions": "Actions"

@@ -138,7 +138,7 @@ test("creates a Connection from a sample file, picking columns by clicking", asy
   await expect(page.getByText("3 rows read · The first 3:")).toBeVisible();
   const read = page.getByRole("table", { name: "The first rows as they will read" });
   await expect(read.getByRole("row")).toHaveText([
-    "LineBooking dateDescriptionPayeeBank transaction IDAmount",
+    "LineBooking dateDescriptionOther partyBank transaction IDAmount",
     "2Oct 31, 2026Albert HeijnNL01R-1-€23.40",
     "3Nov 1, 2026SalarisNL02R-2€2,500.00",
     "4Nov 2, 2026KoffieNL03R-3-€3.50",

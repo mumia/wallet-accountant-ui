@@ -146,7 +146,7 @@ function RecordForm({
   const otherSideId = useId();
   const dateId = useId();
   const descriptionId = useId();
-  const payeeId = useId();
+  const partyId = useId();
   const amountRef = useRef<HTMLInputElement>(null);
 
   const currencies = api.useQuery("get", "/currencies");
@@ -207,7 +207,7 @@ function RecordForm({
         .trim()
         .min(1, t("record.descriptionRequired"))
         .max(500, t("record.descriptionTooLong")),
-      payee: z.string().trim().max(200, t("record.payeeTooLong")),
+      party: z.string().trim().max(200, t("record.partyTooLong")),
     })
     // A cash Counterpart takes its leg on the same date, and holds no money
     // before its start date (backend: 422 `invalid-transfer`, `BEFORE_START_DATE`).
@@ -237,7 +237,7 @@ function RecordForm({
       otherSide: null as string | null,
       date: prefill.date ?? range.initial,
       description: prefill.description ?? "",
-      payee: "",
+      party: "",
     },
   });
   const { errors } = form.formState;
@@ -287,7 +287,7 @@ function RecordForm({
                 date: values.date,
                 amount: { amount: values.amount, currency: account.currency },
                 description: values.description,
-                ...(values.payee === "" ? {} : { payee: values.payee }),
+                ...(values.party === "" ? {} : { party: values.party }),
                 ...(values.otherSide === null
                   ? {}
                   : counterpartId === undefined
@@ -327,7 +327,7 @@ function RecordForm({
                   otherSide: null,
                   date: values.date,
                   description: "",
-                  payee: "",
+                  party: "",
                 });
                 setCleared(undefined);
                 amountRef.current?.focus();
@@ -464,18 +464,18 @@ function RecordForm({
             <FieldError id={`${descriptionId}-error`}>{errors.description.message}</FieldError>
           )}
         </Field>
-        <Field data-invalid={errors.payee !== undefined}>
-          <FieldLabel htmlFor={payeeId}>{t("record.payee")}</FieldLabel>
+        <Field data-invalid={errors.party !== undefined}>
+          <FieldLabel htmlFor={partyId}>{t("record.party")}</FieldLabel>
           <Input
-            id={payeeId}
+            id={partyId}
             autoComplete="off"
-            aria-invalid={errors.payee !== undefined}
-            aria-describedby={describedBy(payeeId, errors.payee?.message, `${payeeId}-help`)}
-            {...form.register("payee")}
+            aria-invalid={errors.party !== undefined}
+            aria-describedby={describedBy(partyId, errors.party?.message, `${partyId}-help`)}
+            {...form.register("party")}
           />
-          <FieldDescription id={`${payeeId}-help`}>{t("record.payeeHelp")}</FieldDescription>
-          {errors.payee?.message !== undefined && (
-            <FieldError id={`${payeeId}-error`}>{errors.payee.message}</FieldError>
+          <FieldDescription id={`${partyId}-help`}>{t("record.partyHelp")}</FieldDescription>
+          {errors.party?.message !== undefined && (
+            <FieldError id={`${partyId}-error`}>{errors.party.message}</FieldError>
           )}
         </Field>
         <div className="flex flex-wrap gap-2">

@@ -570,7 +570,7 @@ export interface paths {
      *     that Account's row is Accepted as a Transfer and Matched to it. A
      *     leg whose counterpart is another cash Account records that
      *     Account's leg too, with the opposite amount and the same date,
-     *     description and payee, and confirms the Match between them: the
+     *     description and Party, and confirms the Match between them: the
      *     response is this Account's leg, with its `match_id`. Both
      *     `category_id` and `counterpart_account_id`, a counterpart that is
      *     the Account itself, isn't one of the Household's, or has another
@@ -782,7 +782,7 @@ export interface paths {
      * Accept a pending Imported transaction
      * @description Accepts a pending Imported transaction: a balanced Ledger Transaction
      *     is recorded in the same transaction, with exactly the row's amount,
-     *     dates, description and payee, between the Account and `category_id`.
+     *     dates, description and Party, between the Account and `category_id`.
      *     Without `category_id`, or with the Uncategorised Category, the other
      *     side waits in Uncategorised. The Account's balance and its
      *     Transaction list reflect it immediately. An Imported transaction
@@ -811,7 +811,7 @@ export interface paths {
      *     crypto wallet Account on either side is refused.
      *
      *     A cash counterpart gets the opposite leg, dated on the row's
-     *     Transaction date, with its description and payee, and the two legs
+     *     Transaction date, with its description and Party, and the two legs
      *     are Matched in the same transaction. With `match_transaction_id`, no
      *     cash leg is recorded: the given leg, one the cash Account already
      *     has In transit (see `listTransferSuggestions`), is Matched instead.
@@ -1639,7 +1639,8 @@ export interface components {
      * @description How a bank lays out its statement CSV. Booking date, description and
      *     the amount (one signed column, or debit and credit columns) are
      *     required; Transaction date (defaulting to the Booking date), Value
-     *     date, payee and bank transaction ID are optional. Every field is
+     *     date, the bank's payer, payee and merchant names, and bank
+     *     transaction ID are optional. Every field is
      *     validated together when the mapping is saved, so the properties the
      *     mapping needs are checked there rather than by the schema.
      */
@@ -1727,7 +1728,14 @@ export interface components {
      *     its Export balance against the file. It is read with the mapping's
      *     decimal and thousands separators, within the Account currency's
      *     decimal places, and a row whose balance isn't a number is an
-     *     unreadable row
+     *     unreadable row.
+     *
+     *     `payer`, `payee` and `merchant` are the names the bank puts on a
+     *     row, each optional, in any combination: who paid, who was paid,
+     *     and the shop a card payment was made at. Each is kept as the file
+     *     gave it, trimmed, and the row's Party is derived from them: the
+     *     merchant; then the payee for money out (a zero amount included) or
+     *     the payer for money in; then the other of the two
      */
     CsvColumns: {
       booking_date?: components["schemas"]["CsvColumn"];
@@ -1737,9 +1745,33 @@ export interface components {
       credit?: components["schemas"]["CsvColumn"];
       transaction_date?: components["schemas"]["CsvColumn"];
       value_date?: components["schemas"]["CsvColumn"];
+      payer?: components["schemas"]["CsvColumn"];
       payee?: components["schemas"]["CsvColumn"];
+      merchant?: components["schemas"]["CsvColumn"];
       bank_transaction_id?: components["schemas"]["CsvColumn"];
       balance?: components["schemas"]["CsvColumn"];
+    };
+    /**
+     * @description The names exactly as the bank's file gave them, trimmed; each is
+     *     absent when the file has no such column or the cell is blank, and
+     *     the whole object is absent when all three are
+     */
+    BankNames: {
+      /**
+       * @description Who paid, from the mapping's `payer` column
+       * @example ACME LDA
+       */
+      payer?: string;
+      /**
+       * @description Who was paid, from the mapping's `payee` column
+       * @example SUMUP *CAFE LUA
+       */
+      payee?: string;
+      /**
+       * @description The shop or business, from the mapping's `merchant` column
+       * @example Cafe Lua
+       */
+      merchant?: string;
     };
     /** @description A column, by its name in the header row or by its position counted from 1; exactly one of the two */
     CsvColumn: {
@@ -1847,8 +1879,14 @@ export interface components {
        * @example Coffee
        */
       description: string;
-      /** @description The payee, when the file has one */
-      payee?: string;
+      /**
+       * @description The person or business on the other side, whichever way the
+       *     money moved, derived from `bank_names`: the merchant; then the
+       *     payee for money out or the payer for money in; then the other
+       *     of the two
+       */
+      party?: string;
+      bank_names?: components["schemas"]["BankNames"];
       /** @description The bank's own ID for the row, when the file has one */
       bank_transaction_id?: string;
       amount: components["schemas"]["Money"];
@@ -2271,8 +2309,11 @@ export interface components {
        * @example Coffee
        */
       description: string;
-      /** @description The payee, when known */
-      payee?: string;
+      /**
+       * @description The person or business on the other side of the Transaction,
+       *     whichever way the money moved, when known
+       */
+      party?: string;
       /**
        * Format: uuid
        * @description The Category on the other side of the Transaction
@@ -2330,10 +2371,11 @@ export interface components {
        */
       description: string;
       /**
-       * @description Who was paid, or who paid
+       * @description The person or business on the other side, whichever way the
+       *     money moved
        * @example Café Central
        */
-      payee?: string;
+      party?: string;
       /**
        * Format: uuid
        * @description The Category on the other side, with Accept's Category rules
@@ -2448,8 +2490,14 @@ export interface components {
       amount: components["schemas"]["Money"];
       /** @description The bank's description */
       description: string;
-      /** @description The payee, when the file has one */
-      payee?: string;
+      /**
+       * @description The person or business on the other side, whichever way the
+       *     money moved, derived from `bank_names`: the merchant; then the
+       *     payee for money out or the payer for money in; then the other
+       *     of the two
+       */
+      party?: string;
+      bank_names?: components["schemas"]["BankNames"];
       /** @description The bank's own transaction ID, when the file has one */
       bank_transaction_id?: string;
       /**

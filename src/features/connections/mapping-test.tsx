@@ -85,7 +85,7 @@ function TestResult({ result }: { result: CsvMappingTest }) {
   const has = {
     transactionDate: rows.some((row) => row.transaction_date !== row.booking_date),
     valueDate: rows.some((row) => row.value_date !== undefined),
-    payee: rows.some((row) => row.payee !== undefined),
+    party: rows.some((row) => row.party !== undefined),
     bankTransactionId: rows.some((row) => row.bank_transaction_id !== undefined),
     balance: rows.some((row) => row.balance !== undefined),
   };
@@ -100,7 +100,7 @@ function TestResult({ result }: { result: CsvMappingTest }) {
         <TableCell>{row.value_date === undefined ? "" : mediumDate(row.value_date)}</TableCell>
       )}
       <TableCell>{row.description}</TableCell>
-      {has.payee && <TableCell>{row.payee ?? ""}</TableCell>}
+      {has.party && <TableCell>{row.party ?? ""}</TableCell>}
       {has.bankTransactionId && <TableCell>{row.bank_transaction_id ?? ""}</TableCell>}
       <TableCell className="tabular text-right">{formatMoney(row.amount)}</TableCell>
       {has.balance && (
@@ -151,7 +151,7 @@ function TestResult({ result }: { result: CsvMappingTest }) {
                 {has.transactionDate && <TableHead>{t("test.columns.transactionDate")}</TableHead>}
                 {has.valueDate && <TableHead>{t("test.columns.valueDate")}</TableHead>}
                 <TableHead>{t("test.columns.description")}</TableHead>
-                {has.payee && <TableHead>{t("test.columns.payee")}</TableHead>}
+                {has.party && <TableHead>{t("test.columns.party")}</TableHead>}
                 {has.bankTransactionId && (
                   <TableHead>{t("test.columns.bankTransactionId")}</TableHead>
                 )}

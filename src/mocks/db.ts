@@ -79,7 +79,7 @@ export interface MockState {
    * The Transaction each recorded cash Transaction's Idempotency-Key recorded,
    * by key, so a replay answers with it again.
    */
-  cashRecords?: Record<string, { accountId: string; transactionId: string; payee?: string }>;
+  cashRecords?: Record<string, { accountId: string; transactionId: string; party?: string }>;
   /**
    * The next `remaining` requests whose path ends with `pathEnd` (and that use
    * `method`, when given) fail with a 503.
@@ -578,11 +578,11 @@ export const mainImportedRows: ImportedRow[] = [
   }),
   importedRow(4, "2026-11-14", "Shell Station 42", "-38.50", {
     state: "SUSPECTED_DUPLICATE",
-    payee: "Shell",
+    party: "Shell",
     resembles_id: "0190f5f2-7c00-7000-8000-000000000503",
   }),
   importedRow(5, "2026-11-17", "Jumbo", "-12.35", { transaction_date: "2026-11-16" }),
-  importedRow(6, "2026-11-18", "Bol.com order 4471", "-4.20", { payee: "Bol.com" }),
+  importedRow(6, "2026-11-18", "Bol.com order 4471", "-4.20", { party: "Bol.com" }),
   importedRow(7, "2026-11-19", "Café de Jaren", "-18.00"),
   importedRow(8, "2026-11-20", "NS Reizigers", "-6.40"),
   importedRow(9, "2026-11-20", "Tikkie from Sam", "15.00"),
