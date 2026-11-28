@@ -1,6 +1,6 @@
 # 04: Accept as a Transfer to a bank or card Account
 
-Status: claimed
+Status: done
 Blocked by: 03
 Waits on backend: no. v0.11.0 is pinned by 02.
 
@@ -26,12 +26,12 @@ Waits on backend: no. v0.11.0 is pinned by 02.
 
 ## Acceptance criteria
 
-- [ ] The picker's Transfer group, as above, unit-tested (kinds, currency, cash start dates, order)
-- [ ] The Accept flow and dialog wording, as above
-- [ ] Mock suggestions: In transit legs on any eligible counterpart (cash, bank or card)
-- [ ] Mock Accept with a bank or card counterpart: records only the row's leg, In transit; `match_transaction_id` Matches a statement leg; no start-date check
-- [ ] E2e: Accepted alone with the In transit toast and leg; a suggested leg picked, both legs Matched; Accept alone despite a suggestion; a card started after the row is offered; axe on the dialog
-- [ ] The cash flow's e2e still passes with the new title
+- [x] The picker's Transfer group, as above, unit-tested (kinds, currency, cash start dates, order)
+- [x] The Accept flow and dialog wording, as above
+- [x] Mock suggestions: In transit legs on any eligible counterpart (cash, bank or card)
+- [x] Mock Accept with a bank or card counterpart: records only the row's leg, In transit; `match_transaction_id` Matches a statement leg; no start-date check
+- [x] E2e: Accepted alone with the In transit toast and leg; a suggested leg picked, both legs Matched; Accept alone despite a suggestion; a card started after the row is offered; axe on the dialog
+- [x] The cash flow's e2e still passes with the new title
 
 ## Spec
 
@@ -46,4 +46,5 @@ Waits on backend: no. v0.11.0 is pinned by 02.
   - **Mock:** `counterpartCheck` replaces `cashCounterpart`; `bookTransfer` records only the row's leg for a bank or card counterpart, with no month or start-date check, and Matches a given leg on any counterpart. Suggestions look on cash, bank and card Accounts. `COUNTERPART_NOT_CASH` is gone.
   - **Tests:** mock unit tests for a bank or card counterpart (alone, Matching with no date window, suggestions, no start-date check); the cash e2e follows the new title and order; new `e2e/statement-transfer.spec.ts` (Accept alone, Match the card's leg, Accept alone despite a suggestion, a card started after the row).
   - Docker stopped responding while this was written, so the PR opened before any check had run; results follow on the PR.
+- 2026-11-28: the first `make check` failed 3 of the new e2e tests: Main's seed has other Café de Jaren Transactions, so the locator matched four rows. Fixed by finding the leg by the Transfer it names (`f9d508b`). Then `make check` passed: lint, typecheck, 618 unit tests, build, audit, the contract check against v0.11.0, 157 of 157 e2e, and the image test. PR #67.
 
