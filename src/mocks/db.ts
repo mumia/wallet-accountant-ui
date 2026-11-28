@@ -24,6 +24,13 @@ export type ImportedRow = Omit<ImportedTransaction, "resembles" | "account_id"> 
   resembles_id?: string;
 };
 
+/**
+ * A stored Transaction: as the Account's Transactions list it, plus its Other
+ * party, which only the full Transaction (a change, a reversal, a Transfer
+ * suggestion's legs) answers with.
+ */
+export type StoredTransaction = AccountTransaction & { party?: string };
+
 export interface MonthClose {
   statement_balance: components["schemas"]["Money"];
   closed_at: string;
@@ -57,7 +64,7 @@ export interface MockState {
   /** Each Household's Categories, by Household ID, flat with `parent_id`. */
   categories: Record<string, Category[]>;
   /** Each Account's Transactions, by Account ID, in Booking date order. */
-  transactions: Record<string, AccountTransaction[]>;
+  transactions: Record<string, StoredTransaction[]>;
   /** Each Connection's Statement imports, by Connection ID, in the order recorded. */
   statementImports?: Record<string, StatementImport[]>;
   /** The fingerprint of each Statement import's file, by Statement import ID. */
@@ -79,7 +86,7 @@ export interface MockState {
    * The Transaction each recorded cash Transaction's Idempotency-Key recorded,
    * by key, so a replay answers with it again.
    */
-  cashRecords?: Record<string, { accountId: string; transactionId: string; party?: string }>;
+  cashRecords?: Record<string, { accountId: string; transactionId: string }>;
   /**
    * The next `remaining` requests whose path ends with `pathEnd` (and that use
    * `method`, when given) fail with a 503.

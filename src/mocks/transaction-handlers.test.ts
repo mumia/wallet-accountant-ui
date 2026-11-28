@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseExactJson } from "../api/exact-json";
 import type { components } from "../api/schema.gen";
+import { mockDb } from "../test/server";
 
 const api = "http://localhost/api";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
@@ -486,5 +487,61 @@ describe("Transfer legs", () => {
       type: "/problems/transfer-leg",
       detail: "A Transfer leg's other side is always the Account transfer Category.",
     });
+  });
+});
+
+describe("a cash Transaction's Other party", () => {
+  const withCafe = (fields: string) => `${fields},"party":"Café Central"`;
+
+  it("is kept: a replay, a change and a reversal answer it", async () => {
+    const wallet = await addWallet();
+    const key = crypto.randomUUID();
+    const { body } = await record(wallet.account_id, withCafe(coffee()), key);
+    const recorded = body as Transaction;
+
+    const replayed = await record(wallet.account_id, withCafe(coffee()), key);
+    const changed = await call(
+      "PATCH",
+      `/households/${home}/transactions/${recorded.transaction_id}`,
+      `{"category_id":"${await categoryId("Groceries")}"}`,
+    );
+    const reversed = await call(
+      "POST",
+      `/households/${home}/transactions/${recorded.transaction_id}/reverse`,
+    );
+
+    expect(replayed.body).toMatchObject({ party: "Café Central" });
+    expect(changed.body).toMatchObject({ party: "Café Central" });
+    expect(reversed.status).toBe(201);
+    expect(reversed.body).toMatchObject({ party: "Café Central" });
+  });
+
+  it("is on both legs of a cash ↔ cash Transfer", async () => {
+    const wallet = await addWallet();
+    const purse = await addWallet(today(), "Purse");
+
+    const { body } = await record(
+      wallet.account_id,
+      withCafe(
+        `"date":"${today()}","amount":{"amount":-15,"currency":"EUR"},"description":"ATM","counterpart_account_id":"${purse.account_id}"`,
+      ),
+    );
+
+    expect(body).toMatchObject({ party: "Café Central" });
+    const theirs = mockDb
+      .read()
+      .transactions[purse.account_id]?.find(
+        ({ counterpart_account_id }) => counterpart_account_id === wallet.account_id,
+      );
+    expect(theirs).toMatchObject({ party: "Café Central" });
+  });
+
+  it("is left out of the Account's Transactions, which have no Other party", async () => {
+    const wallet = await addWallet();
+    await record(wallet.account_id, withCafe(coffee()));
+
+    const listed = await transactionsOf(wallet.account_id);
+
+    expect(listed.find(({ description }) => description === "Coffee")).not.toHaveProperty("party");
   });
 });

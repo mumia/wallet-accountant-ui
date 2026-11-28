@@ -38,3 +38,7 @@ Ship the contract move and the rename together. Don't deploy backend v0.12.0 to 
   - **Glossary:** `CONTEXT.md` defines "Other party" as the screen label for the backend's Party.
   - Left for ticket 03: the editor drops `payer` and `merchant` from a mapping on save, because `columnFields` doesn't list them yet.
   - `make check` passes (634 unit tests).
+- 2026-11-28: fixed after the PR review.
+  - **The mock keeps the Party on its Transactions** (`StoredTransaction` in `db.ts`): Accept, the three Transfer legs, a recorded cash Transaction and both its legs, and a reversal all carry it. So a change, a reversal, a replay and a Transfer suggestion's legs answer with it, as the contract says. The Account's Transactions list leaves it out: `AccountTransaction` has none in v0.12.0. The cash-record replay reads it from the stored Transaction instead of keeping its own copy.
+  - Tests in `transaction-handlers.test.ts` and `imported-transaction-handlers.test.ts`.
+  - `make check` (641 unit tests) and `make e2e` (161) pass.
