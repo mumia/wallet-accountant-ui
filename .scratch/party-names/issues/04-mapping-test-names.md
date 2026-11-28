@@ -1,6 +1,6 @@
 # 04: Show the Other party and bank names in the mapping test
 
-Status: ready-for-agent
+Status: done
 Blocked by: 03
 Waits on backend: no. v0.12.0 is pinned by 02.
 
@@ -15,12 +15,16 @@ In the mapping test's table (`mapping-test.tsx`), for both `rows` and `last_rows
 
 ## Acceptance criteria
 
-- [ ] The columns, order and headers above
-- [ ] E2e: a file with payer, payee and merchant columns shows all four name columns with the merchant as the Other party on a card row; a file with only a payee shows Other party and Payee
-- [ ] `make check` passes
+- [x] The columns, order and headers above
+- [x] E2e: a file with payer, payee and merchant columns shows all four name columns with the merchant as the Other party on a card row; a file with only a payee shows Other party and Payee
+- [x] `make check` passes
 
 ## Spec
 
 [spec.md](../spec.md): story 6; "The mapping test's columns (ticket 04)".
 
 ## Comments
+
+- 2026-11-28: done. The four name columns follow Description, each shown only when some row has a value. E2e: the Dutch sample (a payee only) shows Other party and Payee; "maps the bank's three names" checks every row's Other party, Payer, Payee and Merchant.
+  - With the bank's names the table is often wider than the editor and scrolls, which axe flagged (`scrollable-region-focusable`). Its scrolling container is now a labelled region that takes focus, via a new `containerProps` on `Table` (`src/components/ui/table.tsx`).
+  - `make check` (653 unit tests, 162 e2e) passes.

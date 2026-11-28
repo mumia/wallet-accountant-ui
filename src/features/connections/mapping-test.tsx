@@ -81,11 +81,15 @@ function TestResult({ result }: { result: CsvMappingTest }) {
     file_balance_problem,
   } = result;
   const rows = [...first, ...last];
+  const caption = last.length === 0 ? t("test.tableCaption") : t("test.tableCaptionFirstAndLast");
   const notShown = readable_row_count - rows.length;
   const has = {
     transactionDate: rows.some((row) => row.transaction_date !== row.booking_date),
     valueDate: rows.some((row) => row.value_date !== undefined),
     party: rows.some((row) => row.party !== undefined),
+    payer: rows.some((row) => row.bank_names?.payer !== undefined),
+    payee: rows.some((row) => row.bank_names?.payee !== undefined),
+    merchant: rows.some((row) => row.bank_names?.merchant !== undefined),
     bankTransactionId: rows.some((row) => row.bank_transaction_id !== undefined),
     balance: rows.some((row) => row.balance !== undefined),
   };
@@ -101,6 +105,9 @@ function TestResult({ result }: { result: CsvMappingTest }) {
       )}
       <TableCell>{row.description}</TableCell>
       {has.party && <TableCell>{row.party ?? ""}</TableCell>}
+      {has.payer && <TableCell>{row.bank_names?.payer ?? ""}</TableCell>}
+      {has.payee && <TableCell>{row.bank_names?.payee ?? ""}</TableCell>}
+      {has.merchant && <TableCell>{row.bank_names?.merchant ?? ""}</TableCell>}
       {has.bankTransactionId && <TableCell>{row.bank_transaction_id ?? ""}</TableCell>}
       <TableCell className="tabular text-right">{formatMoney(row.amount)}</TableCell>
       {has.balance && (
@@ -139,11 +146,17 @@ function TestResult({ result }: { result: CsvMappingTest }) {
         </Alert>
       )}
       {first.length > 0 && (
-        <div className="max-w-full overflow-x-auto rounded-lg border">
-          <Table>
-            <TableCaption className="sr-only">
-              {last.length === 0 ? t("test.tableCaption") : t("test.tableCaptionFirstAndLast")}
-            </TableCaption>
+        <div className="max-w-full rounded-lg border">
+          {/* With the bank's names it is often wider than the editor, so it scrolls by keyboard too. */}
+          <Table
+            containerProps={{
+              role: "region",
+              "aria-label": caption,
+              tabIndex: 0,
+              className: "rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            }}
+          >
+            <TableCaption className="sr-only">{caption}</TableCaption>
             <TableHeader>
               <TableRow>
                 <TableHead className="text-right">{t("test.columns.line")}</TableHead>
@@ -152,6 +165,9 @@ function TestResult({ result }: { result: CsvMappingTest }) {
                 {has.valueDate && <TableHead>{t("test.columns.valueDate")}</TableHead>}
                 <TableHead>{t("test.columns.description")}</TableHead>
                 {has.party && <TableHead>{t("test.columns.party")}</TableHead>}
+                {has.payer && <TableHead>{t("test.columns.payer")}</TableHead>}
+                {has.payee && <TableHead>{t("test.columns.payee")}</TableHead>}
+                {has.merchant && <TableHead>{t("test.columns.merchant")}</TableHead>}
                 {has.bankTransactionId && (
                   <TableHead>{t("test.columns.bankTransactionId")}</TableHead>
                 )}

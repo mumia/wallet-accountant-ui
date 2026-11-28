@@ -138,10 +138,10 @@ test("creates a Connection from a sample file, picking columns by clicking", asy
   await expect(page.getByText("3 rows read · The first 3:")).toBeVisible();
   const read = page.getByRole("table", { name: "The first rows as they will read" });
   await expect(read.getByRole("row")).toHaveText([
-    "LineBooking dateDescriptionOther partyBank transaction IDAmount",
-    "2Oct 31, 2026Albert HeijnNL01R-1-€23.40",
-    "3Nov 1, 2026SalarisNL02R-2€2,500.00",
-    "4Nov 2, 2026KoffieNL03R-3-€3.50",
+    "LineBooking dateDescriptionOther partyPayeeBank transaction IDAmount",
+    "2Oct 31, 2026Albert HeijnNL01NL01R-1-€23.40",
+    "3Nov 1, 2026SalarisNL02NL02R-2€2,500.00",
+    "4Nov 2, 2026KoffieNL03NL03R-3-€3.50",
   ]);
   await expect(page.getByText("The mapping has changed since")).toHaveCount(0);
 
@@ -190,11 +190,15 @@ test("maps the bank's three names, which share one hint, and reads them back", a
   }
   await expectAccessible(page);
 
-  // The mock works out the Other party as the backend does.
+  // The mock works out the Other party as the backend does; the bank's names follow it.
   await page.getByRole("button", { name: "Read the sample" }).click();
   const read = page.getByRole("table", { name: "The first rows as they will read" });
-  await expect(read.getByRole("row").nth(1)).toContainText("Cafe Lua");
-  await expect(read.getByRole("row").nth(2)).toContainText("ACME LDA");
+  await expect(read.getByRole("row")).toHaveText([
+    "LineBooking dateDescriptionOther partyPayerPayeeMerchantAmount",
+    "2Nov 16, 2026Card paymentCafe LuaMeSUMUP *CAFE LUACafe Lua-€3.50",
+    "3Nov 17, 2026SalaryACME LDAACME LDAMe€2,500.00",
+  ]);
+  await expectAccessible(page);
 
   // One column picked for two names is refused, saying which.
   await select(page, "Merchant (optional)").selectOption("h:Payer");
