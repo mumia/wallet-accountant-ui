@@ -84,6 +84,13 @@ async function pickCard(page: Page) {
   await expect(picker).toHaveValue("Transfer to Credit card");
 }
 
+/**
+ * The Café de Jaren row's leg in Main's Transactions. Main's seed has other
+ * Café de Jaren Transactions, so it's found by the Transfer it names.
+ */
+const cafeLeg = (rows: ReturnType<Page["locator"]>) =>
+  rows.filter({ hasText: "Transfer to Credit card" });
+
 /** An Account's November Transactions, as the member sees them. */
 async function rowsOf(page: Page, accountId: string, name: string) {
   await page.goto(`${home}/accounts/${accountId}/transactions?booking_month=2026-11`);
@@ -108,8 +115,9 @@ test("with nothing on the card, Accept leaves the row's leg In transit and books
   await expect(rowOf(page, cafe)).toHaveCount(0);
   await expect(dialogOf(page)).toHaveCount(0);
 
-  const leg = (await rowsOf(page, mainId, "Main")).filter({ hasText: "Café de Jaren" });
-  await expect(leg).toContainText("Transfer to Credit card");
+  const leg = cafeLeg(await rowsOf(page, mainId, "Main"));
+  await expect(leg).toHaveCount(1);
+  await expect(leg).toContainText("Café de Jaren");
   await expect(leg).toContainText("In transit");
 
   // The card's own row is still waiting, and nothing was recorded there.
@@ -144,9 +152,10 @@ test("the card's In transit leg is offered, and picking it Matches the two", asy
   await expect(dialog).toBeHidden();
   await expect(toastOf(page).getByText("1 Accepted")).toBeVisible();
 
-  const main = await rowsOf(page, mainId, "Main");
-  await expect(main.filter({ hasText: "Café de Jaren" })).toContainText("Transfer to Credit card");
-  await expect(main.filter({ hasText: "Café de Jaren" })).not.toContainText("In transit");
+  const leg = cafeLeg(await rowsOf(page, mainId, "Main"));
+  await expect(leg).toHaveCount(1);
+  await expect(leg).toContainText("Café de Jaren");
+  await expect(leg).not.toContainText("In transit");
   const card = await rowsOf(page, cardId, "Credit card");
   await expect(card.filter({ hasText: "Payment" })).not.toContainText("In transit");
 });
@@ -168,8 +177,9 @@ test("Accept alone leaves both legs In transit, despite the suggestion", async (
   await expect(dialog).toBeHidden();
   await expect(toastOf(page).getByText(inTransitToast)).toBeVisible();
 
-  const main = await rowsOf(page, mainId, "Main");
-  await expect(main.filter({ hasText: "Café de Jaren" })).toContainText("In transit");
+  const leg = cafeLeg(await rowsOf(page, mainId, "Main"));
+  await expect(leg).toHaveCount(1);
+  await expect(leg).toContainText("In transit");
   const card = await rowsOf(page, cardId, "Credit card");
   await expect(card.filter({ hasText: "Payment" })).toContainText("In transit");
 });
