@@ -27,6 +27,7 @@ import {
   fitsSign,
   flattenCategories,
   isUncategorised,
+  signOf,
   type AmountSign,
   type CategoryNode,
 } from "../../lib/categories";
@@ -42,6 +43,7 @@ import {
   type Decision,
   type ImportedTransaction,
   type Outcome,
+  type TransferChoice,
 } from "./to-review-query";
 import { TransferSuggestionsDialog, type Suggesting } from "./transfer-suggestions-dialog";
 
@@ -141,10 +143,6 @@ export function ToReviewTab({
   );
 }
 
-interface TransferChoice {
-  account_id: string;
-  name: string;
-}
 const noTransfers: readonly TransferChoice[] = [];
 
 function uncategorisedId(categories: CategoryNode[] | undefined): string | undefined {
@@ -224,25 +222,32 @@ function ReviewLists({
   };
   const categoryOf = (row: ImportedTransaction) =>
     chosen.get(row.imported_transaction_id) ?? uncategorised;
-  // A row is a Transfer only with a cash Account in its currency (spec, "Accept as Transfer")
-  // that had started by the row's Transaction date, the date its cash leg is booked on.
-  // A loan or crypto wallet takes no part in Transfers, on either side
-  // (statement-transfers spec): its own rows get no Transfer group at all.
-  // Built once per currency and start date, so each row's picker gets the same
-  // list from render to render: the one for the latest start date by the row's.
-  const cashByCurrency = useMemo(() => {
+  // A row is a Transfer with another cash, bank or credit card Account in its
+  // currency (statement-transfers spec, "Accept as Transfer to a bank or card
+  // Account"): cash first, then bank and card, each by name. A cash Account
+  // must have started by the row's Transaction date, the date its leg is
+  // booked on; a bank or card Account gets no leg from this Accept, so any
+  // date fits it. A loan or crypto wallet takes no part, on either side: its
+  // own rows get no Transfer group at all.
+  // Built once per currency and cash start date, so each row's picker gets the
+  // same list from render to render: the one for the latest start by the row's.
+  const transfersByCurrency = useMemo(() => {
+    const byCurrency = new Map<string, { from: string; list: TransferChoice[] }[]>();
     const own = accounts?.find(({ account_id }) => account_id === accountId);
     if (own !== undefined && !takesPartInTransfers(own)) {
-      return new Map<string, { from: string; list: TransferChoice[] }[]>();
+      return byCurrency;
     }
-    const cash = (accounts ?? []).filter(
-      (account) =>
-        isCash(account) && takesPartInTransfers(account) && account.account_id !== accountId,
-    );
-    const byCurrency = new Map<string, { from: string; list: TransferChoice[] }[]>();
-    for (const currency of new Set(cash.map((account) => account.currency))) {
-      const inCurrency = cash.filter((account) => account.currency === currency);
-      const starts = [...new Set(inCurrency.map(({ start_date }) => start_date))].sort();
+    const others = (accounts ?? [])
+      .filter((account) => account.account_id !== accountId && takesPartInTransfers(account))
+      .sort((a, b) => Number(!isCash(a)) - Number(!isCash(b)) || a.name.localeCompare(b.name));
+    for (const currency of new Set(others.map((account) => account.currency))) {
+      const inCurrency = others.filter((account) => account.currency === currency);
+      // "" comes before every date: before any cash Account started, only
+      // bank and card Accounts are offered.
+      const starts = [
+        "",
+        ...new Set(inCurrency.filter(isCash).map(({ start_date }) => start_date)),
+      ].sort();
       byCurrency.set(
         currency,
         starts.map((from) => ({
@@ -254,7 +259,7 @@ function ReviewLists({
     return byCurrency;
   }, [accounts, accountId]);
   const transfersOf = (row: ImportedTransaction): readonly TransferChoice[] =>
-    (cashByCurrency.get(row.amount.currency) ?? []).findLast(
+    (transfersByCurrency.get(row.amount.currency) ?? []).findLast(
       ({ from }) => from <= row.transaction_date,
     )?.list ?? noTransfers;
 
@@ -294,7 +299,16 @@ function ReviewLists({
     setBulkCategory(undefined);
   }
 
-  const run = async (decision: Decision, rows: ImportedTransaction[], category?: string) => {
+  /**
+   * Decides the rows. `inTransitTo` names the bank or card Account a single row
+   * was Accepted as a Transfer to, alone: its toast says the leg waits In transit.
+   */
+  const run = async (
+    decision: Decision,
+    rows: ImportedTransaction[],
+    category?: string,
+    inTransitTo?: string,
+  ) => {
     const ids = rows.map(({ imported_transaction_id: id }) => id);
     const without = (set: ReadonlySet<string>) =>
       new Set([...set].filter((id) => !ids.includes(id)));
@@ -324,18 +338,19 @@ function ReviewLists({
     setSelected(
       (current) => new Set([...current].filter((id) => !ids.includes(id) || failedIds.has(id))),
     );
-    report(decision, outcomes);
+    report(decision, outcomes, inTransitTo);
   };
 
   /**
-   * Accept one row from its own button. A Transfer first asks for the cash
-   * Account's suggested legs: with none it Accepts at once, recording the
-   * cash leg; with some the member picks one in the dialog.
+   * Accept one row from its own button. A Transfer first asks for the
+   * counterpart's suggestions: with none it Accepts at once, recording the
+   * cash leg for a cash Account, or leaving the row's leg In transit for a
+   * bank or card Account; with some the member picks in the dialog.
    */
   const acceptRow = async (row: ImportedTransaction) => {
-    const cashId = counterpartOf(categoryOf(row) ?? null);
-    const cash = transfersOf(row).find(({ account_id }) => account_id === cashId);
-    if (cash === undefined) {
+    const counterpartId = counterpartOf(categoryOf(row) ?? null);
+    const counterpart = transfersOf(row).find(({ account_id }) => account_id === counterpartId);
+    if (counterpart === undefined) {
       await run("accept", [row]);
       return;
     }
@@ -346,14 +361,14 @@ function ReviewLists({
         ...api.queryOptions(
           "get",
           suggestionsPath,
-          suggestionsParams(householdId, id, cash.account_id),
+          suggestionsParams(householdId, id, counterpart.account_id),
         ),
         staleTime: 0,
       });
       if (legs.length === 0) {
-        await run("accept", [row]);
+        await run("accept", [row], undefined, isCash(counterpart) ? undefined : counterpart.name);
       } else {
-        setSuggesting({ row, cash });
+        setSuggesting({ row, counterpart });
       }
     } catch (error) {
       const { title, detail } = errorText(error, tCommon);
@@ -375,7 +390,7 @@ function ReviewLists({
       }),
   };
 
-  const report = (decision: Decision, outcomes: Outcome[]) => {
+  const report = (decision: Decision, outcomes: Outcome[], inTransitTo?: string) => {
     const done = outcomes.filter(({ kind }) => kind === "done").length;
     const failed = outcomes.filter((outcome) => outcome.kind === "failed");
     const conflicts = outcomes.filter((outcome) => outcome.kind === "conflict");
@@ -385,7 +400,10 @@ function ReviewLists({
         return;
       }
       const label = rowLabel(outcome.row);
-      if (outcome.kind === "done" && decision === "accept") {
+      if (outcome.kind === "done" && decision === "accept" && inTransitTo !== undefined) {
+        const way = signOf(outcome.row.amount.amount) === "in" ? "inTransitFrom" : "inTransitTo";
+        infoToast(t(`outcome.${way}`, { account: inTransitTo }), viewTransactions);
+      } else if (outcome.kind === "done" && decision === "accept") {
         infoToast(t("outcome.accept", { count: 1 }), viewTransactions);
       } else if (outcome.kind === "conflict") {
         // Someone else decided it first: the server says how, and the row stays gone.
@@ -551,12 +569,12 @@ function ReviewLists({
         onClose={() => {
           setSuggesting(undefined);
         }}
-        onAccepted={(row) => {
+        onAccepted={(row, inTransitTo) => {
           setSuggesting(undefined);
           setSelected(
             (current) => new Set([...current].filter((id) => id !== row.imported_transaction_id)),
           );
-          report("accept", [{ row, kind: "done" }]);
+          report("accept", [{ row, kind: "done" }], inTransitTo);
         }}
       />
       <DiscardDialog

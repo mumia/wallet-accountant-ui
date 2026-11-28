@@ -157,17 +157,10 @@ function monthRefusal(state: MockState, accountId: string, row: ImportedRow, not
   return undefined;
 }
 
-/**
- * Why the backend refuses each Accept as Transfer, word for word (v0.11.0).
- * `COUNTERPART_NOT_CASH` is gone from the contract: the mock keeps refusing a
- * bank or card counterpart this way only until it books one
- * (statement-transfers ticket 04). The UI doesn't offer one before then.
- */
+/** Why the backend refuses each Accept as Transfer, word for word (v0.11.0). */
 const transferDetails = {
   CATEGORY_AND_TRANSFER:
     "A Transfer leg is booked against Account transfer: send category_id or transfer_account_id, not both.",
-  COUNTERPART_NOT_CASH:
-    "transfer_account_id must be a cash Account: Transfers between statement Accounts come later.",
   MATCH_WITHOUT_TRANSFER:
     "match_transaction_id and match_imported_transaction_id need transfer_account_id, the Account they are on.",
   MATCH_LEG_AND_ROW:
@@ -234,38 +227,35 @@ const sameAmount = (a: string, b: string, currency: string) => {
 /**
  * The backend's counterpart check: for a row on `rowAccount`, the counterpart
  * must be another of the Household's Accounts, in the row's currency, and
- * neither Account a loan or crypto wallet (the row's own named first). The
- * mock then still wants a cash counterpart, until it books a bank or card one
- * (statement-transfers ticket 04).
+ * neither Account a loan or crypto wallet (the row's own named first).
  */
-function cashCounterpart(
+function counterpartCheck(
   state: MockState,
   householdId: string,
   rowAccount: string,
-  cashId: string,
+  counterpartId: string,
   currency: string,
-): { refused: TransferProblem } | { cash: Account } {
-  if (cashId === rowAccount) {
+): { refused: TransferProblem } | { counterpart: Account } {
+  if (counterpartId === rowAccount) {
     return { refused: transferRefused("SAME_ACCOUNT") };
   }
-  const cash = (state.accounts[householdId] ?? []).find(({ account_id }) => account_id === cashId);
-  if (cash === undefined) {
+  const counterpart = (state.accounts[householdId] ?? []).find(
+    ({ account_id }) => account_id === counterpartId,
+  );
+  if (counterpart === undefined) {
     return { refused: transferRefused("UNKNOWN_ACCOUNT") };
   }
-  if (cash.currency !== currency) {
+  if (counterpart.currency !== currency) {
     return { refused: transferRefused("CURRENCY_MISMATCH") };
   }
-  const kind = kindRefusal(state, householdId, rowAccount, cash);
+  const kind = kindRefusal(state, householdId, rowAccount, counterpart);
   if (kind !== undefined) {
     return { refused: kind };
   }
-  if (cash.kind !== "CASH") {
-    return { refused: transferRefused("COUNTERPART_NOT_CASH") };
-  }
-  return { cash };
+  return { counterpart };
 }
 
-/** A leg on the cash Account that could be the row's other side, the date window aside. */
+/** A leg on the counterpart that could be the row's other side, the date window aside. */
 const couldMatch = (leg: AccountTransaction, rowAccount: string, row: ImportedRow) =>
   leg.counterpart_account_id === rowAccount &&
   leg.match_id === undefined &&
@@ -279,46 +269,58 @@ const couldMatch = (leg: AccountTransaction, rowAccount: string, row: ImportedRo
   );
 
 /**
- * The backend's BookTransfer: the cash Account checked, then either the given
- * leg checked as one to Match, or the cash leg's month checked (its date is
- * the row's Transaction date); then the bank leg recorded against Account
- * transfer, the cash leg recorded (`created_by_transfer`) or the given one
- * taken, and the two Matched.
+ * The backend's BookTransfer: the counterpart checked; then the row's leg
+ * recorded against Account transfer, naming it, and:
+ *   - with `matchLegId`, that In transit leg of the counterpart checked (no
+ *     date window, any month) and the two Matched;
+ *   - otherwise, for a cash counterpart, its month and start date checked
+ *     against the row's Transaction date, its leg recorded
+ *     (`created_by_transfer`) and the two Matched;
+ *   - otherwise, for a bank or credit card counterpart, nothing on it: the
+ *     row's leg stays In transit until the counterpart's own row is Accepted
+ *     (statement-transfers spec). There is no start-date check.
  */
 function bookTransfer(
   state: MockState,
   householdId: string,
   rowAccount: string,
   row: ImportedRow,
-  cashId: string,
+  counterpartId: string,
   matchLegId: string | undefined,
 ):
   | { refused: TransferProblem | ReturnType<typeof cashMonthClosed> }
   | {
-      bankLeg: string;
+      rowLeg: string;
       changes: (now: MockState) => Partial<MockState>;
     } {
-  const checked = cashCounterpart(state, householdId, rowAccount, cashId, row.amount.currency);
+  const checked = counterpartCheck(
+    state,
+    householdId,
+    rowAccount,
+    counterpartId,
+    row.amount.currency,
+  );
   if ("refused" in checked) {
     return checked;
   }
-  const cash = checked.cash;
-  const cashLedger = state.transactions[cash.account_id] ?? [];
+  const { counterpart } = checked;
+  const isCashCounterpart = counterpart.kind === "CASH";
+  const counterpartLedger = state.transactions[counterpart.account_id] ?? [];
   if (matchLegId !== undefined) {
-    const leg = cashLedger.find(({ transaction_id }) => transaction_id === matchLegId);
-    // No date window here (backend spec, "Accept as Transfer").
+    const leg = counterpartLedger.find(({ transaction_id }) => transaction_id === matchLegId);
+    // No date window, and a leg in a closed month can be Matched too.
     if (leg === undefined || !couldMatch(leg, rowAccount, row)) {
       return { refused: transferRefused("NOT_A_MATCHING_LEG") };
     }
-  } else if (monthOf(row.transaction_date) < cash.open_month) {
-    return { refused: cashMonthClosed(monthOf(row.transaction_date), cash) };
-  } else if (row.transaction_date < cash.start_date) {
+  } else if (isCashCounterpart && monthOf(row.transaction_date) < counterpart.open_month) {
+    return { refused: cashMonthClosed(monthOf(row.transaction_date), counterpart) };
+  } else if (isCashCounterpart && row.transaction_date < counterpart.start_date) {
     // The cash leg's booking refuses it, after the month checks.
     return {
       refused: {
         ...transferRefused("BEFORE_START_DATE"),
-        detail: `The row's date, ${row.transaction_date}, is before the cash Account's start date, ${cash.start_date}: the cash Account didn't exist yet. Accept the row against an Expense Category, such as cash spending, or as a Transfer to a cash Account that started on or before the row's date.`,
-        account_id: cash.account_id,
+        detail: `The row's date, ${row.transaction_date}, is before the cash Account's start date, ${counterpart.start_date}: the cash Account didn't exist yet. Accept the row against an Expense Category, such as cash spending, or as a Transfer to a cash Account that started on or before the row's date.`,
+        account_id: counterpart.account_id,
       },
     };
   }
@@ -328,52 +330,55 @@ function bookTransfer(
   if (transferCategory === undefined) {
     throw new Error("The mock Household has no Account transfer Category.");
   }
-  const matchId = crypto.randomUUID();
+  const matched = matchLegId !== undefined || isCashCounterpart;
+  const matchId = matched ? crypto.randomUUID() : undefined;
   const against = {
     category_id: transferCategory.category_id,
     category_name: transferCategory.name,
-    match_id: matchId,
+    ...(matchId === undefined ? {} : { match_id: matchId }),
   };
-  const bankLeg: AccountTransaction = {
+  const rowLeg: AccountTransaction = {
     transaction_id: crypto.randomUUID(),
     booking_date: row.booking_date,
     transaction_date: row.transaction_date,
     description: row.description,
     amount: row.amount,
     imported_transaction_id: row.imported_transaction_id,
-    counterpart_account_id: cash.account_id,
+    counterpart_account_id: counterpart.account_id,
     ...against,
   };
   const cashAmount = negate(row.amount.amount, row.amount.currency);
   const cashLeg: AccountTransaction | undefined =
-    matchLegId === undefined
+    matchLegId === undefined && isCashCounterpart
       ? {
           transaction_id: crypto.randomUUID(),
           booking_date: row.transaction_date,
           transaction_date: row.transaction_date,
           description: row.description,
-          amount: { amount: cashAmount, currency: cash.currency },
+          amount: { amount: cashAmount, currency: counterpart.currency },
           counterpart_account_id: rowAccount,
           created_by_transfer: true,
           ...against,
         }
       : undefined;
   const changes = (now: MockState): Partial<MockState> => {
-    const nowCash = now.transactions[cash.account_id] ?? [];
-    const cashTransactions =
+    const nowCounterpart = now.transactions[counterpart.account_id] ?? [];
+    const counterpartTransactions =
       cashLeg === undefined
-        ? nowCash.map((leg) =>
-            leg.transaction_id === matchLegId ? { ...leg, match_id: matchId } : leg,
+        ? nowCounterpart.map((leg) =>
+            matchId !== undefined && leg.transaction_id === matchLegId
+              ? { ...leg, match_id: matchId }
+              : leg,
           )
-        : [...nowCash, cashLeg].sort((a, b) => a.booking_date.localeCompare(b.booking_date));
-    const places = currencyPlaces(cash.currency);
+        : [...nowCounterpart, cashLeg].sort((a, b) => a.booking_date.localeCompare(b.booking_date));
+    const places = currencyPlaces(counterpart.currency);
     return {
       transactions: {
         ...now.transactions,
-        [rowAccount]: [...(now.transactions[rowAccount] ?? []), bankLeg].sort((a, b) =>
+        [rowAccount]: [...(now.transactions[rowAccount] ?? []), rowLeg].sort((a, b) =>
           a.booking_date.localeCompare(b.booking_date),
         ),
-        [cash.account_id]: cashTransactions,
+        [counterpart.account_id]: counterpartTransactions,
       },
       // A new cash leg moves the cash Account's balance.
       ...(cashLeg === undefined
@@ -382,7 +387,7 @@ function bookTransfer(
             accounts: {
               ...now.accounts,
               [householdId]: (now.accounts[householdId] ?? []).map((account) =>
-                account.account_id === cash.account_id
+                account.account_id === counterpart.account_id
                   ? {
                       ...account,
                       balance: {
@@ -400,7 +405,7 @@ function bookTransfer(
           }),
     };
   };
-  return { bankLeg: bankLeg.transaction_id, changes };
+  return { rowLeg: rowLeg.transaction_id, changes };
 }
 
 /** The 409 of a cash leg dated in a closed month of the cash Account, naming it. */
@@ -521,7 +526,7 @@ export function importedTransactionHandlers(db: MockDb) {
         const accepted = save(
           db,
           accountId,
-          { ...row, state: "ACCEPTED", transaction_id: booked.bankLeg },
+          { ...row, state: "ACCEPTED", transaction_id: booked.rowLeg },
           booked.changes,
         );
         return response.untyped(await withExactAmounts(response(200).json(accepted)));
@@ -586,7 +591,8 @@ export function importedTransactionHandlers(db: MockDb) {
       const { state, accountId, row } = found;
       const named = query.get("account_id");
       // Without account_id, every Account the row could be a Transfer with:
-      // for now, the Household's other cash Accounts in its currency.
+      // the Household's other cash, bank and credit card Accounts in its
+      // currency.
       let counterparts: Account[];
       if (named === null) {
         const kind = kindRefusal(state, params.household_id, accountId);
@@ -596,11 +602,11 @@ export function importedTransactionHandlers(db: MockDb) {
         counterparts = (state.accounts[params.household_id] ?? []).filter(
           (account) =>
             account.account_id !== accountId &&
-            account.kind === "CASH" &&
+            kindRefusedFor(account) === undefined &&
             account.currency === row.amount.currency,
         );
       } else {
-        const checked = cashCounterpart(
+        const checked = counterpartCheck(
           state,
           params.household_id,
           accountId,
@@ -610,7 +616,7 @@ export function importedTransactionHandlers(db: MockDb) {
         if ("refused" in checked) {
           return response(422).json(checked.refused);
         }
-        counterparts = [checked.cash];
+        counterparts = [checked.counterpart];
       }
       const legs: Transaction[] = counterparts
         .flatMap(({ account_id: on }) => (state.transactions[on] ?? []).map((leg) => ({ leg, on })))

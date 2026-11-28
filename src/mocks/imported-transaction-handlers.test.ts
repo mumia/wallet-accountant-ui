@@ -138,12 +138,7 @@ describe("GET …/transfer-suggestions", () => {
     expect(((await suggestions(wallet)).body as TransferSuggestionList).legs).toEqual([]);
   });
 
-  it("refuses a statement Account and an unknown one", async () => {
-    expect((await suggestions(savings)).body).toMatchObject({
-      status: 422,
-      type: "/problems/invalid-transfer",
-      reason: "COUNTERPART_NOT_CASH",
-    });
+  it("refuses an unknown Account", async () => {
     expect((await suggestions(crypto.randomUUID())).body).toMatchObject({
       reason: "UNKNOWN_ACCOUNT",
     });
@@ -226,7 +221,6 @@ describe("POST …/accept with a Transfer", () => {
         `{"transfer_account_id":"${wallet}","match_transaction_id":"${crypto.randomUUID()}"}`,
       "NOT_A_MATCHING_LEG",
     ],
-    ["a statement Account", () => `{"transfer_account_id":"${savings}"}`, "COUNTERPART_NOT_CASH"],
     ["the row's own Account", () => `{"transfer_account_id":"${main}"}`, "SAME_ACCOUNT"],
   ])("refuses %s, leaving the row To review", async (_, body, reason) => {
     const wallet = await addCash();
@@ -498,5 +492,109 @@ describe("loan and crypto wallet Accounts in Transfers", () => {
 
     expect(status).toBe(422);
     expect(body).toMatchObject(refusedFor(loan));
+  });
+});
+
+describe("a bank or credit card counterpart", () => {
+  /**
+   * An In transit leg on Savings naming Main, +18.00 on `date`, as Accepting
+   * Savings' own row alone would have recorded it.
+   */
+  function savingsLeg(date: string) {
+    const state = mockDb.read();
+    const transfer = (state.categories[home] ?? []).find(
+      ({ kind, name }) => kind === "INTERNAL" && name === "Account transfer",
+    );
+    const leg: AccountTransaction = {
+      transaction_id: crypto.randomUUID(),
+      booking_date: date,
+      transaction_date: date,
+      description: "From Main",
+      amount: { amount: "18.00", currency: "EUR" },
+      category_id: transfer?.category_id ?? "",
+      category_name: "Account transfer",
+      counterpart_account_id: main,
+    };
+    mockDb.write({
+      ...state,
+      transactions: {
+        ...state.transactions,
+        [savings]: [...(state.transactions[savings] ?? []), leg],
+      },
+    });
+    return leg;
+  }
+
+  it("records only the row's leg, In transit, and nothing on the counterpart", async () => {
+    const savingsBefore = await balanceOf(savings);
+    const savingsLegs = (await transactionsOf(savings)).length;
+
+    const { status, body } = await accept(`{"transfer_account_id":"${savings}"}`);
+
+    expect(status).toBe(200);
+    const accepted = body as ImportedTransaction;
+    expect(accepted.state).toBe("ACCEPTED");
+    const rowLeg = (await transactionsOf(main)).find(
+      ({ transaction_id }) => transaction_id === accepted.transaction_id,
+    );
+    expect(rowLeg).toMatchObject({
+      counterpart_account_id: savings,
+      category_name: "Account transfer",
+    });
+    expect(rowLeg?.match_id).toBeUndefined();
+    expect(await balanceOf(savings)).toEqual(savingsBefore);
+    expect(await transactionsOf(savings)).toHaveLength(savingsLegs);
+  });
+
+  it("Matches the counterpart's In transit leg, with no date window", async () => {
+    const leg = savingsLeg("2026-11-01"); // 18 days before the row
+
+    const { status, body } = await accept(
+      `{"transfer_account_id":"${savings}","match_transaction_id":"${leg.transaction_id}"}`,
+    );
+
+    expect(status).toBe(200);
+    const rowLeg = (await transactionsOf(main)).find(
+      ({ transaction_id }) => transaction_id === (body as ImportedTransaction).transaction_id,
+    );
+    const matched = (await transactionsOf(savings)).find(
+      ({ transaction_id }) => transaction_id === leg.transaction_id,
+    );
+    expect(rowLeg?.match_id).toBeDefined();
+    expect(matched?.match_id).toBe(rowLeg?.match_id);
+    expect(matched?.created_by_transfer).toBeUndefined();
+  });
+
+  it("suggests the counterpart's In transit legs, and looks on it when none is named", async () => {
+    const leg = savingsLeg("2026-11-18");
+
+    const named = (await suggestions(savings)).body as TransferSuggestionList;
+    const all = (
+      await call("GET", `/households/${home}/imported-transactions/${cafeRow}/transfer-suggestions`)
+    ).body as TransferSuggestionList;
+
+    expect(named.legs.map(({ transaction_id }) => transaction_id)).toEqual([leg.transaction_id]);
+    expect(all.legs.map(({ account_id }) => account_id)).toEqual([savings]);
+  });
+
+  it("has no start-date check: its side may already be in its Opening balance", async () => {
+    // Credit card started on 2026-11-01; a row before it is still Accepted.
+    const card = "0190f5f2-7c00-7000-8000-000000000102";
+    const state = mockDb.read();
+    mockDb.write({
+      ...state,
+      importedRows: {
+        ...state.importedRows,
+        [main]: (state.importedRows?.[main] ?? []).map((row) =>
+          row.imported_transaction_id === cafeRow
+            ? { ...row, transaction_date: "2026-10-30" }
+            : row,
+        ),
+      },
+    });
+
+    const { status } = await accept(`{"transfer_account_id":"${card}"}`);
+
+    expect(status).toBe(200);
   });
 });

@@ -17,16 +17,21 @@ import {
 } from "../../components/ui/dialog";
 import { Label } from "../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
+import { isCash } from "../../lib/account-query";
 import { formatMoney } from "../../lib/money";
 import {
   suggestionsParams,
   suggestionsPath,
   useAcceptTransfer,
   type ImportedTransaction,
+  type TransferChoice,
 } from "./to-review-query";
 
-/** The radio for recording a new cash leg instead of Matching a suggested one. */
-const recordNow = "record-now";
+/**
+ * The last radio: Match nothing. For a cash Account that records a new cash
+ * leg; for a bank or card Account it Accepts the row alone, In transit.
+ */
+const matchNothing = "match-nothing";
 
 /** Another Accept took the leg first (backend spec, "Accept as Transfer"). */
 const isLegTaken = (error: unknown) =>
@@ -36,15 +41,18 @@ const isLegTaken = (error: unknown) =>
 
 export interface Suggesting {
   row: ImportedTransaction;
-  cash: { account_id: string; name: string };
+  counterpart: TransferChoice;
 }
 
 /**
- * "Did you already note this in Wallet?" (cash-accounts-and-transfers spec,
- * "Accept as Transfer"): the cash Account's In transit legs that could be the
- * row's other side, closest first, as a radio group with "No, record it in
- * Wallet now" last. Confirming Accepts the row as a Transfer, Matching the
- * leg picked. A leg another Accept took first shows the problem as the
+ * "Is this already in {Account}?" (statement-transfers spec, "Accept as
+ * Transfer to a bank or card Account"): the counterpart's In transit legs
+ * that could be the row's other side, closest first, as a radio group. The
+ * last choice Matches nothing: "No, record it in Wallet now" for a cash
+ * Account, "Accept alone" for a bank or card Account, whose leg then waits
+ * In transit. Confirming Accepts the row as a Transfer, Matching the leg
+ * picked; `onAccepted` gets the bank or card Account's name when the row was
+ * Accepted alone. A leg another Accept took first shows the problem as the
  * dialog's alert, and the suggestions are read again.
  */
 export function TransferSuggestionsDialog({
@@ -58,7 +66,7 @@ export function TransferSuggestionsDialog({
   accountId: string;
   suggesting: Suggesting | undefined;
   onClose: () => void;
-  onAccepted: (row: ImportedTransaction) => void;
+  onAccepted: (row: ImportedTransaction, inTransitTo?: string) => void;
 }) {
   return (
     <Dialog
@@ -73,7 +81,7 @@ export function TransferSuggestionsDialog({
         {suggesting !== undefined && (
           <Suggestions
             // A new row starts the choice and the alert over.
-            key={`${suggesting.row.imported_transaction_id}-${suggesting.cash.account_id}`}
+            key={`${suggesting.row.imported_transaction_id}-${suggesting.counterpart.account_id}`}
             householdId={householdId}
             accountId={accountId}
             suggesting={suggesting}
@@ -88,13 +96,13 @@ export function TransferSuggestionsDialog({
 function Suggestions({
   householdId,
   accountId,
-  suggesting: { row, cash },
+  suggesting: { row, counterpart },
   onAccepted,
 }: {
   householdId: string;
   accountId: string;
   suggesting: Suggesting;
-  onAccepted: (row: ImportedTransaction) => void;
+  onAccepted: (row: ImportedTransaction, inTransitTo?: string) => void;
 }) {
   const { t } = useTranslation("toReview");
   const { api } = useApi();
@@ -104,7 +112,7 @@ function Suggestions({
   const suggestions = api.useQuery(
     "get",
     suggestionsPath,
-    suggestionsParams(householdId, row.imported_transaction_id, cash.account_id),
+    suggestionsParams(householdId, row.imported_transaction_id, counterpart.account_id),
   );
   const legs = suggestions.data?.legs ?? [];
   const [choice, setChoice] = useState<string>();
@@ -114,16 +122,17 @@ function Suggestions({
   // The closest leg is picked until the member picks; one gone since falls back to it.
   const picked =
     choice !== undefined &&
-    (choice === recordNow || legs.some(({ transaction_id }) => transaction_id === choice))
+    (choice === matchNothing || legs.some(({ transaction_id }) => transaction_id === choice))
       ? choice
-      : (legs[0]?.transaction_id ?? recordNow);
+      : (legs[0]?.transaction_id ?? matchNothing);
+  const cash = isCash(counterpart);
 
   const confirm = async () => {
     setWaiting(true);
     setError(undefined);
     try {
-      await accept(row, cash.account_id, picked === recordNow ? undefined : picked);
-      onAccepted(row);
+      await accept(row, counterpart.account_id, picked === matchNothing ? undefined : picked);
+      onAccepted(row, picked === matchNothing && !cash ? counterpart.name : undefined);
     } catch (caught) {
       setError(caught);
       if (isLegTaken(caught)) {
@@ -138,9 +147,14 @@ function Suggestions({
   return (
     <>
       <DialogHeader>
-        <DialogTitle id={titleId}>{t("suggestions.title", { account: cash.name })}</DialogTitle>
+        <DialogTitle id={titleId}>
+          {t("suggestions.title", { account: counterpart.name })}
+        </DialogTitle>
         <DialogDescription>
-          {t("suggestions.description", { row: rowLabel(row), account: cash.name })}
+          {t(cash ? "suggestions.description" : "suggestions.descriptionStatement", {
+            row: rowLabel(row),
+            account: counterpart.name,
+          })}
         </DialogDescription>
       </DialogHeader>
       {error !== undefined && <FormAlert error={error} />}
@@ -166,8 +180,10 @@ function Suggestions({
           </Label>
         ))}
         <Label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3 font-normal">
-          <RadioGroupItem value={recordNow} />
-          {t("suggestions.recordNow", { account: cash.name })}
+          <RadioGroupItem value={matchNothing} />
+          {t(cash ? "suggestions.recordNow" : "suggestions.acceptAlone", {
+            account: counterpart.name,
+          })}
         </Label>
       </RadioGroup>
       <DialogFooter>
