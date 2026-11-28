@@ -1,8 +1,8 @@
 # 01: Backend hand-off: Party and the bank's names
 
-Status: needs-triage
+Status: resolved
 Blocked by: —
-Waits on backend: yes. `v0.12.0` isn't tagged yet (see "Tag to pin").
+Waits on backend: no. `v0.12.0` is tagged.
 
 ## Why
 
@@ -38,7 +38,7 @@ The UI change and the contract update (`v0.11.0` → `v0.12.0`) have to ship tog
 
 ## Tag to pin
 
-Pin **`v0.12.0`**, the merge of the backend's party-names tickets 01 and 02 (both breaking, tagged once so the UI moves in one step). **It isn't tagged yet**: the backend's `party-rename` branch isn't merged, and the last tag is `v0.11.0`. When it exists: `make contract-update ref=v0.12.0`.
+Pin **`v0.12.0`**, the merge of the backend's party-names tickets 01 and 02 (both breaking, tagged once so the UI moves in one step): `make contract-update ref=v0.12.0`.
 
 ## Words to use
 
@@ -165,3 +165,4 @@ A card Imported transaction: the merchant is the Party.
 A row from a mapping with no name columns has neither `party` nor `bank_names`. Accepting any row gives its Ledger Transaction the same `party`.
 
 ## Comments
+- 2026-11-28: resolved by [spec.md](../spec.md). `v0.12.0` is tagged; its contract matches this note (checked against `v0.11.0`). `AccountTransaction` still has no `party`, so the Transactions tab stays out of scope. One change from the suggestions above: the mapping editor has one hint for the three name fields, not one each.
