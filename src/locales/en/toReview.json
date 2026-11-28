@@ -56,7 +56,9 @@
     "failed_one": "{{count}} failed",
     "failed_other": "{{count}} failed",
     "conflict_one": "{{count}} already decided by someone else",
-    "conflict_other": "{{count}} already decided by someone else"
+    "conflict_other": "{{count}} already decided by someone else",
+    "inTransitTo": "Accepted as a Transfer to {{account}}. It waits In transit until {{account}}'s side is Accepted.",
+    "inTransitFrom": "Accepted as a Transfer from {{account}}. It waits In transit until {{account}}'s side is Accepted."
   },
   "viewInTransactions": "View in Transactions",
   "failed": {
@@ -88,9 +90,11 @@
   "importFirst": "Import the first statement",
   "notOpenYet": "{{month}} isn't open yet",
   "suggestions": {
-    "title": "Did you already note this in {{account}}?",
+    "title": "Is this already in {{account}}?",
     "description": "{{row}}. Pick the Transfer you noted in {{account}}, so the money isn't counted twice.",
+    "descriptionStatement": "{{row}}. Pick {{account}}'s side if it's already Accepted, so the Transfer is complete.",
     "recordNow": "No, record it in {{account}} now",
+    "acceptAlone": "Accept alone. It waits In transit until {{account}}'s side is Accepted.",
     "accept": "Accept",
     "cancel": "Cancel"
   }

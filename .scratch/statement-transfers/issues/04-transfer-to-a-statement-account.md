@@ -1,8 +1,8 @@
 # 04: Accept as a Transfer to a bank or card Account
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 03
-Waits on backend: no, once 02 is in
+Waits on backend: no. v0.11.0 is pinned by 02.
 
 ## What to build
 
@@ -36,3 +36,14 @@ Waits on backend: no, once 02 is in
 ## Spec
 
 [spec.md](../spec.md): stories 1–4, 7, 10; "Accept as Transfer to a bank or card Account (ticket 04)".
+
+## Comments
+
+- 2026-11-28: built on `build/statement-transfers-04-transfer-to-a-statement-account`, from ticket 02's branch after #65 (ticket 03) merged into it; #66 lands both on `main`.
+  - **Picker:** `transfersByCurrency` (`to-review-tab.tsx`) lists every other cash, bank and credit card Account in the row's currency, cash first then bank and card, each by name. Cash start dates still filter (`canTakeLegOn`); a leading `""` start gives rows before every cash start date the bank and card Accounts alone. `TransferChoice` (now in `to-review-query.ts`) carries the Account's kind.
+  - **Accept alone:** with nothing suggested for a bank or card Account, `run` Accepts the row and `report` shows "Accepted as a Transfer to/from {Account}. It waits In transit until {Account}'s side is Accepted.", by the row's sign. The dialog's "Accept alone" choice reports the same way.
+  - **Dialog:** one component for every kind, retitled "Is this already in {Account}?"; the description and the last choice (`matchNothing`) depend on whether the counterpart is cash. The query helpers' `cash…` names became `counterpart…`.
+  - **Mock:** `counterpartCheck` replaces `cashCounterpart`; `bookTransfer` records only the row's leg for a bank or card counterpart, with no month or start-date check, and Matches a given leg on any counterpart. Suggestions look on cash, bank and card Accounts. `COUNTERPART_NOT_CASH` is gone.
+  - **Tests:** mock unit tests for a bank or card counterpart (alone, Matching with no date window, suggestions, no start-date check); the cash e2e follows the new title and order; new `e2e/statement-transfer.spec.ts` (Accept alone, Match the card's leg, Accept alone despite a suggestion, a card started after the row).
+  - Docker stopped responding while this was written, so the PR opened before any check had run; results follow on the PR.
+

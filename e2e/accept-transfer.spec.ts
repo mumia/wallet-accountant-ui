@@ -16,8 +16,7 @@ const tikkie = "Nov 20, 2026, Tikkie from Sam, €15.00";
 
 const rowOf = (page: Page, label: string) =>
   page.getByRole("row").filter({ has: page.getByRole("checkbox", { name: `Select ${label}` }) });
-const dialogOf = (page: Page) =>
-  page.getByRole("dialog", { name: "Did you already note this in Wallet?" });
+const dialogOf = (page: Page) => page.getByRole("dialog", { name: "Is this already in Wallet?" });
 const toastOf = (page: Page) => page.getByRole("region", { name: /Notifications/ });
 
 /** Calls the mock API as the page would, returning the JSON answer. */
@@ -82,7 +81,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-22T10:00:00Z"));
 });
 
-test("the row's picker offers cash Accounts in the row's currency, by its sign", async ({
+test("the row's picker offers cash, then bank and card Accounts in the row's currency, by its sign", async ({
   page,
 }) => {
   await start(page);
@@ -92,12 +91,23 @@ test("the row's picker offers cash Accounts in the row's currency, by its sign",
 
   await page.getByRole("combobox", { name: `Category for ${cafe}` }).click();
   const transfers = page.getByRole("group", { name: "Transfer" }).getByRole("option");
-  await expect(transfers).toHaveText(["Transfer to Wallet", "Transfer to Purse"]);
+  // Cash first, then bank and card, each by name; Main itself and Dollars aren't offered.
+  await expect(transfers).toHaveText([
+    "Transfer to Purse",
+    "Transfer to Wallet",
+    "Transfer to Credit card",
+    "Transfer to Savings",
+  ]);
   await expectAccessible(page, comboboxListOpen);
   await page.keyboard.press("Escape");
 
   await page.getByRole("combobox", { name: `Category for ${tikkie}` }).click();
-  await expect(transfers).toHaveText(["Transfer from Wallet", "Transfer from Purse"]);
+  await expect(transfers).toHaveText([
+    "Transfer from Purse",
+    "Transfer from Wallet",
+    "Transfer from Credit card",
+    "Transfer from Savings",
+  ]);
   await page.keyboard.press("Escape");
 
   // Bulk "Accept as" has no Transfer group.
@@ -116,12 +126,22 @@ test("the row's picker leaves out a cash Account that started after the row's da
 
   await page.getByRole("combobox", { name: `Category for ${cafe}` }).click();
   const transfers = page.getByRole("group", { name: "Transfer" }).getByRole("option");
-  await expect(transfers).toHaveText(["Transfer to Wallet"]);
+  // A bank or card Account gets no leg from the Accept, so its start date doesn't matter.
+  await expect(transfers).toHaveText([
+    "Transfer to Wallet",
+    "Transfer to Credit card",
+    "Transfer to Savings",
+  ]);
   await page.keyboard.press("Escape");
 
   // Tikkie from Sam is on Late's start date.
   await page.getByRole("combobox", { name: `Category for ${tikkie}` }).click();
-  await expect(transfers).toHaveText(["Transfer from Wallet", "Transfer from Late"]);
+  await expect(transfers).toHaveText([
+    "Transfer from Late",
+    "Transfer from Wallet",
+    "Transfer from Credit card",
+    "Transfer from Savings",
+  ]);
 });
 
 test("with nothing noted in Wallet, Accept records Wallet's side at once", async ({ page }) => {
@@ -156,7 +176,7 @@ test("a leg noted in Wallet is offered, closest first, and picking it Matches it
 
   const dialog = dialogOf(page);
   await expect(dialog).toBeVisible();
-  const choices = dialog.getByRole("radiogroup", { name: "Did you already note this in Wallet?" });
+  const choices = dialog.getByRole("radiogroup", { name: "Is this already in Wallet?" });
   await expect(choices.getByRole("radio")).toHaveCount(3);
   await expect(dialog.getByRole("radio", { name: /ATM Leidseplein/ })).toBeChecked();
   await expect(dialog.getByRole("radio", { name: /ATM Leidseplein/ })).toHaveAccessibleName(

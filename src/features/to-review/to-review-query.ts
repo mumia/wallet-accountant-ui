@@ -13,6 +13,13 @@ import { notificationsKey } from "../../lib/notifications";
 import { settleEach } from "../../lib/pool";
 
 export type ImportedTransaction = components["schemas"]["ImportedTransaction"];
+
+/** An Account a row can be Accepted as a Transfer to or from. */
+export interface TransferChoice {
+  account_id: string;
+  name: string;
+  kind: components["schemas"]["AccountKind"];
+}
 type Page = components["schemas"]["ImportedTransactionPage"];
 type ReviewState = "PENDING" | "SUSPECTED_DUPLICATE";
 
@@ -92,17 +99,17 @@ export type Decision = "accept" | "keep" | "discard";
 type Acceptance = components["schemas"]["ImportedTransactionAcceptance"];
 
 /**
- * What Accept sends for a picker's value: a Category, or a Transfer to the cash
- * Account it names (cash-accounts-and-transfers spec, "Accept as Transfer"),
+ * What Accept sends for a picker's value: a Category, or a Transfer to the
+ * Account it names (statement-transfers spec, "Accept as Transfer"),
  * with the In transit leg to Match when one was picked.
  */
 export function acceptance(value: string | undefined, matchTransactionId?: string): Acceptance {
-  const cash = counterpartOf(value ?? null);
-  if (cash === undefined) {
+  const counterpart = counterpartOf(value ?? null);
+  if (counterpart === undefined) {
     return value === undefined ? {} : { category_id: value };
   }
   return {
-    transfer_account_id: cash,
+    transfer_account_id: counterpart,
     ...(matchTransactionId === undefined ? {} : { match_transaction_id: matchTransactionId }),
   };
 }
@@ -110,23 +117,23 @@ export function acceptance(value: string | undefined, matchTransactionId?: strin
 export const suggestionsPath =
   "/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions";
 
-/** `GET …/transfer-suggestions`: the cash Account's In transit legs that could be this row's other side. */
-export function suggestionsParams(householdId: string, rowId: string, cashAccountId: string) {
+/** `GET …/transfer-suggestions`: what on the counterpart could be this row's other side. */
+export function suggestionsParams(householdId: string, rowId: string, counterpartId: string) {
   return {
     params: {
       path: { household_id: householdId, imported_transaction_id: rowId },
-      query: { account_id: cashAccountId },
+      query: { account_id: counterpartId },
     },
   };
 }
 
 /**
  * Everything an Accept changes: this Account's reads, and, for a Transfer, the
- * cash Account's Transactions, balance and months.
+ * counterpart's Transactions, balance and months.
  */
 function useRefetchAfterDecision(householdId: string, accountId: string) {
   const queryClient = useQueryClient();
-  return (cashAccountIds: readonly string[] = []) => {
+  return (counterpartIds: readonly string[] = []) => {
     const account = accountParams(householdId, accountId);
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["get", path, account] }),
@@ -155,15 +162,15 @@ function useRefetchAfterDecision(householdId: string, accountId: string) {
           "/households/{household_id}/connections/{connection_id}/statement-imports",
         ],
       }),
-      ...[...new Set(cashAccountIds)].flatMap((cash) => [
+      ...[...new Set(counterpartIds)].flatMap((counterpart) => [
         queryClient.invalidateQueries({
           queryKey: [
             "get",
             "/households/{household_id}/accounts/{account_id}/transactions",
-            accountParams(householdId, cash),
+            accountParams(householdId, counterpart),
           ],
         }),
-        refetchAccountReads(queryClient, householdId, cash),
+        refetchAccountReads(queryClient, householdId, counterpart),
       ]),
     ]);
   };
@@ -179,11 +186,11 @@ export function useAcceptTransfer(householdId: string, accountId: string) {
   const { mutateAsync } = useMutation({
     mutationFn: async ({
       row,
-      cashAccountId,
+      counterpartId,
       matchTransactionId,
     }: {
       row: ImportedTransaction;
-      cashAccountId: string;
+      counterpartId: string;
       matchTransactionId: string | undefined;
     }) =>
       unwrap(
@@ -197,7 +204,7 @@ export function useAcceptTransfer(householdId: string, accountId: string) {
               },
             },
             body: {
-              transfer_account_id: cashAccountId,
+              transfer_account_id: counterpartId,
               ...(matchTransactionId === undefined
                 ? {}
                 : { match_transaction_id: matchTransactionId }),
@@ -208,13 +215,13 @@ export function useAcceptTransfer(householdId: string, accountId: string) {
   });
   return async (
     row: ImportedTransaction,
-    cashAccountId: string,
+    counterpartId: string,
     matchTransactionId: string | undefined,
   ) => {
     try {
-      return await mutateAsync({ row, cashAccountId, matchTransactionId });
+      return await mutateAsync({ row, counterpartId, matchTransactionId });
     } finally {
-      await refetch([cashAccountId]);
+      await refetch([counterpartId]);
     }
   };
 }
@@ -274,7 +281,7 @@ export function useDecide(householdId: string, accountId: string) {
       const categoryId = categoryFor(row);
       return mutateAsync({ decision, row, ...(categoryId === undefined ? {} : { categoryId }) });
     });
-    // A Transfer changes its cash Account too.
+    // A Transfer changes its counterpart too.
     await refetch(
       decision === "accept"
         ? rows.flatMap((row) => counterpartOf(categoryFor(row) ?? null) ?? [])
