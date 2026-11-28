@@ -58,7 +58,8 @@
     "conflict_one": "{{count}} already decided by someone else",
     "conflict_other": "{{count}} already decided by someone else",
     "inTransitTo": "Accepted as a Transfer to {{account}}. It waits In transit until {{account}}'s side is Accepted.",
-    "inTransitFrom": "Accepted as a Transfer from {{account}}. It waits In transit until {{account}}'s side is Accepted."
+    "inTransitFrom": "Accepted as a Transfer from {{account}}. It waits In transit until {{account}}'s side is Accepted.",
+    "acceptedBoth": "Accepted both: {{row}} and {{account}}'s {{other}}."
   },
   "viewInTransactions": "View in Transactions",
   "failed": {
@@ -95,7 +96,13 @@
     "descriptionStatement": "{{row}}. Pick {{account}}'s side if it's already Accepted, so the Transfer is complete.",
     "recordNow": "No, record it in {{account}} now",
     "acceptAlone": "Accept alone. It waits In transit until {{account}}'s side is Accepted.",
+    "pendingIn": "Pending in {{account}}",
+    "notOpenYet": "{{account}}'s {{month}} isn't open yet. Accept alone now, and Match it when that month opens.",
+    "monthNotOpenYet": "{{account}}'s {{month}} isn't open yet",
+    "monthClosed": "{{account}}'s {{month}} is closed",
+    "acceptAloneInstead": "Accept alone now, and Match it when that month opens.",
     "accept": "Accept",
+    "acceptBoth": "Accept both",
     "cancel": "Cancel"
   }
 }

@@ -42,6 +42,7 @@ import {
   usePendingPages,
   type Decision,
   type ImportedTransaction,
+  type AcceptNote,
   type Outcome,
   type TransferChoice,
 } from "./to-review-query";
@@ -299,15 +300,12 @@ function ReviewLists({
     setBulkCategory(undefined);
   }
 
-  /**
-   * Decides the rows. `inTransitTo` names the bank or card Account a single row
-   * was Accepted as a Transfer to, alone: its toast says the leg waits In transit.
-   */
+  /** Decides the rows; `note` tells a single Accept's toast what else happened. */
   const run = async (
     decision: Decision,
     rows: ImportedTransaction[],
     category?: string,
-    inTransitTo?: string,
+    note?: AcceptNote,
   ) => {
     const ids = rows.map(({ imported_transaction_id: id }) => id);
     const without = (set: ReadonlySet<string>) =>
@@ -338,7 +336,7 @@ function ReviewLists({
     setSelected(
       (current) => new Set([...current].filter((id) => !ids.includes(id) || failedIds.has(id))),
     );
-    report(decision, outcomes, inTransitTo);
+    report(decision, outcomes, note);
   };
 
   /**
@@ -357,7 +355,7 @@ function ReviewLists({
     const id = row.imported_transaction_id;
     setBusy((current) => new Set([...current, id]));
     try {
-      const { legs } = await queryClient.query({
+      const { legs, imported_transactions: importedTransactions } = await queryClient.query({
         ...api.queryOptions(
           "get",
           suggestionsPath,
@@ -365,8 +363,13 @@ function ReviewLists({
         ),
         staleTime: 0,
       });
-      if (legs.length === 0) {
-        await run("accept", [row], undefined, isCash(counterpart) ? undefined : counterpart.name);
+      if (legs.length === 0 && importedTransactions.length === 0) {
+        await run(
+          "accept",
+          [row],
+          undefined,
+          isCash(counterpart) ? undefined : { inTransitTo: counterpart.name },
+        );
       } else {
         setSuggesting({ row, counterpart });
       }
@@ -390,7 +393,7 @@ function ReviewLists({
       }),
   };
 
-  const report = (decision: Decision, outcomes: Outcome[], inTransitTo?: string) => {
+  const report = (decision: Decision, outcomes: Outcome[], note?: AcceptNote) => {
     const done = outcomes.filter(({ kind }) => kind === "done").length;
     const failed = outcomes.filter((outcome) => outcome.kind === "failed");
     const conflicts = outcomes.filter((outcome) => outcome.kind === "conflict");
@@ -400,9 +403,20 @@ function ReviewLists({
         return;
       }
       const label = rowLabel(outcome.row);
-      if (outcome.kind === "done" && decision === "accept" && inTransitTo !== undefined) {
-        const way = signOf(outcome.row.amount.amount) === "in" ? "inTransitFrom" : "inTransitTo";
-        infoToast(t(`outcome.${way}`, { account: inTransitTo }), viewTransactions);
+      if (outcome.kind === "done" && decision === "accept" && note !== undefined) {
+        if ("inTransitTo" in note) {
+          const way = signOf(outcome.row.amount.amount) === "in" ? "inTransitFrom" : "inTransitTo";
+          infoToast(t(`outcome.${way}`, { account: note.inTransitTo }), viewTransactions);
+        } else {
+          infoToast(
+            t("outcome.acceptedBoth", {
+              row: outcome.row.description,
+              account: note.pairedWith.account,
+              other: note.pairedWith.description,
+            }),
+            viewTransactions,
+          );
+        }
       } else if (outcome.kind === "done" && decision === "accept") {
         infoToast(t("outcome.accept", { count: 1 }), viewTransactions);
       } else if (outcome.kind === "conflict") {
@@ -569,12 +583,12 @@ function ReviewLists({
         onClose={() => {
           setSuggesting(undefined);
         }}
-        onAccepted={(row, inTransitTo) => {
+        onAccepted={(row, note) => {
           setSuggesting(undefined);
           setSelected(
             (current) => new Set([...current].filter((id) => id !== row.imported_transaction_id)),
           );
-          report("accept", [{ row, kind: "done" }], inTransitTo);
+          report("accept", [{ row, kind: "done" }], note);
         }}
       />
       <DiscardDialog

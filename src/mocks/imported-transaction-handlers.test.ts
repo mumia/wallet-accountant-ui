@@ -598,3 +598,167 @@ describe("a bank or credit card counterpart", () => {
     expect(status).toBe(200);
   });
 });
+
+describe("Accept both: a pending row on the counterpart", () => {
+  const card = "0190f5f2-7c00-7000-8000-000000000102";
+  const cardRowId = (n: number) =>
+    `0190f5f2-7c00-7000-8000-00000000c0${String(n).padStart(2, "0")}`;
+
+  /**
+   * Gives Credit card (open month November 2026) the rows, all pending unless
+   * said, each booked on its Transaction date unless `booked` says otherwise.
+   */
+  function cardRows(
+    ...rows: {
+      n: number;
+      date: string;
+      booked?: string;
+      amount?: string;
+      state?: ImportedTransaction["state"];
+    }[]
+  ) {
+    const state = mockDb.read();
+    mockDb.write({
+      ...state,
+      importedRows: {
+        ...state.importedRows,
+        [card]: rows.map(
+          ({ n, date, booked = date, amount = "18.00", state: rowState = "PENDING" }) => ({
+            imported_transaction_id: cardRowId(n),
+            statement_import_id: "0190f5f2-7c00-7000-8000-00000000c0ff",
+            state: rowState,
+            line: n + 1,
+            booking_date: booked,
+            transaction_date: date,
+            amount: { amount: amount as `${number}`, currency: "EUR" },
+            description: `Payment ${String(n)}`,
+          }),
+        ),
+      },
+    });
+  }
+
+  const pair = (n: number, extra = "") =>
+    accept(
+      `{"transfer_account_id":"${card}","match_imported_transaction_id":"${cardRowId(n)}"${extra}}`,
+    );
+
+  const cardRowState = async (n: number) => {
+    const { body } = await call(
+      "GET",
+      `/households/${home}/accounts/${card}/imported-transactions`,
+    );
+    return (body as { items: ImportedTransaction[] }).items.find(
+      ({ imported_transaction_id }) => imported_transaction_id === cardRowId(n),
+    )?.state;
+  };
+
+  it("suggests pending rows on the card: opposite amount, within a week, closest first", async () => {
+    cardRows(
+      { n: 1, date: "2026-11-21" },
+      { n: 2, date: "2026-11-18" },
+      { n: 3, date: "2026-11-11" }, // 8 days before
+      { n: 4, date: "2026-11-19", amount: "17.00" },
+      { n: 5, date: "2026-11-19", state: "SUSPECTED_DUPLICATE" },
+      { n: 6, date: "2026-11-20", state: "ACCEPTED" },
+    );
+
+    const { body } = await suggestions(card);
+
+    const rows = (body as TransferSuggestionList).imported_transactions;
+    expect(rows.map(({ imported_transaction_id }) => imported_transaction_id)).toEqual([
+      cardRowId(2),
+      cardRowId(1),
+    ]);
+    expect(rows[0]).toMatchObject({ account_id: card, state: "PENDING" });
+  });
+
+  it("suggests a row in a month not open yet: the Accept says why it can't be paired", async () => {
+    // Dated 5 days after Café de Jaren, but booked in December, not open yet.
+    cardRows({ n: 1, date: "2026-11-24", booked: "2026-12-02" });
+
+    const { body } = await suggestions(card);
+
+    expect(
+      (body as TransferSuggestionList).imported_transactions.map(
+        ({ imported_transaction_id }) => imported_transaction_id,
+      ),
+    ).toEqual([cardRowId(1)]);
+  });
+
+  it("Accepts both rows, books both legs and Matches them", async () => {
+    cardRows({ n: 1, date: "2026-11-18" });
+
+    const { status, body } = await pair(1);
+
+    expect(status).toBe(200);
+    const accepted = body as ImportedTransaction;
+    expect(accepted).toMatchObject({ imported_transaction_id: cafeRow, state: "ACCEPTED" });
+    expect(await cardRowState(1)).toBe("ACCEPTED");
+    const rowLeg = (await transactionsOf(main)).find(
+      ({ transaction_id }) => transaction_id === accepted.transaction_id,
+    );
+    const cardLeg = (await transactionsOf(card)).find(
+      ({ imported_transaction_id }) => imported_transaction_id === cardRowId(1),
+    );
+    expect(rowLeg?.match_id).toBeDefined();
+    expect(cardLeg).toMatchObject({
+      match_id: rowLeg?.match_id,
+      counterpart_account_id: main,
+      booking_date: "2026-11-18",
+      description: "Payment 1",
+      amount: { amount: "18.00", currency: "EUR" },
+    });
+    expect(cardLeg?.created_by_transfer).toBeUndefined();
+  });
+
+  it.each([
+    [
+      "a row on another Account",
+      `"match_imported_transaction_id":"0190f5f2-7c00-7000-8000-000000000508"`,
+    ],
+    ["the row itself", `"match_imported_transaction_id":"${cafeRow}"`],
+    ["another amount", `"match_imported_transaction_id":"${cardRowId(2)}"`],
+    ["a row already Accepted", `"match_imported_transaction_id":"${cardRowId(3)}"`],
+    ["a row that doesn't exist", `"match_imported_transaction_id":"${crypto.randomUUID()}"`],
+  ])("refuses %s as NOT_A_MATCHING_ROW, booking nothing", async (_, match) => {
+    cardRows(
+      { n: 1, date: "2026-11-18" },
+      { n: 2, date: "2026-11-18", amount: "17.00" },
+      { n: 3, date: "2026-11-18", state: "ACCEPTED" },
+    );
+    const before = (await transactionsOf(main)).length;
+
+    const { status, body } = await accept(`{"transfer_account_id":"${card}",${match}}`);
+
+    expect(status).toBe(422);
+    expect(body).toMatchObject({ reason: "NOT_A_MATCHING_ROW" });
+    expect(await rowState()).toBe("PENDING");
+    expect(await cardRowState(1)).toBe("PENDING");
+    expect(await transactionsOf(main)).toHaveLength(before);
+  });
+
+  it("refuses both match fields as MATCH_LEG_AND_ROW", async () => {
+    cardRows({ n: 1, date: "2026-11-18" });
+
+    const { body } = await pair(1, `,"match_transaction_id":"${crypto.randomUUID()}"`);
+
+    expect(body).toMatchObject({ status: 422, reason: "MATCH_LEG_AND_ROW" });
+  });
+
+  it("refuses a paired row in a month not open yet, naming the card", async () => {
+    cardRows({ n: 1, date: "2026-11-24", booked: "2026-12-02" });
+
+    const { status, body } = await pair(1);
+
+    expect(status).toBe(409);
+    expect(body).toMatchObject({
+      type: "/problems/month-not-open-yet",
+      booking_month: "2026-12",
+      open_month: "2026-11",
+      account_id: card,
+    });
+    expect(await rowState()).toBe("PENDING");
+    expect(await cardRowState(1)).toBe("PENDING");
+  });
+});

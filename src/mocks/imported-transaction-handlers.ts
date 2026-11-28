@@ -116,17 +116,28 @@ function save(
       ),
     ]),
   );
+  const changes = extra(state);
   db.write({
     ...state,
-    ...extra(state),
+    ...changes,
     statementImports: imports,
-    importedRows: { ...state.importedRows, [accountId]: rows },
+    // A pair Accept changes the paired row, on another Account, too.
+    importedRows: { ...(changes.importedRows ?? state.importedRows), [accountId]: rows },
   });
   return shown(changed, rows, accountId);
 }
 
-/** The 409 of a row booked in a closed month, or (`notOpen`) in one not open yet. */
-function monthRefusal(state: MockState, accountId: string, row: ImportedRow, notOpen: boolean) {
+/**
+ * The 409 of a row booked in a closed month, or (`notOpen`) in one not open
+ * yet; `naming` adds the Account's ID, as for a pair Accept's paired row.
+ */
+function monthRefusal(
+  state: MockState,
+  accountId: string,
+  row: ImportedRow,
+  notOpen: boolean,
+  naming = false,
+) {
   const account = Object.values(state.accounts)
     .flat()
     .find(({ account_id }) => account_id === accountId);
@@ -142,6 +153,7 @@ function monthRefusal(state: MockState, accountId: string, row: ImportedRow, not
       detail: `${monthWords(month)} is closed. Reopen it to change its entries.`,
       booking_month: month,
       open_month: account.open_month,
+      ...(naming ? { account_id: accountId } : {}),
     };
   }
   if (notOpen && month > account.open_month) {
@@ -152,6 +164,7 @@ function monthRefusal(state: MockState, accountId: string, row: ImportedRow, not
       detail: `${monthWords(month)} isn't open yet. Close ${monthWords(account.open_month)} first.`,
       booking_month: month,
       open_month: account.open_month,
+      ...(naming ? { account_id: accountId } : {}),
     };
   }
   return undefined;
@@ -276,6 +289,9 @@ const couldMatch = (leg: AccountTransaction, rowAccount: string, row: ImportedRo
  *   - otherwise, for a cash counterpart, its month and start date checked
  *     against the row's Transaction date, its leg recorded
  *     (`created_by_transfer`) and the two Matched;
+ *   - with `matchRow`, a pending row on the counterpart the handler has
+ *     checked, that row's leg recorded too, exactly as an Accept records it,
+ *     naming the row's Account, the two Matched, and that row Accepted;
  *   - otherwise, for a bank or credit card counterpart, nothing on it: the
  *     row's leg stays In transit until the counterpart's own row is Accepted
  *     (statement-transfers spec). There is no start-date check.
@@ -287,6 +303,7 @@ function bookTransfer(
   row: ImportedRow,
   counterpartId: string,
   matchLegId: string | undefined,
+  matchRow?: ImportedRow,
 ):
   | { refused: TransferProblem | ReturnType<typeof cashMonthClosed> }
   | {
@@ -312,6 +329,8 @@ function bookTransfer(
     if (leg === undefined || !couldMatch(leg, rowAccount, row)) {
       return { refused: transferRefused("NOT_A_MATCHING_LEG") };
     }
+  } else if (matchRow !== undefined) {
+    // The handler checked the paired row; a cash Account has no rows.
   } else if (isCashCounterpart && monthOf(row.transaction_date) < counterpart.open_month) {
     return { refused: cashMonthClosed(monthOf(row.transaction_date), counterpart) };
   } else if (isCashCounterpart && row.transaction_date < counterpart.start_date) {
@@ -330,7 +349,7 @@ function bookTransfer(
   if (transferCategory === undefined) {
     throw new Error("The mock Household has no Account transfer Category.");
   }
-  const matched = matchLegId !== undefined || isCashCounterpart;
+  const matched = matchLegId !== undefined || matchRow !== undefined || isCashCounterpart;
   const matchId = matched ? crypto.randomUUID() : undefined;
   const against = {
     category_id: transferCategory.category_id,
@@ -361,16 +380,30 @@ function bookTransfer(
           ...against,
         }
       : undefined;
+  const pairedLeg: AccountTransaction | undefined =
+    matchRow === undefined
+      ? undefined
+      : {
+          transaction_id: crypto.randomUUID(),
+          booking_date: matchRow.booking_date,
+          transaction_date: matchRow.transaction_date,
+          description: matchRow.description,
+          amount: matchRow.amount,
+          imported_transaction_id: matchRow.imported_transaction_id,
+          counterpart_account_id: rowAccount,
+          ...against,
+        };
+  const newLeg = cashLeg ?? pairedLeg;
   const changes = (now: MockState): Partial<MockState> => {
     const nowCounterpart = now.transactions[counterpart.account_id] ?? [];
     const counterpartTransactions =
-      cashLeg === undefined
+      newLeg === undefined
         ? nowCounterpart.map((leg) =>
             matchId !== undefined && leg.transaction_id === matchLegId
               ? { ...leg, match_id: matchId }
               : leg,
           )
-        : [...nowCounterpart, cashLeg].sort((a, b) => a.booking_date.localeCompare(b.booking_date));
+        : [...nowCounterpart, newLeg].sort((a, b) => a.booking_date.localeCompare(b.booking_date));
     const places = currencyPlaces(counterpart.currency);
     return {
       transactions: {
@@ -380,6 +413,20 @@ function bookTransfer(
         ),
         [counterpart.account_id]: counterpartTransactions,
       },
+      // The paired row is Accepted, linked to its own leg.
+      ...(matchRow === undefined || pairedLeg === undefined
+        ? {}
+        : {
+            importedRows: {
+              ...now.importedRows,
+              [counterpart.account_id]: (now.importedRows?.[counterpart.account_id] ?? []).map(
+                (other) =>
+                  other.imported_transaction_id === matchRow.imported_transaction_id
+                    ? { ...other, state: "ACCEPTED", transaction_id: pairedLeg.transaction_id }
+                    : other,
+              ),
+            },
+          }),
       // A new cash leg moves the cash Account's balance.
       ...(cashLeg === undefined
         ? {}
@@ -472,8 +519,18 @@ export function importedTransactionHandlers(db: MockDb) {
       if (body.category_id !== undefined && body.transfer_account_id !== undefined) {
         return response(422).json(transferRefused("CATEGORY_AND_TRANSFER"));
       }
-      if (body.match_transaction_id !== undefined && body.transfer_account_id === undefined) {
+      if (
+        (body.match_transaction_id !== undefined ||
+          body.match_imported_transaction_id !== undefined) &&
+        body.transfer_account_id === undefined
+      ) {
         return response(422).json(transferRefused("MATCH_WITHOUT_TRANSFER"));
+      }
+      if (
+        body.match_transaction_id !== undefined &&
+        body.match_imported_transaction_id !== undefined
+      ) {
+        return response(422).json(transferRefused("MATCH_LEG_AND_ROW"));
       }
       const found = findRow(db, params.household_id, params.imported_transaction_id);
       if (found === undefined) {
@@ -512,6 +569,32 @@ export function importedTransactionHandlers(db: MockDb) {
         return response(409).json(refusedForMonth);
       }
       if (body.transfer_account_id !== undefined) {
+        let paired: ImportedRow | undefined;
+        if (body.match_imported_transaction_id !== undefined) {
+          // The backend's pairedRow: a pending row on the counterpart, not
+          // this one, with the exact opposite amount; then its month.
+          paired = state.importedRows?.[body.transfer_account_id]?.find(
+            ({ imported_transaction_id }) =>
+              imported_transaction_id === body.match_imported_transaction_id,
+          );
+          if (
+            paired === undefined ||
+            paired.imported_transaction_id === row.imported_transaction_id ||
+            paired.state !== "PENDING" ||
+            paired.amount.currency !== row.amount.currency ||
+            !sameAmount(
+              paired.amount.amount,
+              negate(row.amount.amount, row.amount.currency),
+              row.amount.currency,
+            )
+          ) {
+            return response(422).json(transferRefused("NOT_A_MATCHING_ROW"));
+          }
+          const pairedMonth = monthRefusal(state, body.transfer_account_id, paired, true, true);
+          if (pairedMonth !== undefined) {
+            return response(409).json(pairedMonth);
+          }
+        }
         const booked = bookTransfer(
           state,
           params.household_id,
@@ -519,6 +602,7 @@ export function importedTransactionHandlers(db: MockDb) {
           row,
           body.transfer_account_id,
           body.match_transaction_id,
+          paired,
         );
         if ("refused" in booked) {
           return response.untyped(Response.json(booked.refused, { status: booked.refused.status }));
@@ -644,9 +728,38 @@ export function importedTransactionHandlers(db: MockDb) {
           category_name: leg.category_name,
           counterpart_account_id: accountId,
         }));
-      // Pending rows on bank and credit card Accounts come with ticket 05.
+      // Pending rows on the bank and credit card Accounts among them, read
+      // from Ingestion's own rows: Suspected duplicates aren't pending, and
+      // rows in a month not open yet are listed too.
+      const importedTransactions: ImportedTransaction[] = counterparts
+        .filter(({ kind }) => kind !== "CASH")
+        .flatMap(({ account_id: on }) => {
+          const all = state.importedRows?.[on] ?? [];
+          return all
+            .filter(
+              (other) =>
+                other.state === "PENDING" &&
+                other.amount.currency === row.amount.currency &&
+                sameAmount(
+                  other.amount.amount,
+                  negate(row.amount.amount, row.amount.currency),
+                  row.amount.currency,
+                ) &&
+                daysBetween(other.transaction_date, row.transaction_date) <= suggestionWindow,
+            )
+            .map((other) => shown(other, all, on));
+        })
+        // Closest first, then by ID, as the backend orders them.
+        .sort(
+          (a, b) =>
+            daysBetween(a.transaction_date, row.transaction_date) -
+              daysBetween(b.transaction_date, row.transaction_date) ||
+            a.imported_transaction_id.localeCompare(b.imported_transaction_id),
+        );
       return response.untyped(
-        await withExactAmounts(response(200).json({ legs, imported_transactions: [] })),
+        await withExactAmounts(
+          response(200).json({ legs, imported_transactions: importedTransactions }),
+        ),
       );
     }),
 
