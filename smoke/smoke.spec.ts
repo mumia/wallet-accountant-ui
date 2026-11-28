@@ -586,7 +586,7 @@ test("a new User signs in, imports a statement and closes last month; a second U
     await expect(picker).toHaveValue(`Transfer to ${wallet}`);
     await page.getByRole("button", { name: `Accept ${label}` }).click();
 
-    const dialog = page.getByRole("dialog", { name: `Did you already note this in ${wallet}?` });
+    const dialog = page.getByRole("dialog", { name: `Is this already in ${wallet}?` });
     await expect(dialog.getByRole("radio", { name: new RegExp(atmLeg) })).toBeChecked();
     await dialog.getByRole("button", { name: "Accept" }).click();
     await expect(dialog).toBeHidden();
