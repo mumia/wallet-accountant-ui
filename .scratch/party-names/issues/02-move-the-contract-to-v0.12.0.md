@@ -47,3 +47,4 @@ Ship the contract move and the rename together. Don't deploy backend v0.12.0 to 
   - **Mapping rules:** `csv-mapping-rules.ts` checks `payer` and `merchant` like every column, in the backend's order.
   - **Party derivation:** the parser reads the three names into `bank_names` and derives `party` by the contract's rule; Imported transactions and mapping-test rows carry both.
   - `make check` passes (649 unit tests, e2e included).
+- 2026-11-28: the editor dropped `payer` and `merchant` on save; fixed by doing ticket 03's editor work here, which closes ticket 03 (see its comments). `make check` (653) and `make e2e` (162) pass.

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { propertyEnum } from "../test/contract";
+import { propertyEnum, schemaProperties } from "../test/contract";
 import {
   choices,
+  columnFields,
   columnsFor,
   csvMapping,
   freeConnectionName,
@@ -60,6 +61,19 @@ describe("reading and writing a mapping", () => {
     expect(csvMapping(mappingForm("ING", unknown))).toEqual(unknown);
   });
 
+  it("writes back the bank's three name columns", () => {
+    const names: CsvMapping = {
+      ...saved,
+      columns: {
+        ...saved.columns,
+        payer: { header: "Payer" },
+        payee: { header: "Payee" },
+        merchant: { header: "Merchant" },
+      },
+    };
+    expect(csvMapping(mappingForm("ING", names))).toEqual(names);
+  });
+
   it("writes only the columns and sign the layout reads", () => {
     const form: MappingForm = {
       ...newMappingForm("x"),
@@ -79,6 +93,18 @@ describe("reading and writing a mapping", () => {
 });
 
 describe("the columns a mapping can pick", () => {
+  it("are every column the contract lists, so a save keeps them all", () => {
+    expect([...columnFields].sort()).toEqual(schemaProperties("CsvColumns").sort());
+  });
+
+  it("list the bank's names together: payer, payee, merchant", () => {
+    const fields = columnsFor("SIGNED");
+    const payer = fields.indexOf("payer");
+    expect(payer).toBeGreaterThan(-1);
+    expect(fields.slice(payer, payer + 3)).toEqual(["payer", "payee", "merchant"]);
+    expect(requiredColumns("SIGNED")).not.toContain("merchant");
+  });
+
   it("include an optional Balance column in either amount layout", () => {
     expect(columnsFor("SIGNED")).toContain("balance");
     expect(columnsFor("DEBIT_CREDIT")).toContain("balance");
@@ -153,6 +179,12 @@ describe("the mapping rules", () => {
     expect(errors({ ...valid, columns: { ...valid.columns, payee: "p:4" } })).toEqual({
       "columns.bank_transaction_id": "also payee",
     });
+  });
+
+  it("refuse the payer and merchant read from one column, like any other", () => {
+    expect(
+      errors({ ...valid, columns: { ...valid.columns, payer: "h:Name", merchant: "h:name" } }),
+    ).toEqual({ "columns.merchant": "also payer" });
   });
 
   it("refuse a header column without a header row", () => {

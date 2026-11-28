@@ -163,6 +163,55 @@ test("creates a Connection from a sample file, picking columns by clicking", asy
   await expect(page.getByText("Changes apply to future imports")).toHaveCount(0);
 });
 
+test("maps the bank's three names, which share one hint, and reads them back", async ({ page }) => {
+  await page.goto(`${main}/connections/new`);
+  await page.getByLabel("Open a sample file").setInputFiles({
+    name: "names.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Date;Text;Amount;Payer;Payee;Merchant",
+        "16-11-2026;Card payment;-3,50;Me;SUMUP *CAFE LUA;Cafe Lua",
+        "17-11-2026;Salary;2500,00;ACME LDA;Me;",
+      ].join("\n"),
+    ),
+  });
+  await pickColumn(page, 1, "Booking date");
+  await pickColumn(page, 2, "Description");
+  await pickColumn(page, 3, "Amount");
+  await pickColumn(page, 4, "Payer");
+  await pickColumn(page, 5, "Payee");
+  await pickColumn(page, 6, "Merchant");
+
+  const hint =
+    "The Other party is worked out from these: the merchant if there is one, otherwise whoever was paid or who paid.";
+  for (const name of ["Payer (optional)", "Payee (optional)", "Merchant (optional)"]) {
+    await expect(select(page, name)).toHaveAccessibleDescription(hint);
+  }
+  await expectAccessible(page);
+
+  // The mock works out the Other party as the backend does.
+  await page.getByRole("button", { name: "Read the sample" }).click();
+  const read = page.getByRole("table", { name: "The first rows as they will read" });
+  await expect(read.getByRole("row").nth(1)).toContainText("Cafe Lua");
+  await expect(read.getByRole("row").nth(2)).toContainText("ACME LDA");
+
+  // One column picked for two names is refused, saying which.
+  await select(page, "Merchant (optional)").selectOption("h:Payer");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(select(page, "Merchant (optional)")).toHaveAccessibleDescription(
+    `${hint} This column is already used for Payer`,
+  );
+  await select(page, "Merchant (optional)").selectOption("h:Merchant");
+
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(`${main}/connections`);
+  await page.getByRole("link", { name: "Edit Statement file" }).click();
+  await expect(select(page, "Payer (optional)")).toHaveValue("h:Payer");
+  await expect(select(page, "Payee (optional)")).toHaveValue("h:Payee");
+  await expect(select(page, "Merchant (optional)")).toHaveValue("h:Merchant");
+});
+
 test("lines skipped at the bottom leave a bank's footer out", async ({ page }) => {
   await page.goto(`${main}/connections/new`);
   await page.getByLabel("Open a sample file").setInputFiles(footerSample);

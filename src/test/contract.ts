@@ -31,6 +31,19 @@ function scalar(text: string): string {
   return text;
 }
 
+/** The names of a component schema's properties, such as `CsvColumns`' columns. */
+export function schemaProperties(schema: string): string[] {
+  const block = new RegExp(`\\n {4}${schema}:\\n((?: {6,}.*\\n|\\n)+)`).exec(contract)?.[1];
+  const properties =
+    block === undefined
+      ? undefined
+      : /(?:^|\n) {6}properties:\n((?: {8,}.*\n|\n)+)/.exec(block)?.[1];
+  if (properties === undefined) {
+    throw new Error(`No properties for ${schema} in the contract`);
+  }
+  return [...properties.matchAll(/^ {8}([A-Za-z_]+):/gm)].map(([, name]) => name ?? "");
+}
+
 /** The `x-extensible-enum` values of one property of a component schema, such as `CsvMapping`'s `date_format`. */
 export function propertyEnum(schema: string, property: string): string[] {
   const block = new RegExp(`\\n {4}${schema}:\\n((?: {6,}.*\\n|\\n)+)`).exec(contract)?.[1];

@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { InfoIcon } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { Controller, useForm, useWatch, type FieldError as FormFieldError } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
@@ -77,6 +77,9 @@ const mappingFields = [
   "positiveAmountMeans",
   "columns",
 ] as const;
+
+/** The names the bank puts on a row, which the backend works the Other party out from. */
+const bankNameFields: readonly ColumnField[] = ["payer", "payee", "merchant"];
 
 interface Sample {
   file: File;
@@ -468,7 +471,9 @@ export function ConnectionEditor({
               const error = errors.columns?.[field];
               const name = `column-${field}`;
               const isRequired = required.includes(field);
-              return (
+              // The bank's three names share one hint, after the last of them.
+              const isName = bankNameFields.includes(field);
+              const picker = (
                 <Field key={field} data-invalid={error !== undefined}>
                   <FieldLabel htmlFor={fieldId(name)}>
                     {isRequired
@@ -479,7 +484,11 @@ export function ConnectionEditor({
                     id={fieldId(name)}
                     className="w-full text-foreground"
                     aria-invalid={error !== undefined}
-                    aria-describedby={describedBy(name, error)}
+                    aria-describedby={
+                      [isName ? fieldId("names-hint") : undefined, describedBy(name, error)]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                    }
                     {...form.register(`columns.${field}`)}
                   >
                     <NativeSelectOption value="">
@@ -493,6 +502,16 @@ export function ConnectionEditor({
                   </NativeSelect>
                   {errorText(name, error)}
                 </Field>
+              );
+              return field === bankNameFields.at(-1) ? (
+                <Fragment key={field}>
+                  {picker}
+                  <FieldDescription id={fieldId("names-hint")} className="sm:col-span-2">
+                    {t("columns.namesHint")}
+                  </FieldDescription>
+                </Fragment>
+              ) : (
+                picker
               );
             })}
           </div>
