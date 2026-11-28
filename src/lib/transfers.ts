@@ -81,15 +81,18 @@ export function transferLabel(t: TFunction, sign: AmountSign | undefined, accoun
  * (cash-accounts-and-transfers spec, "Reversing legs"), as the reverse dialog
  * warns of it:
  *
- * - `bankLeg`: a statement Account's leg; its row goes back to To review, and
- *   the cash leg is reversed too or left In transit;
+ * - `bankLeg`: a statement Account's leg with a cash Counterpart; its row goes
+ *   back to To review, and the cash leg is reversed too or left In transit;
+ * - `statementLeg`: a statement Account's leg with a statement Counterpart
+ *   (statement-transfers spec, "Reversing a statement leg"); its row goes
+ *   back to To review, and the other leg stays Accepted, In transit;
  * - `cashLeg`: a cash leg Matched to a statement Account's, which stays;
  * - `both`: either leg of a cash ↔ cash Transfer, both reversed;
  * - `none`: not a Matched leg (In transit or no leg at all), or the
  *   Counterpart isn't known yet.
  */
 export type ReverseWarning =
-  { kind: "none" } | { kind: "bankLeg" | "cashLeg" | "both"; counterpart: string };
+  { kind: "none" } | { kind: "bankLeg" | "statementLeg" | "cashLeg" | "both"; counterpart: string };
 
 export function reverseWarning(
   leg: { counterpart_account_id?: string | undefined; match_id?: string | undefined },
@@ -100,7 +103,10 @@ export function reverseWarning(
     return { kind: "none" };
   }
   if (!isCash(account)) {
-    return { kind: "bankLeg", counterpart: counterpart.name };
+    return {
+      kind: isCash(counterpart) ? "bankLeg" : "statementLeg",
+      counterpart: counterpart.name,
+    };
   }
   return { kind: isCash(counterpart) ? "both" : "cashLeg", counterpart: counterpart.name };
 }

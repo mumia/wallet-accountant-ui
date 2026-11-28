@@ -738,6 +738,37 @@ describe("Accept both: a pending row on the counterpart", () => {
     expect(await transactionsOf(main)).toHaveLength(before);
   });
 
+  it.each([
+    ["Main's", main, card],
+    ["the card's", card, main],
+  ])(
+    "reverses %s leg alone: only its row goes back to pending, the other leg stays In transit",
+    async (_, reversedOn, otherOn) => {
+      cardRows({ n: 1, date: "2026-11-18" });
+      await pair(1);
+      const legOn = async (accountId: string, counterpart: string) =>
+        (await transactionsOf(accountId)).find(
+          ({ counterpart_account_id, reversal_of_transaction_id }) =>
+            counterpart_account_id === counterpart && reversal_of_transaction_id === undefined,
+        );
+      const reversed = await legOn(reversedOn, otherOn);
+
+      const { status } = await call(
+        "POST",
+        `/households/${home}/transactions/${reversed?.transaction_id ?? ""}/reverse`,
+      );
+
+      expect(status).toBe(201);
+      expect((await legOn(reversedOn, otherOn))?.reversed_by_transaction_id).toBeDefined();
+      const other = await legOn(otherOn, reversedOn);
+      expect(other?.reversed_by_transaction_id).toBeUndefined();
+      expect(other?.match_id).toBeUndefined();
+      const reversedMain = reversedOn === main;
+      expect(await rowState()).toBe(reversedMain ? "PENDING" : "not pending");
+      expect(await cardRowState(1)).toBe(reversedMain ? "ACCEPTED" : "PENDING");
+    },
+  );
+
   it("refuses both match fields as MATCH_LEG_AND_ROW", async () => {
     cardRows({ n: 1, date: "2026-11-18" });
 
