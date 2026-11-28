@@ -10,7 +10,10 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 // cash Account whose Opening count is corrected, a cash purchase, an ATM
 // withdrawal noted In transit, the bank's row Accepted as that Transfer (in
 // last month, which is reopened for it), a cash month closed by a count after
-// Record the difference…, and the bank leg reversed.
+// Record the difference…, and the bank leg reversed. Last, a card repayment:
+// a credit card Account with its own statement, the bank's repayment row
+// Accepted together with the card's Payment row, the card leg reversed, and
+// Payment Accepted again against the bank's leg left In transit.
 //
 // Every date is relative to last month, so it passes on any day of the month.
 // The browser and this file both work in UTC (playwright.config.ts).
@@ -112,6 +115,33 @@ const atmStatementFile = {
   ),
 };
 
+// A card repayment, in last month: the bank pays the card, and each
+// statement has its side. The bank's last month is open again by then.
+const card = "Smoke card";
+const cardConnection = "Card export";
+const repaymentRow = { date: dayOfLastMonth(27), description: "Card repayment", cents: -20_000 };
+const paymentRow = { date: dayOfLastMonth(28), description: "Payment", cents: 20_000 };
+const cardExportBalance = 10_000;
+const exportBalanceWithRepayment = exportBalanceWithAtm + repaymentRow.cents;
+
+/** A one-row export in the bank's layout. */
+const oneRowFile = (
+  name: string,
+  row: { date: Date; description: string; cents: number },
+  reference: string,
+) => ({
+  name,
+  mimeType: "text/csv",
+  buffer: Buffer.from(
+    [
+      "Date,Description,Amount,Reference",
+      `${isoDate(row.date)},${row.description},${(row.cents / 100).toFixed(2)},${reference}`,
+    ].join("\n") + "\n",
+  ),
+});
+const cardStatementFile = oneRowFile("card-statement.csv", paymentRow, "CARD-1");
+const repaymentStatementFile = oneRowFile("statement-repayment.csv", repaymentRow, "SMOKE-5");
+
 // The sidebar repeats some of what the page says, such as an Account's state.
 const main = (page: Page) => page.getByRole("main");
 const select = (page: Page, name: string) => page.getByRole("combobox", { name, exact: true });
@@ -209,6 +239,16 @@ async function pickOtherSide(page: Page, search: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
+/** An Account's balance in cents, as the Household's Accounts list shows it. */
+async function balanceOf(page: Page, householdPath: string, name: string) {
+  await page.goto(`${base}${householdPath}`);
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+  const text = (await row.getByRole("cell").last().textContent()) ?? "";
+  const cents = Math.round(Number(text.replace(/[^0-9.-]/g, "")) * 100);
+  expect(Number.isNaN(cents), `${name}'s balance reads "${text}"`).toBe(false);
+  return cents;
+}
+
 /** The second User's own browser: no cookies or storage of the first's. */
 const newContext = (browser: Browser) => browser.newContext({ locale: "en-US", timezoneId: "UTC" });
 
@@ -222,7 +262,7 @@ const openMembers = (page: Page) =>
 const memberNames = (page: Page) =>
   page.getByRole("table", { name: "Members" }).getByRole("row").locator("td:first-child");
 
-test("a new User signs in, imports a statement and closes last month; a second User joins; cash and an ATM Transfer", async ({
+test("a new User signs in, imports a statement and closes last month; a second User joins; cash and an ATM Transfer; a card repayment", async ({
   page,
   browser,
 }) => {
@@ -546,7 +586,7 @@ test("a new User signs in, imports a statement and closes last month; a second U
     await expect(picker).toHaveValue(`Transfer to ${wallet}`);
     await page.getByRole("button", { name: `Accept ${label}` }).click();
 
-    const dialog = page.getByRole("dialog", { name: `Did you already note this in ${wallet}?` });
+    const dialog = page.getByRole("dialog", { name: `Is this already in ${wallet}?` });
     await expect(dialog.getByRole("radio", { name: new RegExp(atmLeg) })).toBeChecked();
     await dialog.getByRole("button", { name: "Accept" }).click();
     await expect(dialog).toBeHidden();
@@ -638,5 +678,156 @@ test("a new User signs in, imports a statement and closes last month; a second U
     const leg = transactionRow(page, atmLeg);
     await expect(leg.getByText("In transit", { exact: true })).toBeVisible();
     await expect(leg.getByRole("link", { name: "Reversed" })).toHaveCount(0);
+  });
+
+  let cardPath = "";
+  await test.step("add a credit card Account with a Connection, and import its statement with a Payment row", async () => {
+    await page.goto(`${base}${householdPath}`);
+    await page.getByRole("main").getByRole("button", { name: "Add Account" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add Account" });
+    await dialog.getByRole("textbox", { name: "Name" }).fill(card);
+    await dialog.getByRole("radio", { name: "Credit card" }).check();
+    await dialog.getByRole("textbox", { name: "Start date" }).fill(usDate(lastMonth));
+    await dialog.getByRole("button", { name: "Add Account" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("heading", { level: 1, name: card })).toBeVisible();
+    cardPath = accountPath(page);
+
+    await page.getByRole("link", { name: "Create a Connection" }).click();
+    await page.getByRole("textbox", { name: "Name" }).fill(cardConnection);
+    await page.getByLabel("Open a sample file").setInputFiles(cardStatementFile);
+    await pickColumn(page, 1, "Booking date");
+    await pickColumn(page, 2, "Description");
+    await pickColumn(page, 3, "Amount");
+    await pickColumn(page, 4, "Bank transaction ID");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText(`Connection created: ${cardConnection}.`)).toBeVisible();
+
+    await page.getByRole("link", { name: "Import the first statement" }).click();
+    await page.getByLabel("Choose a file", { exact: true }).setInputFiles(cardStatementFile);
+    const balance = (cardExportBalance / 100).toFixed(2);
+    await page.getByRole("textbox", { name: "Export balance (EUR)", exact: true }).fill(balance);
+    await page.getByRole("textbox", { name: "Export balance, again (EUR)" }).fill(balance);
+    await page.getByRole("button", { name: "Preview" }).click();
+    await page.getByRole("button", { name: "Confirm and import" }).click();
+    await expect(page.getByRole("heading", { level: 3, name: "Statement imported" })).toBeVisible();
+    await expect(main(page).getByText("Balance check: Passed")).toBeVisible();
+    await expect(stat(page, "Imported")).toHaveText("1");
+  });
+
+  await test.step("import the bank statement whose row repays the card", async () => {
+    await page.goto(`${base}${bankPath}`);
+    await page.getByRole("link", { name: "Import statement", exact: true }).click();
+    await page.getByLabel("Choose a file", { exact: true }).setInputFiles(repaymentStatementFile);
+    await page
+      .getByRole("textbox", { name: "Export balance (EUR)", exact: true })
+      .fill((exportBalanceWithRepayment / 100).toFixed(2));
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 3, name: "Statement imported" })).toBeVisible();
+    await expect(main(page).getByText("Balance check: Passed")).toBeVisible();
+    await expect(stat(page, "Imported")).toHaveText("1");
+  });
+
+  await test.step("Accept the repayment as a Transfer to the card, Accepting both rows", async () => {
+    const bankBefore = await balanceOf(page, householdPath, account);
+    const cardBefore = await balanceOf(page, householdPath, card);
+
+    await page.goto(`${base}${bankPath}`);
+    await accountNav(page, "To review");
+    const label = rowLabel(repaymentRow);
+    const picker = page.getByRole("combobox", { name: `Category for ${label}` });
+    await picker.fill("card");
+    await page.getByRole("option", { name: `Transfer to ${card}` }).click();
+    await expect(picker).toHaveValue(`Transfer to ${card}`);
+    await page.getByRole("button", { name: `Accept ${label}` }).click();
+
+    const dialog = page.getByRole("dialog", { name: `Is this already in ${card}?` });
+    await expect(dialog.getByText(`Pending in ${card}`)).toBeVisible();
+    await expect(
+      dialog.getByRole("radio", { name: new RegExp(`^${paymentRow.description}`) }),
+    ).toBeChecked();
+    await dialog.getByRole("button", { name: "Accept both" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByText(
+        `Accepted both: ${repaymentRow.description} and ${card}'s ${paymentRow.description}.`,
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: `Accept ${label}` })).toHaveCount(0);
+
+    // The card's row isn't To review any more.
+    await page.goto(`${base}${cardPath}`);
+    await accountNav(page, "To review");
+    await expect(page.getByRole("button", { name: `Accept ${rowLabel(paymentRow)}` })).toHaveCount(
+      0,
+    );
+
+    // Balances follow as the legs are projected: read again until they have.
+    await expect(async () => {
+      expect(await balanceOf(page, householdPath, account)).toBe(bankBefore + repaymentRow.cents);
+      expect(await balanceOf(page, householdPath, card)).toBe(cardBefore + paymentRow.cents);
+    }).toPass({ timeout: 30_000 });
+
+    for (const [path, name] of [
+      [bankPath, account],
+      [cardPath, card],
+    ] as const) {
+      await lastMonthTransactions(page, path, name);
+      await expect(page.getByRole("button", { name: "In transit only (0)" })).toBeVisible();
+    }
+  });
+
+  await test.step("reverse the card leg: the bank leg is In transit, and Payment is back To review", async () => {
+    await lastMonthTransactions(page, cardPath, card);
+    const cardLeg = transactionRow(page, paymentRow.description);
+    await expect(cardLeg).toContainText(`Transfer from ${account}`);
+    await cardLeg.getByRole("button", { name: /^Actions for/ }).click();
+    await page.getByRole("menuitem", { name: "Reverse…" }).click();
+    const dialog = page.getByRole("dialog", {
+      name: new RegExp(`^Reverse "${paymentRow.description}"`),
+    });
+    await expect(dialog).toContainText(
+      `Its row goes back to To review. ${account}'s side stays Accepted, In transit.`,
+    );
+    await dialog.getByRole("button", { name: "Reverse" }).click();
+    await expect(page.getByRole("dialog").filter({ hasText: "Reversed." })).toBeVisible();
+    await expect(cardLeg.getByRole("link", { name: "Reversed" })).toBeVisible();
+
+    await accountNav(page, "To review");
+    await expect(
+      page.getByRole("button", { name: `Accept ${rowLabel(paymentRow)}` }),
+    ).toBeVisible();
+
+    await lastMonthTransactions(page, bankPath, account);
+    const bankLeg = transactionRow(page, repaymentRow.description);
+    await expect(bankLeg).toContainText(`Transfer to ${card}`);
+    await expect(bankLeg.getByText("In transit", { exact: true })).toBeVisible();
+  });
+
+  await test.step("Accept Payment again, Matching the bank's leg: nothing is In transit", async () => {
+    await page.goto(`${base}${cardPath}`);
+    await accountNav(page, "To review");
+    const label = rowLabel(paymentRow);
+    const picker = page.getByRole("combobox", { name: `Category for ${label}` });
+    await picker.fill("smoke");
+    await page.getByRole("option", { name: `Transfer from ${account}` }).click();
+    await expect(picker).toHaveValue(`Transfer from ${account}`);
+    await page.getByRole("button", { name: `Accept ${label}` }).click();
+
+    const dialog = page.getByRole("dialog", { name: `Is this already in ${account}?` });
+    await expect(
+      dialog.getByRole("radio", { name: new RegExp(repaymentRow.description) }),
+    ).toBeChecked();
+    await dialog.getByRole("button", { name: "Accept", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: `Accept ${label}` })).toHaveCount(0);
+
+    for (const [path, name] of [
+      [bankPath, account],
+      [cardPath, card],
+    ] as const) {
+      await lastMonthTransactions(page, path, name);
+      await expect(page.getByRole("button", { name: "In transit only (0)" })).toBeVisible();
+    }
   });
 });
