@@ -1,6 +1,6 @@
 # 07: Real-stack smoke test: a card repayment
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 05, 06
 Waits on backend: yes, v0.11.0 on the local cluster
 
