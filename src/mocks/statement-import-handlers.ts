@@ -102,6 +102,7 @@ type Read =
         /** The file's Transaction date, or its Booking date when it has none. */
         transactionDate: string;
         description: string;
+        party?: string;
         amount: string;
         id?: string;
       }[];
@@ -221,6 +222,7 @@ function readFile({ state, account, connection }: Found, upload: Upload): Read {
       bookingDate: row.bookingDate,
       transactionDate: row.transactionDate,
       description: row.description,
+      ...(row.party === undefined ? {} : { party: row.party }),
       amount: row.amount,
       ...(row.bankTransactionId === undefined ? {} : { id: row.bankTransactionId }),
     })),
@@ -619,6 +621,7 @@ export function statementImportHandlers(db: MockDb) {
           transaction_date: row.transactionDate,
           amount: money(row.amount, currency),
           description: row.description,
+          ...(row.party === undefined ? {} : { party: row.party }),
           ...(row.id === undefined ? {} : { bank_transaction_id: row.id }),
           ...(resembled === undefined ? {} : { resembles_id: resembled.imported_transaction_id }),
         };

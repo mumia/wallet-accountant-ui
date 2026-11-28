@@ -33,3 +33,8 @@ Ship the contract move and the rename together. Don't deploy backend v0.12.0 to 
 - 2026-11-28: built on `build/party-names-02-contract-v0.12.0`, from `main` after #71.
   - `make contract-update ref=v0.12.0`, then renamed `payee` to `party` in To review, Record a Transaction, the mapping test, the mocks and the two e2e specs. The `payee` left in `src/` is the CSV mapping's column (`csv-mapping.ts`, `csv-mapping-rules.ts`, the statement parser's `columns.payee`, the editor's "Payee" label and their tests).
   - `make check` (633 unit tests, contract check, image test) and `make e2e` (161) pass.
+- 2026-11-28: fixed after review.
+  - **Mock imports:** the mock's Statement import dropped the parsed name, so in mock mode To review never showed an Other party (true before this ticket too). It now carries `party` onto each Imported transaction; `statement-import-handlers.test.ts` covers it.
+  - **Glossary:** `CONTEXT.md` defines "Other party" as the screen label for the backend's Party.
+  - Left for ticket 03: the editor drops `payer` and `merchant` from a mapping on save, because `columnFields` doesn't list them yet.
+  - `make check` passes (634 unit tests).
