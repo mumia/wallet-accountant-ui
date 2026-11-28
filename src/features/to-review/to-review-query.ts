@@ -14,11 +14,12 @@ import { settleEach } from "../../lib/pool";
 
 export type ImportedTransaction = components["schemas"]["ImportedTransaction"];
 
-/** An Account a row can be Accepted as a Transfer to or from. */
+/** An Account a row can be Accepted as a Transfer to or from, and its Open month. */
 export interface TransferChoice {
   account_id: string;
   name: string;
   kind: components["schemas"]["AccountKind"];
+  open_month: string;
 }
 type Page = components["schemas"]["ImportedTransactionPage"];
 type ReviewState = "PENDING" | "SUSPECTED_DUPLICATE";
@@ -129,7 +130,8 @@ export function suggestionsParams(householdId: string, rowId: string, counterpar
 
 /**
  * Everything an Accept changes: this Account's reads, and, for a Transfer, the
- * counterpart's Transactions, balance and months.
+ * counterpart's To review (a row Accepted with this one is gone),
+ * Transactions, balance and months.
  */
 function useRefetchAfterDecision(householdId: string, accountId: string) {
   const queryClient = useQueryClient();
@@ -164,6 +166,9 @@ function useRefetchAfterDecision(householdId: string, accountId: string) {
       }),
       ...[...new Set(counterpartIds)].flatMap((counterpart) => [
         queryClient.invalidateQueries({
+          queryKey: ["get", path, accountParams(householdId, counterpart)],
+        }),
+        queryClient.invalidateQueries({
           queryKey: [
             "get",
             "/households/{household_id}/accounts/{account_id}/transactions",
@@ -177,6 +182,20 @@ function useRefetchAfterDecision(householdId: string, accountId: string) {
 }
 
 /**
+ * What a Transfer's other side is Matched to: an In transit leg already
+ * booked on the counterpart, or a pending row on it, Accepted in the same
+ * command (Accept both).
+ */
+export type TransferMatch = { leg: string } | { row: string };
+
+/**
+ * What a single Accept's toast says beyond "Accepted": the row's leg waits In
+ * transit on a bank or card Account, or another row on it was Accepted with it.
+ */
+export type AcceptNote =
+  { inTransitTo: string } | { pairedWith: { account: string; description: string } };
+
+/**
  * Accepts one row as a Transfer, from the suggestions dialog: the error is
  * the caller's to show. Afterwards every read it changed is refetched.
  */
@@ -187,11 +206,11 @@ export function useAcceptTransfer(householdId: string, accountId: string) {
     mutationFn: async ({
       row,
       counterpartId,
-      matchTransactionId,
+      match,
     }: {
       row: ImportedTransaction;
       counterpartId: string;
-      matchTransactionId: string | undefined;
+      match: TransferMatch | undefined;
     }) =>
       unwrap(
         await fetchClient.POST(
@@ -205,9 +224,11 @@ export function useAcceptTransfer(householdId: string, accountId: string) {
             },
             body: {
               transfer_account_id: counterpartId,
-              ...(matchTransactionId === undefined
+              ...(match === undefined
                 ? {}
-                : { match_transaction_id: matchTransactionId }),
+                : "leg" in match
+                  ? { match_transaction_id: match.leg }
+                  : { match_imported_transaction_id: match.row }),
             },
           },
         ),
@@ -216,10 +237,10 @@ export function useAcceptTransfer(householdId: string, accountId: string) {
   return async (
     row: ImportedTransaction,
     counterpartId: string,
-    matchTransactionId: string | undefined,
+    match: TransferMatch | undefined,
   ) => {
     try {
-      return await mutateAsync({ row, counterpartId, matchTransactionId });
+      return await mutateAsync({ row, counterpartId, match });
     } finally {
       await refetch([counterpartId]);
     }

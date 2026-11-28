@@ -9,6 +9,7 @@ import {
   reverseWarning,
   takesPartInTransfers,
   transferLabel,
+  waitsForMonth,
 } from "./transfers";
 
 beforeAll(async () => {
@@ -130,5 +131,17 @@ describe("reverseWarning", () => {
   it("doesn't warn on a Transaction that isn't a leg, nor before the Counterpart is known", () => {
     expect(reverseWarning({}, wallet, undefined)).toEqual({ kind: "none" });
     expect(reverseWarning(matched, wallet, undefined)).toEqual({ kind: "none" });
+  });
+});
+
+describe("waitsForMonth", () => {
+  const card = { open_month: "2026-11" };
+
+  it("lets a row booked in its Account's Open month be paired now", () => {
+    expect(waitsForMonth({ booking_date: "2026-11-30" }, card)).toBeUndefined();
+  });
+
+  it("makes a row booked after the Open month wait for its month", () => {
+    expect(waitsForMonth({ booking_date: "2026-12-01" }, card)).toBe("2026-12");
   });
 });

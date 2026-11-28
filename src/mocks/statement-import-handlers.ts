@@ -99,6 +99,8 @@ type Read =
       rows: {
         line: number;
         bookingDate: string;
+        /** The file's Transaction date, or its Booking date when it has none. */
+        transactionDate: string;
         description: string;
         amount: string;
         id?: string;
@@ -217,6 +219,7 @@ function readFile({ state, account, connection }: Found, upload: Upload): Read {
     rows: kept.map((row) => ({
       line: row.line,
       bookingDate: row.bookingDate,
+      transactionDate: row.transactionDate,
       description: row.description,
       amount: row.amount,
       ...(row.bankTransactionId === undefined ? {} : { id: row.bankTransactionId }),
@@ -613,7 +616,7 @@ export function statementImportHandlers(db: MockDb) {
           state: resembled === undefined ? "PENDING" : "SUSPECTED_DUPLICATE",
           line: row.line,
           booking_date: row.bookingDate,
-          transaction_date: row.bookingDate,
+          transaction_date: row.transactionDate,
           amount: money(row.amount, currency),
           description: row.description,
           ...(row.id === undefined ? {} : { bank_transaction_id: row.id }),

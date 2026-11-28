@@ -5,6 +5,7 @@ import type { TFunction } from "i18next";
 import type { components } from "../api/schema.gen";
 import { isCash } from "./account-query";
 import type { AmountSign } from "./categories";
+import { monthOf, type Month } from "./month";
 
 type AccountKind = components["schemas"]["AccountKind"];
 
@@ -102,4 +103,20 @@ export function reverseWarning(
     return { kind: "bankLeg", counterpart: counterpart.name };
   }
   return { kind: isCash(counterpart) ? "both" : "cashLeg", counterpart: counterpart.name };
+}
+
+/**
+ * The month a pending row on another statement Account waits for before it
+ * can be Accepted together with this one (statement-transfers spec, "Accept
+ * both"): its Booking month, when that is after its Account's Open month;
+ * undefined when it can be paired now. A pending row is never booked in a
+ * closed month: uploads ignore rows there, and a month can't close with
+ * pending rows.
+ */
+export function waitsForMonth(
+  row: { booking_date: string },
+  account: { open_month: string },
+): Month | undefined {
+  const month = monthOf(row.booking_date);
+  return month > account.open_month ? month : undefined;
 }
