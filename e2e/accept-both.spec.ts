@@ -180,5 +180,7 @@ test("a row taken first is refused, and the suggestions are read again", async (
   await expect(dialog.getByRole("radio", { name: /^Payment/ })).toHaveCount(0);
   // Late payment can't be paired yet, so Accept alone is picked.
   await expect(dialog.getByRole("radio", { name: /^Accept alone/ })).toBeChecked();
+  // Nothing was booked: once the dialog is closed, Café de Jaren is still To review.
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(rowOf(page, cafe)).toHaveCount(1);
 });

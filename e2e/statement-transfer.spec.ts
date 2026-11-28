@@ -26,26 +26,26 @@ const toastOf = (page: Page) => page.getByRole("region", { name: /Notifications/
 
 /**
  * Opens Home, so the mock API serves the page, and confirms Credit card's
- * first statement: one row, Payment (+€18.00, Nov 18). With `acceptAlone`,
- * that row is Accepted as a Transfer from Main, so the card has an In transit
- * leg naming Main.
+ * first statement: one row, Payment (+€18.00, Nov 18, unless `amount` says
+ * otherwise). With `acceptAlone`, that row is Accepted as a Transfer from
+ * Main, so the card has an In transit leg naming Main.
  */
-async function start(page: Page, { acceptAlone = false } = {}) {
+async function start(page: Page, { acceptAlone = false, amount = "18.00" } = {}) {
   await page.goto(home);
   await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
   await page.evaluate(
-    async ({ home, cardId, cardConnection, mainId, acceptAlone }) => {
+    async ({ home, cardId, cardConnection, mainId, acceptAlone, amount }) => {
       const imports = `/api${home}/connections/${cardConnection}/statement-imports`;
       const form = (extra: Record<string, string>) => {
         const body = new FormData();
         body.append(
           "file",
-          new Blob(["Date;Description;Amount;Id\n2026-11-18;Payment;18.00;C-1"], {
+          new Blob([`Date;Description;Amount;Id\n2026-11-18;Payment;${amount};C-1`], {
             type: "text/csv",
           }),
           "statement.csv",
         );
-        body.append("export_balance", "18.00");
+        body.append("export_balance", amount);
         for (const [name, value] of Object.entries(extra)) {
           body.append(name, value);
         }
@@ -54,7 +54,7 @@ async function start(page: Page, { acceptAlone = false } = {}) {
       const preview = (await (
         await fetch(`${imports}/previews`, {
           method: "POST",
-          body: form({ export_balance_confirmation: "18.00" }),
+          body: form({ export_balance_confirmation: amount }),
         })
       ).json()) as { preview_id: string };
       await fetch(imports, { method: "POST", body: form({ preview_id: preview.preview_id }) });
@@ -73,7 +73,7 @@ async function start(page: Page, { acceptAlone = false } = {}) {
         },
       );
     },
-    { home, cardId, cardConnection, mainId, acceptAlone },
+    { home, cardId, cardConnection, mainId, acceptAlone, amount },
   );
 }
 
@@ -105,7 +105,8 @@ test.beforeEach(async ({ page }) => {
 test("with nothing on the card, Accept leaves the row's leg In transit and books nothing on the card", async ({
   page,
 }) => {
-  await start(page);
+  // The card's only row is of another amount: nothing to Match or pair.
+  await start(page, { amount: "25.00" });
   await page.goto(toReview);
 
   await pickCard(page);
