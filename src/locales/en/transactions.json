@@ -57,6 +57,7 @@
     "failed": "{{row}} wasn't reversed",
     "warning": {
       "bankLeg": "Its row goes back to To review. If {{counterpart}}'s side was recorded by this Accept, it's reversed too. If you noted it by hand, it stays, In transit.",
+      "statementLeg": "Its row goes back to To review. {{counterpart}}'s side stays Accepted, In transit.",
       "cashLeg": "Only this side is reversed. {{counterpart}}'s side stays Accepted, In transit.",
       "both": "Both sides are reversed: this one and {{counterpart}}'s."
     },

@@ -25,6 +25,12 @@ const rowOf = (page: Page, label: string) =>
 const dialogOf = (page: Page) =>
   page.getByRole("dialog", { name: "Is this already in Credit card?" });
 const toastOf = (page: Page) => page.getByRole("region", { name: /Notifications/ });
+/** A Transactions row with `text`, leaving out reversals. */
+const legOf = (page: Page, text: string) =>
+  page
+    .locator("tbody tr")
+    .filter({ hasText: text })
+    .filter({ hasNot: page.getByText(/^Reversal of/) });
 
 /** Opens Home, so the mock API serves the page, and confirms the card's first statement. */
 async function start(page: Page) {
@@ -184,3 +190,69 @@ test("a row taken first is refused, and the suggestions are read again", async (
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(rowOf(page, cafe)).toHaveCount(1);
 });
+
+// Reversing either leg of a Transfer Accepted both (statement-transfers spec,
+// "Reversing a statement leg"): only that leg's row goes back To review; the
+// other leg stays Accepted, In transit.
+for (const side of [
+  {
+    name: "Main's leg",
+    account: mainId,
+    accountName: "Main",
+    leg: "Transfer to Credit card",
+    description: "Café de Jaren",
+    counterpart: "Credit card",
+    otherAccount: cardId,
+    otherLeg: "Transfer from Main",
+  },
+  {
+    name: "the card's leg",
+    account: cardId,
+    accountName: "Credit card",
+    leg: "Transfer from Main",
+    description: "Payment",
+    counterpart: "Main",
+    otherAccount: mainId,
+    otherLeg: "Transfer to Credit card",
+  },
+]) {
+  test(`reversing ${side.name} warns that the other side stays In transit`, async ({ page }) => {
+    await start(page);
+    const dialog = await openDialog(page);
+    await dialog.getByRole("button", { name: "Accept both" }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto(`${home}/accounts/${side.account}/transactions?booking_month=2026-11`);
+    await expect(page.getByRole("heading", { level: 1, name: side.accountName })).toBeVisible();
+    const leg = legOf(page, side.leg);
+    await leg.getByRole("button", { name: /^Actions for/ }).click();
+    await page.getByRole("menuitem", { name: "Reverse…" }).click();
+    const reverse = page.getByRole("dialog", {
+      name: new RegExp(`^Reverse "${side.description}"`),
+    });
+    await expect(reverse).toHaveAccessibleDescription(
+      "A reversal with the opposite amount is recorded on the same date; both stay in the list. " +
+        `Its row goes back to To review. ${side.counterpart}'s side stays Accepted, In transit.`,
+    );
+    await expectAccessible(page);
+    await reverse.getByRole("button", { name: "Reverse" }).click();
+    await expect(page.getByRole("dialog").filter({ hasText: "Reversed." })).toBeVisible();
+    await expect(leg.getByRole("link", { name: "Reversed" })).toBeVisible();
+
+    // The other leg is unmatched, not reversed.
+    await page.goto(`${home}/accounts/${side.otherAccount}/transactions?booking_month=2026-11`);
+    await expect(page.getByRole("heading", { level: 1, name: side.counterpart })).toBeVisible();
+    const other = legOf(page, side.otherLeg);
+    await expect(other.getByText("In transit", { exact: true })).toBeVisible();
+    await expect(other.getByRole("link", { name: "Reversed" })).toHaveCount(0);
+
+    // Only the reversed leg's row is back in To review.
+    const mainReversed = side.account === mainId;
+    await page.goto(toReview);
+    await expect(page.getByRole("heading", { level: 1, name: "Main" })).toBeVisible();
+    await expect(rowOf(page, cafe)).toHaveCount(mainReversed ? 1 : 0);
+    await page.goto(cardToReview);
+    await expect(page.getByRole("heading", { level: 1, name: "Credit card" })).toBeVisible();
+    await expect(rowOf(page, payment)).toHaveCount(mainReversed ? 0 : 1);
+  });
+}

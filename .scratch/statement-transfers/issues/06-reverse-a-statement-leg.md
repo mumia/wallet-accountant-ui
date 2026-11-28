@@ -1,6 +1,6 @@
 # 06: Warn when reversing a statement leg
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 04
 Waits on backend: no, once 02 is in
 

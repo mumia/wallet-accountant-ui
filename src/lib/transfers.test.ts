@@ -91,6 +91,7 @@ describe("reverseWarning", () => {
   const bank = { kind: "BANK_ACCOUNT" as const, name: "Bank" };
   const wallet = { kind: "CASH" as const, name: "Wallet" };
   const purse = { kind: "CASH" as const, name: "Purse" };
+  const card = { kind: "CREDIT_CARD" as const, name: "Card" };
   const matched = { counterpart_account_id: "other", match_id: "match" };
   // What else a leg carries, which doesn't change the warning.
   const accepted = { ...matched, imported_transaction_id: "row" };
@@ -100,6 +101,17 @@ describe("reverseWarning", () => {
     expect(reverseWarning(accepted, bank, wallet)).toEqual({
       kind: "bankLeg",
       counterpart: "Wallet",
+    });
+  });
+
+  it("warns that the other side stays In transit, on either leg between statement Accounts", () => {
+    expect(reverseWarning(accepted, bank, card)).toEqual({
+      kind: "statementLeg",
+      counterpart: "Card",
+    });
+    expect(reverseWarning(accepted, card, bank)).toEqual({
+      kind: "statementLeg",
+      counterpart: "Bank",
     });
   });
 
@@ -124,6 +136,9 @@ describe("reverseWarning", () => {
       kind: "none",
     });
     expect(reverseWarning({ counterpart_account_id: "other" }, bank, wallet)).toEqual({
+      kind: "none",
+    });
+    expect(reverseWarning({ counterpart_account_id: "other" }, bank, card)).toEqual({
       kind: "none",
     });
   });
