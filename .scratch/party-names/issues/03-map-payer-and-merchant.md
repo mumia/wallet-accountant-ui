@@ -1,0 +1,35 @@
+# 03: Map the payer and merchant columns
+
+Status: ready-for-agent
+Blocked by: 02
+Waits on backend: no. v0.12.0 is pinned by 02.
+
+## What to build
+
+**The Connection editor**
+
+- `columnFields` (`src/lib/csv-mapping.ts`) gains `payer` and `merchant`, ordered `payer`, `payee`, `merchant` where `payee` is now.
+- Labels (`fields.*`): "Payer", "Payee", "Merchant", shown "(optional)" like every optional field. The sample table's column picker offers them too.
+- **One hint** after the three fields: "The Other party is worked out from these: the merchant if there is one, otherwise whoever was paid or who paid." Each of the three pickers points at it with `aria-describedby`.
+- The "also {field}" duplicate check covers both new fields.
+- Saving sends `columns.payer` and `columns.merchant`; reading a mapping back fills them; a mapping without them reads back without them.
+
+**The mock backend**
+
+- `csv-mapping-rules.ts` validates `payer` and `merchant` like `payee`: no column read twice, a header only with a header row.
+- The parser (`statement-files.ts`) reads the three names into `bank_names`: each trimmed, left out when blank or not mapped, the whole object left out when all three are. It derives `party` by the backend's rule: the merchant; then the payee for money out (a zero amount included) or the payer for money in; then the other of the two; else none.
+- Imported transactions and mapping-test rows carry both.
+
+## Acceptance criteria
+
+- [ ] The editor lists Payer, Payee, Merchant together, with the one hint, and saves and reads them back
+- [ ] Mapping one column to two name fields shows the "also" message
+- [ ] Unit tests: `columnFields` and the duplicate check with the new fields; the mock parser's `bank_names` and `party` for money in, money out, zero, and merchant present
+- [ ] E2e (`connections.spec.ts`): map all three, save, reopen; axe on the editor
+- [ ] `make check` passes
+
+## Spec
+
+[spec.md](../spec.md): stories 5, 7; "The mapping editor: Payer and Merchant (ticket 03)".
+
+## Comments
