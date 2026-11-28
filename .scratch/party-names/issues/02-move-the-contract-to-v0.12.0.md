@@ -1,6 +1,6 @@
 # 02: Move the contract to v0.12.0 and say Other party
 
-Status: ready-for-agent
+Status: done
 Blocked by: —
 Waits on backend: no. v0.12.0 is tagged.
 
@@ -18,14 +18,18 @@ Ship the contract move and the rename together. Don't deploy backend v0.12.0 to 
 
 ## Acceptance criteria
 
-- [ ] `src/api/CONTRACT_VERSION` is `v0.12.0`; `make contract-check` passes
-- [ ] No `payee` left in `src/` outside the contract, the generated schema and the CSV mapping's column (`grep -rn payee src`)
-- [ ] Record a Transaction sends `party`, and its e2e passes with the new label
-- [ ] To review and the mapping test show the Party under "Other party"
-- [ ] `make check` passes
+- [x] `src/api/CONTRACT_VERSION` is `v0.12.0`; `make contract-check` passes
+- [x] No `payee` left in `src/` outside the contract, the generated schema and the CSV mapping's column (`grep -rn payee src`)
+- [x] Record a Transaction sends `party`, and its e2e passes with the new label
+- [x] To review and the mapping test show the Party under "Other party"
+- [x] `make check` passes
 
 ## Spec
 
 [spec.md](../spec.md): story 4; "Contract and the rename (ticket 02)".
 
 ## Comments
+
+- 2026-11-28: built on `build/party-names-02-contract-v0.12.0`, from `main` after #71.
+  - `make contract-update ref=v0.12.0`, then renamed `payee` to `party` in To review, Record a Transaction, the mapping test, the mocks and the two e2e specs. The `payee` left in `src/` is the CSV mapping's column (`csv-mapping.ts`, `csv-mapping-rules.ts`, the statement parser's `columns.payee`, the editor's "Payee" label and their tests).
+  - `make check` (633 unit tests, contract check, image test) and `make e2e` (161) pass.
