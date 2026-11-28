@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../components/ui/table";
+import { useOverflowsX } from "../../lib/hooks/use-overflows-x";
 import { formatMoney } from "../../lib/money";
 import type { CsvMappingTest } from "./connection-query";
 import { GapRow } from "./gap-row";
@@ -83,6 +84,7 @@ function TestResult({ result }: { result: CsvMappingTest }) {
   } = result;
   const rows = [...first, ...last];
   const captionId = useId();
+  const [scrollerRef, scrolls] = useOverflowsX();
   const notShown = readable_row_count - rows.length;
   const has = {
     transactionDate: rows.some((row) => row.transaction_date !== row.booking_date),
@@ -148,13 +150,13 @@ function TestResult({ result }: { result: CsvMappingTest }) {
       )}
       {first.length > 0 && (
         <div className="max-w-full min-w-0 rounded-lg border">
-          {/* With the bank's names it is often wider than the editor, so it scrolls by keyboard too. */}
+          {/* With the bank's names it is often wider than the editor. Only then is it a
+              region that takes focus, so it scrolls by keyboard too. */}
           <Table
             containerProps={{
-              role: "region",
-              "aria-labelledby": captionId,
-              tabIndex: 0,
+              ref: scrollerRef,
               className: "rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              ...(scrolls && { role: "region", "aria-labelledby": captionId, tabIndex: 0 }),
             }}
           >
             <TableCaption id={captionId} className="sr-only">

@@ -143,6 +143,10 @@ test("creates a Connection from a sample file, picking columns by clicking", asy
     "3Nov 1, 2026SalarisNL02NL02R-2€2,500.00",
     "4Nov 2, 2026KoffieNL03NL03R-3-€3.50",
   ]);
+  // It fits, so it isn't a region and adds no Tab stop.
+  await expect(page.getByRole("region", { name: "The first rows as they will read" })).toHaveCount(
+    0,
+  );
   await expect(page.getByText("The mapping has changed since")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Save" }).click();
@@ -271,8 +275,11 @@ test("the bank's names show on the last rows too, and the table scrolls by keybo
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     ),
   ).toBe(true);
-  await region.focus();
+  await page.getByRole("button", { name: "Read the sample" }).focus();
+  await page.keyboard.press("Tab");
   await expect(region).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await expectAccessible(page);
 });
 
