@@ -33,9 +33,9 @@ test("the Accounts overview lists each Account with its To review count, open mo
   const rows = page.getByRole("row");
   const mainRow = rows.filter({ hasText: "Main" });
   await expect(mainRow).toContainText(
-    ["Bank account", "EUR", "7", "Open month: November 2026", "€1,234.50"].join(""),
+    ["Bank account", "EUR", "10", "Open month: November 2026", "€1,234.50"].join(""),
   );
-  await expect(mainRow.getByRole("link", { name: "7 rows To review in Main" })).toHaveAttribute(
+  await expect(mainRow.getByRole("link", { name: "10 rows To review in Main" })).toHaveAttribute(
     "href",
     `${main}/to-review`,
   );
@@ -47,7 +47,7 @@ test("the Accounts overview lists each Account with its To review count, open mo
   await expect(creditCardRow).toContainText("0Awaiting first Statement import");
   await expect(creditCardRow.getByRole("link")).toHaveCount(1);
   await expect(
-    navigation(page).getByRole("link", { name: /^Main.*€1,234\.50 7 rows To review$/ }),
+    navigation(page).getByRole("link", { name: /^Main.*€1,234\.50 10 rows To review$/ }),
   ).toBeVisible();
   await expect(
     navigation(page).getByRole("link", { name: /^Credit card/ }),

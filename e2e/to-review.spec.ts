@@ -5,8 +5,10 @@ import { forceCategory } from "./force-category";
 
 // Main in the default mock scenario (src/mocks/db.ts) has, To review: one
 // Suspected duplicate (Shell Station 42, resembling the Accepted Shell row of
-// Nov 14), and six Pending rows: Ikea (Nov 2), Jumbo, Bol.com, Café de Jaren,
-// NS Reizigers and Tikkie from Sam (Nov 17–20). November is Main's open month.
+// Nov 14), and nine Pending rows: Ikea (Nov 2), Jumbo, Bol.com, Café de Jaren,
+// NS Reizigers and Tikkie from Sam (Nov 17–20), then three with the bank's
+// names: Cafe Lua (Nov 21), ACME LDA (Nov 25) and Vattenfall (Nov 26).
+// November is Main's open month.
 const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 const toReview = `${main}/to-review`;
@@ -26,8 +28,8 @@ test("a Pending row is Accepted with the Category picked in its row", async ({ p
   await page.goto(toReview);
 
   await expect(section(page, "Suspected duplicates").getByRole("row")).toHaveCount(2);
-  await expect(section(page, "Pending").getByRole("row")).toHaveCount(7);
-  await expect(page.getByText("6 Pending rows")).toBeVisible();
+  await expect(section(page, "Pending").getByRole("row")).toHaveCount(10);
+  await expect(page.getByText("9 Pending rows")).toBeVisible();
   // Rows keep the API's order, oldest first.
   await expect(section(page, "Pending").getByRole("row").nth(1)).toContainText("Ikea");
   await expect(rowOf(page, jumbo)).toContainText("Transaction date: Nov 16, 2026");
@@ -45,7 +47,7 @@ test("a Pending row is Accepted with the Category picked in its row", async ({ p
   await expect(rowOf(page, jumbo)).toHaveCount(0);
   const toast = page.getByRole("region", { name: /Notifications/ });
   await expect(toast.getByText("1 Accepted")).toBeVisible();
-  await expect(page.getByText("5 Pending rows")).toBeVisible();
+  await expect(page.getByText("8 Pending rows")).toBeVisible();
 
   await toast.getByRole("button", { name: "View in Transactions" }).click();
   await expect(page).toHaveURL(`${main}/transactions`);
@@ -53,6 +55,39 @@ test("a Pending row is Accepted with the Category picked in its row", async ({ p
   await expect(page.getByRole("combobox", { name: `Category for ${jumbo}` })).toHaveValue(
     "Food › Groceries",
   );
+});
+
+test("the bank's names open behind a button when they say more than the Other party", async ({
+  page,
+}) => {
+  await page.goto(toReview);
+  const card = rowOf(page, "Nov 21, 2026, Card payment 2111, -€4.80");
+  const salary = rowOf(page, "Nov 25, 2026, Salary November, €2,400.00");
+  const debit = rowOf(page, "Nov 26, 2026, Direct debit 88412, -€61.30");
+
+  await expect(card).toContainText("Cafe LuaCard payment 2111");
+  await expect(salary).toContainText("ACME LDASalary November");
+  await expect(debit).toContainText("VattenfallDirect debit 88412");
+  await expect(debit.getByRole("button", { name: /^Bank's names/ })).toHaveCount(0);
+
+  // By keyboard: focus the button, open, close, focus back on the button.
+  const button = card.getByRole("button", { name: "Bank's names for Cafe Lua" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const popover = page.getByRole("dialog", { name: "Names from the bank" });
+  await expect(popover).toBeVisible();
+  await expect(popover.getByRole("term")).toHaveText(["Payer", "Payee", "Merchant"]);
+  await expect(popover.getByRole("definition")).toHaveText(["SAM", "SUMUP *CAFE LUA", "Cafe Lua"]);
+  await expect(popover).toContainText(
+    "The Other party is the merchant if the bank gave one; otherwise who was paid for money out, or who paid for money in.",
+  );
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await expect(popover).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  await salary.getByRole("button", { name: "Bank's names for ACME LDA" }).click();
+  await expect(popover.getByRole("definition")).toHaveText(["ACME LDA", "Me"]);
 });
 
 test("a row's picker offers only the Categories that fit its sign", async ({ page }) => {
@@ -119,7 +154,7 @@ test("a Category the server refuses for the row's sign is a toast, and the row s
   page,
 }) => {
   await page.goto(toReview);
-  await expect(page.getByText("6 Pending rows")).toBeVisible();
+  await expect(page.getByText("9 Pending rows")).toBeVisible();
   const picker = page.getByRole("combobox", { name: `Category for ${cafe}` });
   await picker.fill("Groceries");
   await page.getByRole("option", { name: "Food › Groceries" }).click();
@@ -134,7 +169,7 @@ test("a Category the server refuses for the row's sign is a toast, and the row s
     "Category doesn't fit the amount: An Income Category takes only money in",
   );
   await expect(rowOf(page, cafe)).toHaveCount(1);
-  await expect(page.getByText("6 Pending rows")).toBeVisible();
+  await expect(page.getByText("9 Pending rows")).toBeVisible();
   await expectAccessible(page);
 });
 
@@ -152,7 +187,7 @@ test("a kept Suspected duplicate moves to Pending, still showing what it resembl
   const kept = section(page, "Pending").getByRole("row").filter({ hasText: "Shell Station 42" });
   await expect(kept).toContainText("Resembles: Nov 14, 2026 · Shell (differs)");
   await expect(kept.getByRole("button", { name: `Accept ${shell}` })).toBeVisible();
-  await expect(page.getByText("7 Pending rows")).toBeVisible();
+  await expect(page.getByText("10 Pending rows")).toBeVisible();
 });
 
 test("a Discard is confirmed first", async ({ page }) => {
@@ -183,7 +218,7 @@ test("a bulk Accept reports what failed and keeps those rows selected", async ({
   const pending = section(page, "Pending");
 
   await pending.getByRole("checkbox", { name: "Select all Pending rows" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "selected" })).toHaveText("6 selected");
+  await expect(page.getByRole("status").filter({ hasText: "selected" })).toHaveText("9 selected");
   // Keep applies only to Suspected duplicates.
   await expect(page.getByRole("button", { name: "Keep", exact: true })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Category for the selected rows" })).toHaveValue(
@@ -198,7 +233,7 @@ test("a bulk Accept reports what failed and keeps those rows selected", async ({
 
   await page.getByRole("button", { name: "Accept", exact: true }).click();
   const toast = page.getByRole("region", { name: /Notifications/ });
-  await expect(toast.getByText("5 Accepted, 1 failed")).toBeVisible({ timeout: 15_000 });
+  await expect(toast.getByText("8 Accepted, 1 failed")).toBeVisible({ timeout: 15_000 });
   await expect(toast.getByText(`${cafe}: Service Unavailable`)).toBeVisible();
   await expect(pending.getByRole("row")).toHaveCount(2);
   await expect(page.getByRole("checkbox", { name: `Select ${cafe}` })).toBeChecked();
@@ -250,7 +285,7 @@ test("the state filter shows Suspected duplicates only, and the empty states", a
   await expect(page.getByText("No Suspected duplicates to review")).toBeVisible();
   await page.getByRole("button", { name: "Show everything" }).click();
   await expect(page).toHaveURL(`${toReview}?booking_month=all`);
-  await expect(section(page, "Pending").getByRole("row")).toHaveCount(7);
+  await expect(section(page, "Pending").getByRole("row")).toHaveCount(10);
 
   // A month with nothing to review.
   await page.goto(`${toReview}?booking_month=2026-09`);
@@ -267,7 +302,7 @@ test("the state filter shows Suspected duplicates only, and the empty states", a
   await page.goto(`${toReview}?booking_month=2026-10`);
   await expect(page.getByText("Nothing to review in October 2026")).toBeVisible();
   await page.goto(`${toReview}?booking_month=2026-11`);
-  await expect(section(page, "Pending").getByRole("row")).toHaveCount(7);
+  await expect(section(page, "Pending").getByRole("row")).toHaveCount(10);
   // Discarded above.
   await expect(section(page, "Suspected duplicates")).toHaveCount(0);
 });

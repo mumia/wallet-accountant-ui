@@ -14,9 +14,11 @@ import {
   TableRow,
 } from "../../components/ui/table";
 import { useWindowRows } from "../../components/use-window-rows";
+import { bankNamesSayMore } from "../../lib/bank-names";
 import { signOf, type CategoryNode } from "../../lib/categories";
 import { formatMoney } from "../../lib/money";
 import { clickHeader, clickRow, headerState } from "../../lib/selection";
+import { BankNamesPopover } from "./bank-names-popover";
 import type { ImportedTransaction } from "./to-review-query";
 
 /** The Imported transaction states the contract lists; others are shown as sent. */
@@ -115,7 +117,7 @@ export interface ReviewTableProps {
 /**
  * One section of To review (spec, "To review"): a checkbox labelled from each
  * row (Shift+click selects a range), Booking date, Other party and description with
- * the Resembles box, amount, the Category picker (Pending only) and the row's
+ * the bank's names behind a button when they say more and the Resembles box, amount, the Category picker (Pending only) and the row's
  * actions. Rows keep the API's order; there is no column sorting.
  */
 export function ReviewTable({
@@ -225,7 +227,16 @@ export function ReviewTable({
               </TableCell>
               <TableCell className="align-top whitespace-normal">
                 <div className="grid min-w-48 justify-items-start">
-                  <span className="font-medium">{row.party ?? row.description}</span>
+                  <span className="flex items-center gap-1">
+                    <span className="font-medium">{row.party ?? row.description}</span>
+                    {row.bank_names !== undefined &&
+                      bankNamesSayMore(row.party, row.bank_names) && (
+                        <BankNamesPopover
+                          name={row.party ?? row.description}
+                          bankNames={row.bank_names}
+                        />
+                      )}
+                  </span>
                   {row.party !== undefined && (
                     <span className="text-xs text-muted-foreground">{row.description}</span>
                   )}
