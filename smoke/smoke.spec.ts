@@ -10,10 +10,12 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 // cash Account whose Opening count is corrected, a cash purchase, an ATM
 // withdrawal noted In transit, the bank's row Accepted as that Transfer (in
 // last month, which is reopened for it), a cash month closed by a count after
-// Record the difference…, and the bank leg reversed. Last, a card repayment:
-// a credit card Account with its own statement, the bank's repayment row
-// Accepted together with the card's Payment row, the card leg reversed, and
-// Payment Accepted again against the bank's leg left In transit.
+// Record the difference…, and the bank leg reversed. Last, a card: a credit
+// card Account whose statement carries the bank's names (a purchase whose
+// Other party is the merchant, Accepted with a Category), then a repayment:
+// the bank's repayment row Accepted together with the card's Payment row, the
+// card leg reversed, and Payment Accepted again against the bank's leg left
+// In transit.
 //
 // Every date is relative to last month, so it passes on any day of the month.
 // The browser and this file both work in UTC (playwright.config.ts).
@@ -115,10 +117,19 @@ const atmStatementFile = {
   ),
 };
 
-// A card repayment, in last month: the bank pays the card, and each
-// statement has its side. The bank's last month is open again by then.
+// A card, in last month. Its export carries the bank's names: a purchase
+// whose Other party is the merchant, and a repayment: the bank pays the card,
+// and each statement has its side. The bank's last month is open again by then.
 const card = "Smoke card";
 const cardConnection = "Card export";
+const cardPurchase = {
+  date: dayOfLastMonth(15),
+  description: "Card purchase",
+  cents: -1_050,
+  payee: "SUMUP *CAFE LUA",
+  merchant: "Cafe Lua",
+  category: "Groceries",
+};
 const repaymentRow = { date: dayOfLastMonth(27), description: "Card repayment", cents: -20_000 };
 const paymentRow = { date: dayOfLastMonth(28), description: "Payment", cents: 20_000 };
 const cardExportBalance = 10_000;
@@ -139,8 +150,20 @@ const oneRowFile = (
     ].join("\n") + "\n",
   ),
 });
-const cardStatementFile = oneRowFile("card-statement.csv", paymentRow, "CARD-1");
 const repaymentStatementFile = oneRowFile("statement-repayment.csv", repaymentRow, "SMOKE-5");
+
+/** The card's export: the bank's layout, then Payer, Payee and Merchant, any of them empty. */
+const cardStatementFile = {
+  name: "card-statement.csv",
+  mimeType: "text/csv",
+  buffer: Buffer.from(
+    [
+      "Date,Description,Amount,Reference,Payer,Payee,Merchant",
+      `${isoDate(cardPurchase.date)},${cardPurchase.description},${(cardPurchase.cents / 100).toFixed(2)},CARD-1,,${cardPurchase.payee},${cardPurchase.merchant}`,
+      `${isoDate(paymentRow.date)},${paymentRow.description},${(paymentRow.cents / 100).toFixed(2)},CARD-2,,,`,
+    ].join("\n") + "\n",
+  ),
+};
 
 // The sidebar repeats some of what the page says, such as an Account's state.
 const main = (page: Page) => page.getByRole("main");
@@ -262,7 +285,7 @@ const openMembers = (page: Page) =>
 const memberNames = (page: Page) =>
   page.getByRole("table", { name: "Members" }).getByRole("row").locator("td:first-child");
 
-test("a new User signs in, imports a statement and closes last month; a second User joins; cash and an ATM Transfer; a card repayment", async ({
+test("a new User signs in, imports a statement and closes last month; a second User joins; cash and an ATM Transfer; a card's names and repayment", async ({
   page,
   browser,
 }) => {
@@ -681,7 +704,7 @@ test("a new User signs in, imports a statement and closes last month; a second U
   });
 
   let cardPath = "";
-  await test.step("add a credit card Account with a Connection, and import its statement with a Payment row", async () => {
+  await test.step("add a credit card Account with a Connection that maps the bank's names, and import its statement", async () => {
     await page.goto(`${base}${householdPath}`);
     await page.getByRole("main").getByRole("button", { name: "Add Account" }).click();
     const dialog = page.getByRole("dialog", { name: "Add Account" });
@@ -700,6 +723,27 @@ test("a new User signs in, imports a statement and closes last month; a second U
     await pickColumn(page, 2, "Description");
     await pickColumn(page, 3, "Amount");
     await pickColumn(page, 4, "Bank transaction ID");
+    await pickColumn(page, 5, "Payer");
+    await pickColumn(page, 6, "Payee");
+    await pickColumn(page, 7, "Merchant");
+
+    // The backend works out the Other party: the merchant, when the bank gave one.
+    await page.getByRole("button", { name: "Read the sample" }).click();
+    const read = page.getByRole("table", { name: "The first rows as they will read" });
+    await expect(read.getByRole("columnheader")).toHaveText([
+      "Line",
+      "Booking date",
+      "Description",
+      "Other party",
+      "Payee",
+      "Merchant",
+      "Bank transaction ID",
+      "Amount",
+    ]);
+    await expect(read.getByRole("row").filter({ hasText: cardPurchase.description })).toContainText(
+      `${cardPurchase.description}${cardPurchase.merchant}${cardPurchase.payee}${cardPurchase.merchant}`,
+    );
+
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText(`Connection created: ${cardConnection}.`)).toBeVisible();
 
@@ -712,7 +756,31 @@ test("a new User signs in, imports a statement and closes last month; a second U
     await page.getByRole("button", { name: "Confirm and import" }).click();
     await expect(page.getByRole("heading", { level: 3, name: "Statement imported" })).toBeVisible();
     await expect(main(page).getByText("Balance check: Passed")).toBeVisible();
-    await expect(stat(page, "Imported")).toHaveText("1");
+    await expect(stat(page, "Imported")).toHaveText("2");
+  });
+
+  await test.step("the purchase is To review by its Other party, with the bank's names behind a button; Accept it", async () => {
+    await accountNav(page, "To review");
+    const label = rowLabel(cardPurchase);
+    const row = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("checkbox", { name: `Select ${label}` }) });
+    await expect(row).toContainText(`${cardPurchase.merchant}${cardPurchase.description}`);
+
+    await row.getByRole("button", { name: `Bank's names for ${cardPurchase.merchant}` }).click();
+    const popover = page.getByRole("dialog", { name: "Names from the bank" });
+    await expect(popover.getByRole("term")).toHaveText(["Payee", "Merchant"]);
+    await expect(popover.getByRole("definition")).toHaveText([
+      cardPurchase.payee,
+      cardPurchase.merchant,
+    ]);
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+
+    await page.getByRole("combobox", { name: `Category for ${label}` }).fill(cardPurchase.category);
+    await page.getByRole("option", { name: cardPurchase.category, exact: true }).click();
+    await page.getByRole("button", { name: `Accept ${label}` }).click();
+    await expect(page.getByRole("button", { name: `Accept ${label}` })).toHaveCount(0);
   });
 
   await test.step("import the bank statement whose row repays the card", async () => {

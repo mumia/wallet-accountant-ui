@@ -1,6 +1,6 @@
 # 06: Real-stack smoke test: a card payment's names
 
-Status: ready-for-agent
+Status: done
 Blocked by: 04, 05
 Waits on backend: yes, v0.12.0 on the local cluster
 
@@ -18,11 +18,18 @@ The Transactions tab can't show a Ledger Transaction's Party (`AccountTransactio
 
 ## Acceptance criteria
 
-- [ ] `smoke.spec.ts` runs the steps above, the existing card repayment steps still pass
-- [ ] `make local-smoke` passes on a fresh cluster with backend v0.12.0. Note the tag in an `## Answer`
+- [x] `smoke.spec.ts` runs the steps above, the existing card repayment steps still pass
+- [x] `make local-smoke` passes on a fresh cluster with backend v0.12.0. Note the tag in an `## Answer`
+
+## Answer
+
+`make local-smoke` passed (691 s, browser test 31 s) on a fresh cluster with backend **v0.12.0** (commit 7bbd132), run from a worktree of `wallet-accountant` at that tag (`WA_REPO=<worktree> ENV_REPO=../wallet-accountant-deploy`).
 
 ## Spec
 
 [spec.md](../spec.md): "Testing Decisions" (real-stack smoke test).
 
 ## Comments
+
+- 2026-11-29: done. The card export is now `Date,Description,Amount,Reference,Payer,Payee,Merchant`, with a purchase (day 15, `Card purchase`, −€10.50, payee `SUMUP *CAFE LUA`, merchant `Cafe Lua`) before Payment, whose names are empty. The card's Connection maps the three names; the mapping test's headers are Line, Booking date, Description, Other party, Payee, Merchant, Bank transaction ID, Amount (no Payer: no row has one), and the purchase reads Other party `Cafe Lua`. A new step after the card's import finds the row To review as `Cafe Lua` + `Card purchase`, opens "Bank's names for Cafe Lua" (Payee `SUMUP *CAFE LUA`, Merchant `Cafe Lua`), and Accepts it as Groceries. The card's Export balance stays €100.00, so its Opening balance moves; the repayment steps compare balances before and after, so they're unchanged.
+  - Running from a backend worktree needs `ENV_REPO` set as well: `local-up` looks for `../wallet-accountant-deploy` beside the backend's checkout.
