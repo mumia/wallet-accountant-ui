@@ -1,4 +1,5 @@
 import { CircleAlertIcon, InfoIcon } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormAlert } from "../../components/form-alert";
@@ -14,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../components/ui/table";
+import { useOverflowsX } from "../../lib/hooks/use-overflows-x";
 import { formatMoney } from "../../lib/money";
 import type { CsvMappingTest } from "./connection-query";
 import { GapRow } from "./gap-row";
@@ -81,11 +83,16 @@ function TestResult({ result }: { result: CsvMappingTest }) {
     file_balance_problem,
   } = result;
   const rows = [...first, ...last];
+  const captionId = useId();
+  const [scrollerRef, scrolls] = useOverflowsX();
   const notShown = readable_row_count - rows.length;
   const has = {
     transactionDate: rows.some((row) => row.transaction_date !== row.booking_date),
     valueDate: rows.some((row) => row.value_date !== undefined),
     party: rows.some((row) => row.party !== undefined),
+    payer: rows.some((row) => row.bank_names?.payer !== undefined),
+    payee: rows.some((row) => row.bank_names?.payee !== undefined),
+    merchant: rows.some((row) => row.bank_names?.merchant !== undefined),
     bankTransactionId: rows.some((row) => row.bank_transaction_id !== undefined),
     balance: rows.some((row) => row.balance !== undefined),
   };
@@ -101,6 +108,9 @@ function TestResult({ result }: { result: CsvMappingTest }) {
       )}
       <TableCell>{row.description}</TableCell>
       {has.party && <TableCell>{row.party ?? ""}</TableCell>}
+      {has.payer && <TableCell>{row.bank_names?.payer ?? ""}</TableCell>}
+      {has.payee && <TableCell>{row.bank_names?.payee ?? ""}</TableCell>}
+      {has.merchant && <TableCell>{row.bank_names?.merchant ?? ""}</TableCell>}
       {has.bankTransactionId && <TableCell>{row.bank_transaction_id ?? ""}</TableCell>}
       <TableCell className="tabular text-right">{formatMoney(row.amount)}</TableCell>
       {has.balance && (
@@ -139,9 +149,17 @@ function TestResult({ result }: { result: CsvMappingTest }) {
         </Alert>
       )}
       {first.length > 0 && (
-        <div className="max-w-full overflow-x-auto rounded-lg border">
-          <Table>
-            <TableCaption className="sr-only">
+        <div className="max-w-full min-w-0 rounded-lg border">
+          {/* With the bank's names it is often wider than the editor. Only then is it a
+              region that takes focus, so it scrolls by keyboard too. */}
+          <Table
+            containerProps={{
+              ref: scrollerRef,
+              className: "rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              ...(scrolls && { role: "region", "aria-labelledby": captionId, tabIndex: 0 }),
+            }}
+          >
+            <TableCaption id={captionId} className="sr-only">
               {last.length === 0 ? t("test.tableCaption") : t("test.tableCaptionFirstAndLast")}
             </TableCaption>
             <TableHeader>
@@ -152,6 +170,9 @@ function TestResult({ result }: { result: CsvMappingTest }) {
                 {has.valueDate && <TableHead>{t("test.columns.valueDate")}</TableHead>}
                 <TableHead>{t("test.columns.description")}</TableHead>
                 {has.party && <TableHead>{t("test.columns.party")}</TableHead>}
+                {has.payer && <TableHead>{t("test.columns.payer")}</TableHead>}
+                {has.payee && <TableHead>{t("test.columns.payee")}</TableHead>}
+                {has.merchant && <TableHead>{t("test.columns.merchant")}</TableHead>}
                 {has.bankTransactionId && (
                   <TableHead>{t("test.columns.bankTransactionId")}</TableHead>
                 )}
