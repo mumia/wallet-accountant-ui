@@ -14,6 +14,14 @@
     "actions": "Actions"
   },
   "transactionDate": "Transaction date: {{date}}",
+  "bankNames": {
+    "button": "Bank's names for {{party}}",
+    "title": "Names from the bank",
+    "payer": "Payer",
+    "payee": "Payee",
+    "merchant": "Merchant",
+    "rule": "The Other party is the merchant if the bank gave one; otherwise who was paid for money out, or who paid for money in."
+  },
   "selectRow": "Select {{row}}",
   "selectAll": {
     "suspected": "Select all Suspected duplicates",

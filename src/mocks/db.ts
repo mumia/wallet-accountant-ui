@@ -568,8 +568,10 @@ function acceptedTransactionId(importedTransactionId: string): string {
 
 /**
  * Main's Imported transactions, all in its open month, November 2026: two
- * Accepted on 2026-11-14 (Albert Heijn NL-1114-01, Shell NL-1114-02), six
- * Pending, and a Suspected duplicate of Shell.
+ * Accepted on 2026-11-14 (Albert Heijn NL-1114-01, Shell NL-1114-02), nine
+ * Pending, and a Suspected duplicate of Shell. The last three carry the bank's
+ * names: a card payment (payer SAM, Cafe Lua via SUMUP *CAFE LUA), a salary (payer ACME
+ * LDA, payee Me) and a direct debit with only a payee.
  */
 export const mainImportedRows: ImportedRow[] = [
   importedRow(1, "2026-11-02", "Ikea", "-89.00"),
@@ -593,6 +595,18 @@ export const mainImportedRows: ImportedRow[] = [
   importedRow(7, "2026-11-19", "Café de Jaren", "-18.00"),
   importedRow(8, "2026-11-20", "NS Reizigers", "-6.40"),
   importedRow(9, "2026-11-20", "Tikkie from Sam", "15.00"),
+  importedRow(10, "2026-11-21", "Card payment 2111", "-4.80", {
+    party: "Cafe Lua",
+    bank_names: { payer: "SAM", payee: "SUMUP *CAFE LUA", merchant: "Cafe Lua" },
+  }),
+  importedRow(11, "2026-11-25", "Salary November", "2400.00", {
+    party: "ACME LDA",
+    bank_names: { payer: "ACME LDA", payee: "Me" },
+  }),
+  importedRow(12, "2026-11-26", "Direct debit 88412", "-61.30", {
+    party: "Vattenfall",
+    bank_names: { payee: "Vattenfall" },
+  }),
 ];
 
 const savingsAccountId = "0190f5f2-7c00-7000-8000-000000000103";

@@ -161,3 +161,76 @@ describe("the Resembles box", () => {
     expect([...importedStates].sort()).toEqual(extensibleEnum("ImportedTransaction").sort());
   });
 });
+
+describe("the Other party and the bank's names", () => {
+  beforeAll(async () => {
+    await initI18n();
+  });
+
+  const renderRows = (...shown: ImportedTransaction[]) =>
+    render(
+      <ReviewTable
+        section="pending"
+        rows={shown}
+        selected={new Set()}
+        onSelectionChange={vi.fn()}
+        onAccept={vi.fn()}
+        onDiscard={vi.fn()}
+      />,
+    );
+
+  const card = row(1, {
+    description: "Card payment 2111",
+    party: "Cafe Lua",
+    bank_names: { payee: "SUMUP *CAFE LUA", merchant: "Cafe Lua" },
+  });
+
+  it("shows the Party with the description under it, or the description alone", () => {
+    renderRows(card, row(2));
+
+    const first = within(screen.getByRole("row", { name: /Card payment 2111/ }));
+    expect(first.getByText("Cafe Lua")).toBeVisible();
+    expect(first.getByText("Card payment 2111")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /Shop 2/ })).getByText("Shop 2")).toBeVisible();
+  });
+
+  it("offers the bank's names only when they say more than the Party", () => {
+    renderRows(
+      card,
+      row(2, { party: "Vattenfall", bank_names: { payee: "Vattenfall" } }),
+      row(3, { party: "Shop", bank_names: { payee: " SHOP " } }),
+      row(4, { party: "Bol.com" }),
+      row(5, { bank_names: { payer: "ACME LDA" } }),
+    );
+
+    expect(
+      screen.getAllByRole("button", { name: /^Bank's names for/ }).map((b) => b.ariaLabel),
+    ).toEqual(["Bank's names for Cafe Lua", "Bank's names for Shop 5"]);
+  });
+
+  it("lists the names the bank gave and the rule, then returns focus on Escape", async () => {
+    const user = userEvent.setup();
+    renderRows(
+      row(1, {
+        description: "Salary November",
+        party: "ACME LDA",
+        bank_names: { payer: "ACME LDA", payee: "Me" },
+      }),
+    );
+    const button = screen.getByRole("button", { name: "Bank's names for ACME LDA" });
+
+    await user.click(button);
+    const popover = await screen.findByRole("dialog", { name: "Names from the bank" });
+    const names = within(popover)
+      .getAllByRole("term")
+      .map((term) => `${term.textContent}: ${term.nextElementSibling?.textContent ?? ""}`);
+    expect(names).toEqual(["Payer: ACME LDA", "Payee: Me"]);
+    expect(popover).toHaveTextContent(
+      "The Other party is the merchant if the bank gave one; otherwise who was paid for money out, or who paid for money in.",
+    );
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+});
