@@ -1,6 +1,6 @@
 # 06: Rule applications and Undo
 
-Status: in-progress
+Status: resolved
 Blocked by: 05
 Waits on backend: no. v0.13.0 is tagged.
 

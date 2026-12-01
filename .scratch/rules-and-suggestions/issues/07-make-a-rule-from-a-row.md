@@ -1,6 +1,6 @@
 # 07: Make a Rule from a row
 
-Status: in-progress
+Status: resolved
 Blocked by: 03, 04
 Waits on backend: no. v0.13.0 is tagged.
 
