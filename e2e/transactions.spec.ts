@@ -101,6 +101,11 @@ test("changes a Category in its row", async ({ page }) => {
   await expectAccessible(page, comboboxListOpen);
   await page.getByRole("option", { name: "Food › Groceries" }).click();
   await expect(picker(page, bolNov7)).toHaveValue("Food › Groceries");
+  // The change makes the Transaction Manual: no Rule changes it again.
+  await expect(toast(page, "Category changed")).toContainText(
+    "Category changed. Rules won't change it again.",
+  );
+  await expectAccessible(page);
 
   await page.reload();
   await expect(picker(page, bolNov7)).toHaveValue("Food › Groceries");
@@ -140,6 +145,7 @@ test("a failed save rolls back, with a toast naming the row", async ({ page }) =
   );
   await expect(failed).toContainText("Service Unavailable");
   await expect(picker(page, bolNov7)).toHaveValue("Uncategorised");
+  await expect(toast(page, "Category changed")).toHaveCount(0);
   await expectAccessible(page);
 
   // Toasts are reached from the keyboard with F6.

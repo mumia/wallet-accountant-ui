@@ -13,7 +13,7 @@ import { useApi } from "../../api/context";
 import { unwrap } from "../../api/unwrap";
 import type { components } from "../../api/schema.gen";
 import { errorText } from "../../components/error-text";
-import { useErrorToast } from "../../components/toaster";
+import { useErrorToast, useInfoToast } from "../../components/toaster";
 import { refetchAccountReads, useRefetchAccountReads } from "../../lib/account-query";
 import type { Month } from "../../lib/month";
 
@@ -127,7 +127,9 @@ function withCategory(cached: CachedTransactions, change: CategoryChange): Cache
 
 /**
  * Sets a Transaction's Category from its row (spec, "Transactions"): shown at
- * once, rolled back with a toast naming the row if the save fails.
+ * once, rolled back with a toast naming the row if the save fails. Once saved,
+ * the Transaction is Manual and no Rule application changes it again, which a
+ * toast says (rules-and-suggestions spec, "The Manual hint").
  */
 export function useChangeCategory(householdId: string, accountId: string) {
   const { t } = useTranslation("transactions");
@@ -135,6 +137,7 @@ export function useChangeCategory(householdId: string, accountId: string) {
   const { fetchClient } = useApi();
   const queryClient = useQueryClient();
   const toast = useErrorToast();
+  const info = useInfoToast();
   const key = transactionsKey(householdId, accountId);
 
   return useMutation({
@@ -155,6 +158,9 @@ export function useChangeCategory(householdId: string, accountId: string) {
         withCategory(cached, change),
       );
       return { before };
+    },
+    onSuccess: () => {
+      info(t("categoryManual"));
     },
     onError: (error, change, context) => {
       context?.before.forEach(([queryKey, data]) => {

@@ -12,6 +12,7 @@
   "reversed": "Reversed",
   "categoryFor": "Category for {{row}}",
   "categoryFailed": "The Category of {{row}} wasn't changed",
+  "categoryManual": "Category changed. Rules won't change it again.",
   "leg": {
     "to": "Transfer to <account>{{account}}</account>",
     "from": "Transfer from <account>{{account}}</account>",

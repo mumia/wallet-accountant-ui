@@ -1,6 +1,6 @@
 # 08: Say Rules won't change a hand-picked Category
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 02
 Waits on backend: no. v0.13.0 is tagged.
 
@@ -10,8 +10,8 @@ Since v0.13.0, changing a Transaction's Category on the Transactions tab (`chang
 
 ## Acceptance criteria
 
-- [ ] A Category change shows the toast once it saves; a failed save shows only the existing error toast
-- [ ] `make check` and `make e2e` pass
+- [x] A Category change shows the toast once it saves; a failed save shows only the existing error toast
+- [x] `make check` and `make e2e` pass
 
 ## Spec
 
