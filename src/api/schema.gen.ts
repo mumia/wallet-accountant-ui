@@ -327,6 +327,202 @@ export interface paths {
     patch: operations["changeCategory"];
     trace?: never;
   };
+  "/households/{household_id}/rules": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The Household's Rules
+     * @description Lists the Household's Rules, enabled and disabled, sorted by name
+     *     (ignoring case and accents), paged with a cursor. Deleted Rules
+     *     aren't listed.
+     */
+    get: operations["listRules"];
+    put?: never;
+    /**
+     * Create a Rule
+     * @description Creates a Rule: a named instruction that suggests `category_id` for
+     *     every pending Imported transaction its `conditions` all hold for,
+     *     while it is `enabled`. Any member may create one. A definition the
+     *     domain refuses gets 422 with the problem type
+     *     `/problems/invalid-rule` and a `reason`; an Internal Category
+     *     `/problems/internal-category`, and a Category that isn't the
+     *     Household's `/problems/invalid-category`. A name another of the
+     *     Household's Rules has, ignoring case and accents, gets 409 with the
+     *     problem type `/problems/rule-name-taken`.
+     *
+     *     `apply_retroactively: true` also applies the Rule to the Accepted
+     *     Transactions it matches, as `previewRule` lists them, in the same
+     *     transaction: each gets the Rule's Category and a `RULE` source, and
+     *     a Rule application is recorded, unless there are none
+     *     (`rule_application_id` names it). `expected_count`, the `count` the
+     *     preview gave, is then required, and is refused (400) without
+     *     `apply_retroactively`. When the Rule now changes a different number
+     *     of Transactions, the request gets 409 with the problem type
+     *     `/problems/rule-preview-stale`, `expected_count` and `count`, and
+     *     nothing is recorded: preview again.
+     */
+    post: operations["createRule"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/rules/{rule_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A Rule
+     * @description The Rule. A deleted Rule is 404, even though Accepted rows may still
+     *     name it in their `category_source`.
+     */
+    get: operations["getRule"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete a Rule
+     * @description Deletes the Rule: it suggests nothing from now on, and its name can
+     *     be used again. Accepted Transactions keep their Category, and their
+     *     `category_source` keeps naming it.
+     */
+    delete: operations["deleteRule"];
+    options?: never;
+    head?: never;
+    /**
+     * Change, enable or disable a Rule
+     * @description Changes what is given and keeps the rest: renames the Rule, enables
+     *     or disables it, or changes its `conditions` or `category_id`, which
+     *     are validated as a whole as on create (422, `/problems/invalid-rule`,
+     *     `/problems/internal-category` or `/problems/invalid-category`; 409,
+     *     `/problems/rule-name-taken`). `conditions`, when given, replaces
+     *     every condition. Disabling a Rule never touches Accepted
+     *     Transactions.
+     *
+     *     A change to `conditions` or `category_id` always applies the Rule
+     *     to the Accepted Transactions it matches, and `apply_retroactively:
+     *     true` (only with `enabled: true` on a disabled Rule; otherwise 400)
+     *     applies it on enable, as on create: `expected_count` is required
+     *     then (`previewRule` with the Rule's `rule_id` and its definition as
+     *     changed), and 409 `/problems/rule-preview-stale` refuses a stale
+     *     one. A rename, enable or disable alone applies nothing, and
+     *     `expected_count` with it is refused (400).
+     */
+    patch: operations["changeRule"];
+    trace?: never;
+  };
+  "/households/{household_id}/rule-previews": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview applying a Rule
+     * @description Works out every Accepted Transaction a Rule with this definition
+     *     would recategorise if it were applied now, and records nothing: an
+     *     Accepted Imported transaction that isn't a Transfer leg, whose
+     *     Category source isn't `MANUAL`, that the conditions match, that the
+     *     Category fits (an Expense Category never for money in, an Income one
+     *     never for money out), and whose Category differs, closed months
+     *     included. It gives their `count`, which `createRule` and
+     *     `changeRule` take as `expected_count`, and a page of them, latest
+     *     Booking date first, then by ID. `rule_id` names the Rule being
+     *     changed or enabled; every other enabled Rule that matches an item
+     *     is in its `overlapping_rule_ids`. The definition is refused as
+     *     `createRule` refuses it (422). `POST`, because the definition is a
+     *     body.
+     */
+    post: operations["previewRule"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/rule-applications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The Household's Rule applications
+     * @description Lists the times a Rule was applied to Accepted Transactions, newest
+     *     first, of every Rule or only of `rule_id`, paged with a cursor. A
+     *     Rule application stays listed after its Rule is deleted.
+     */
+    get: operations["listRuleApplications"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/rule-applications/{rule_application_id}/items": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The Transactions a Rule application recategorised
+     * @description Every Transaction the Rule application recategorised, in the order
+     *     it recorded them, with its Category and source before, the Category
+     *     applied, and what its undo did with it (`outcome`), paged with a
+     *     cursor.
+     */
+    get: operations["listRuleApplicationItems"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/rule-applications/{rule_application_id}/undo": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Undo a Rule application
+     * @description Undoes the Rule application, once (a second undo gets 409 with the
+     *     problem type `/problems/rule-application-undone`), at any time, even
+     *     after its Rule was changed or deleted. Each Transaction still
+     *     Accepted with the Category applied and a `RULE` source naming the
+     *     Rule gets its previous Category and source back (`RESTORED`). The
+     *     rest keep what they have: `SKIPPED_CHANGED` when its Category or
+     *     source changed since, `SKIPPED_REVERSED` when it is no longer
+     *     Accepted, and `SKIPPED_CLOSED_MONTH` when its previous Category is
+     *     Uncategorised and its month is closed. The Rule isn't changed.
+     */
+    post: operations["undoRuleApplication"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/households/{household_id}/accounts": {
     parameters: {
       query?: never;
@@ -2506,6 +2702,55 @@ export interface components {
        */
       transaction_id?: string;
       resembles?: components["schemas"]["ResembledImportedTransaction"];
+      /**
+       * @description The Categories suggested for a `PENDING` row, worked out when it
+       *     is read; absent for any other state, and empty when nothing is
+       *     suggested. Each step runs only when the ones before it found
+       *     nothing: the Household's Rules that match it; then the Category
+       *     of its latest Accepted row with the same Party (or, without a
+       *     Party, the same description, digits ignored) and direction;
+       *     then up to three Categories of rows with a similar one. Two or
+       *     more suggestions are a conflict the User resolves by choosing.
+       *     Accepting with a suggested Category records it as the source.
+       */
+      category_suggestions?: components["schemas"]["CategorySuggestion"][];
+      category_source?: components["schemas"]["CategorySource"];
+    };
+    /** @description A Category suggested for a pending Imported transaction, and why */
+    CategorySuggestion: {
+      /**
+       * Format: uuid
+       * @description The suggested Category
+       */
+      category_id: string;
+      /**
+       * @description Why it is suggested. `RULE`: the Rules in `rule_ids` match the
+       *     row. `LEARNED`: the latest Accepted row with the same Party (or
+       *     description) and direction has this Category. `SIMILAR`: rows
+       *     with a similar Party (or description) have this Category.
+       * @example LEARNED
+       */
+      source: "RULE" | "LEARNED" | "SIMILAR" | `${string}`;
+      /** @description Every Rule that suggests this Category; only for `RULE` */
+      rule_ids?: string[];
+    };
+    /**
+     * @description Where the Category of an `ACCEPTED` row's Transaction came from;
+     *     absent in Uncategorised, for a Transfer leg, and for any other
+     *     state. A Rule applied to past Transactions never changes a `MANUAL`
+     *     one.
+     */
+    CategorySource: {
+      /**
+       * @description `RULE`: Accepted with a Category Rules suggested, or set by a
+       *     Rule applied to past Transactions. `LEARNED`: Accepted with a
+       *     learned or similar suggestion. `MANUAL`: Accepted with any other
+       *     Category, or set later by a User.
+       * @example MANUAL
+       */
+      kind: "RULE" | "LEARNED" | "MANUAL" | `${string}`;
+      /** @description Every Rule that suggested it; only for `RULE`. A Rule may have been deleted since */
+      rule_ids?: string[];
     };
     /**
      * @description The earlier Imported transaction a Suspected duplicate looks like,
@@ -2978,6 +3223,397 @@ export interface components {
        */
       instance?: string;
     };
+    /** @description A condition on a row's text, compared ignoring case, accents and repeated spaces */
+    TextCondition: {
+      /**
+       * @description How the row's text is compared with `value`
+       * @example CONTAINS
+       */
+      operator: "EQUALS" | "CONTAINS" | "STARTS_WITH" | `${string}`;
+      /**
+       * @description The text to compare with; not blank, kept trimmed
+       * @example MERCADONA
+       */
+      value: string;
+    };
+    /**
+     * @description What a row must be for the Rule to match it: every condition given
+     *     holds. At least one of `party` and `description` is required. A row
+     *     with no Party never meets a `party` condition.
+     */
+    RuleConditions: {
+      party?: components["schemas"]["TextCondition"];
+      description?: components["schemas"]["TextCondition"];
+      /**
+       * Format: uuid
+       * @description Only rows on this Account
+       */
+      account_id?: string;
+      /**
+       * @description Only money in (`IN`, a positive amount) or money out (`OUT`, a
+       *     negative or zero amount). `IN` with an Expense Category, or
+       *     `OUT` with an Income one, is refused.
+       * @example OUT
+       */
+      direction?: "IN" | "OUT" | `${string}`;
+    };
+    /**
+     * @description The Rule's name, trimmed, unique in the Household ignoring case and accents
+     * @example Supermarket
+     */
+    RuleName: string;
+    /**
+     * @description A Household's instruction to suggest a Category for the pending
+     *     Imported transactions it matches. Rules have no order: several
+     *     matching with different Categories is a conflict the User resolves,
+     *     and a Rule whose Category doesn't fit a row's direction is skipped
+     *     for it.
+     */
+    Rule: {
+      /**
+       * Format: uuid
+       * @description The Rule's ID (UUIDv7)
+       */
+      rule_id: string;
+      name: components["schemas"]["RuleName"];
+      /** @description Whether it suggests anything; a disabled Rule doesn't */
+      enabled: boolean;
+      conditions: components["schemas"]["RuleConditions"];
+      /**
+       * Format: uuid
+       * @description The Income or Expense Category it suggests
+       */
+      category_id: string;
+      /**
+       * Format: date-time
+       * @description When it was created
+       * @example 2026-11-30T10:00:00Z
+       */
+      created_at: string;
+      /**
+       * Format: date-time
+       * @description When it was last created, changed, enabled or disabled
+       * @example 2026-11-30T10:00:00Z
+       */
+      updated_at: string;
+    };
+    /** @description A Rule to create */
+    RuleCreation: {
+      name: components["schemas"]["RuleName"];
+      /** @description Whether it suggests anything from the start */
+      enabled: boolean;
+      conditions: components["schemas"]["RuleConditions"];
+      /**
+       * Format: uuid
+       * @description The Income or Expense Category it suggests
+       */
+      category_id: string;
+      /** @description Also apply it to the Accepted Transactions it matches */
+      apply_retroactively?: boolean;
+      /**
+       * Format: int32
+       * @description How many Transactions the preview said an apply changes; required with `apply_retroactively`, and only then
+       */
+      expected_count?: number;
+    };
+    /** @description What to change on a Rule; what is left out is kept */
+    RuleChange: {
+      name?: components["schemas"]["RuleName"];
+      /** @description Enable or disable it */
+      enabled?: boolean;
+      conditions?: components["schemas"]["RuleConditions"];
+      /**
+       * Format: uuid
+       * @description The Income or Expense Category it suggests
+       */
+      category_id?: string;
+      /** @description With `enabled` on a disabled Rule, also apply it to the Accepted Transactions it matches */
+      apply_retroactively?: boolean;
+      /**
+       * Format: int32
+       * @description How many Transactions the preview said an apply changes; required when the change applies the Rule, and only then
+       */
+      expected_count?: number;
+    };
+    /** @description A Rule as created or changed, and the Rule application that applied it, if one did */
+    RuleWritten: {
+      rule: components["schemas"]["Rule"];
+      /**
+       * Format: uuid
+       * @description The Rule application recorded, when the Rule was applied to Accepted Transactions
+       */
+      rule_application_id?: string;
+    };
+    /** @description A page of a Household's Rules */
+    RulePage: {
+      /** @description The Rules on this page */
+      items: components["schemas"]["Rule"][];
+      /** @description The cursor of the next page; absent on the last page */
+      next_cursor?: string;
+    };
+    /**
+     * @description Problem details (RFC 9457) of a Rule that is refused. A refused
+     *     definition (`/problems/invalid-rule`) says why in `reason`.
+     */
+    RuleProblem: {
+      /**
+       * Format: uri-reference
+       * @description Identifies the problem type
+       * @example /problems/invalid-rule
+       */
+      type: string;
+      /**
+       * @description A short, human-readable summary of the problem type
+       * @example Invalid Rule
+       */
+      title: string;
+      /**
+       * Format: int32
+       * @description The HTTP status code
+       * @example 422
+       */
+      status: number;
+      /** @description A human-readable explanation of this occurrence */
+      detail?: string;
+      /**
+       * @description Why the Rule is refused. `NO_TEXT_CONDITION`: neither `party`
+       *     nor `description`. `EMPTY_VALUE`: a text value is blank.
+       *     `DIRECTION_CATEGORY_KIND`: `IN` with an Expense Category, or
+       *     `OUT` with an Income one. `UNKNOWN_ACCOUNT`: `account_id` isn't
+       *     one of the Household's Accounts. `INVALID_NAME`: the name is
+       *     blank once trimmed. `UNKNOWN_OPERATOR` and `UNKNOWN_DIRECTION`:
+       *     a value the API doesn't know.
+       * @example NO_TEXT_CONDITION
+       */
+      reason?:
+        | "NO_TEXT_CONDITION"
+        | "EMPTY_VALUE"
+        | "DIRECTION_CATEGORY_KIND"
+        | "UNKNOWN_ACCOUNT"
+        | "INVALID_NAME"
+        | "UNKNOWN_OPERATOR"
+        | "UNKNOWN_DIRECTION"
+        | `${string}`;
+    };
+    /**
+     * @description Problem details (RFC 9457) of a Rule command that conflicts: its
+     *     name is taken (`/problems/rule-name-taken`), or the Transactions it
+     *     applies to changed since the preview (`/problems/rule-preview-stale`),
+     *     which gives the `expected_count` sent and the `count` now.
+     */
+    RuleConflictProblem: {
+      /**
+       * Format: uri-reference
+       * @description Identifies the problem type
+       * @example /problems/rule-preview-stale
+       */
+      type: string;
+      /**
+       * @description A short, human-readable summary of the problem type
+       * @example Rule preview out of date
+       */
+      title: string;
+      /**
+       * Format: int32
+       * @description The HTTP status code
+       * @example 409
+       */
+      status: number;
+      /** @description A human-readable explanation of this occurrence */
+      detail?: string;
+      /**
+       * Format: int32
+       * @description The `expected_count` the request gave
+       * @example 12
+       */
+      expected_count?: number;
+      /**
+       * Format: int32
+       * @description How many Transactions applying the Rule changes now
+       * @example 13
+       */
+      count?: number;
+    };
+    /** @description A Rule definition to preview */
+    RulePreviewRequest: {
+      /**
+       * Format: uuid
+       * @description The Rule being changed or enabled; absent for a new one
+       */
+      rule_id?: string;
+      conditions: components["schemas"]["RuleConditions"];
+      /**
+       * Format: uuid
+       * @description The Income or Expense Category it would apply
+       */
+      category_id: string;
+    };
+    /** @description The Accepted Transactions applying a Rule would recategorise */
+    RulePreview: {
+      /**
+       * Format: int32
+       * @description How many Transactions it would recategorise, on every page; the `expected_count` of the apply
+       * @example 12
+       */
+      count: number;
+      /** @description The Transactions on this page, latest Booking date first, then by ID */
+      items: components["schemas"]["RulePreviewItem"][];
+      /** @description The cursor of the next page; absent on the last page */
+      next_cursor?: string;
+    };
+    /** @description An Accepted Transaction applying a Rule would recategorise */
+    RulePreviewItem: {
+      /**
+       * Format: uuid
+       * @description The Imported transaction
+       */
+      imported_transaction_id: string;
+      /**
+       * Format: uuid
+       * @description The Ledger Transaction that booked it
+       */
+      transaction_id: string;
+      /**
+       * Format: uuid
+       * @description The Account whose statement it is on
+       */
+      account_id: string;
+      /**
+       * Format: date
+       * @description The date the bank recorded it on the Account
+       * @example 2026-01-15
+       */
+      booking_date: string;
+      amount: components["schemas"]["Money"];
+      /** @description The person or business on the other side, when there is one */
+      party?: string;
+      /** @description The bank's description */
+      description: string;
+      /**
+       * Format: uuid
+       * @description Its Category now, Uncategorised included
+       */
+      current_category_id: string;
+      current_source?: components["schemas"]["CategorySource"];
+      /**
+       * Format: uuid
+       * @description The Category it would get
+       */
+      new_category_id: string;
+      /** @description Every other enabled Rule that also matches it, and whose Category fits it */
+      overlapping_rule_ids: string[];
+    };
+    /** @description A Rule applied to Accepted Transactions, which can be undone once */
+    RuleApplication: {
+      /**
+       * Format: uuid
+       * @description The Rule application's ID (UUIDv7)
+       */
+      rule_application_id: string;
+      /**
+       * Format: uuid
+       * @description The Rule applied; it may have been deleted since
+       */
+      rule_id: string;
+      /**
+       * Format: date-time
+       * @description When it was applied
+       * @example 2026-11-30T10:00:00Z
+       */
+      applied_at: string;
+      /**
+       * Format: uuid
+       * @description The User who applied it
+       */
+      applied_by: string;
+      /**
+       * Format: int32
+       * @description How many Transactions it recategorised
+       * @example 12
+       */
+      count: number;
+      /**
+       * Format: date-time
+       * @description When it was undone; absent until then
+       * @example 2026-11-30T11:00:00Z
+       */
+      undone_at?: string;
+      /**
+       * Format: uuid
+       * @description The User who undid it; absent until then
+       */
+      undone_by?: string;
+    };
+    /** @description A page of a Household's Rule applications */
+    RuleApplicationPage: {
+      /** @description The Rule applications on this page, newest first */
+      items: components["schemas"]["RuleApplication"][];
+      /** @description The cursor of the next page; absent on the last page */
+      next_cursor?: string;
+    };
+    /** @description A Transaction a Rule application recategorised, and what its undo did with it */
+    RuleApplicationItem: {
+      /**
+       * Format: uuid
+       * @description The Imported transaction
+       */
+      imported_transaction_id: string;
+      /**
+       * Format: uuid
+       * @description The Ledger Transaction that booked it
+       */
+      transaction_id: string;
+      /**
+       * Format: uuid
+       * @description Its Category before, Uncategorised included
+       */
+      previous_category_id: string;
+      previous_source?: components["schemas"]["CategorySource"];
+      /**
+       * Format: uuid
+       * @description The Category the Rule gave it
+       */
+      applied_category_id: string;
+      /**
+       * @description `APPLIED` until the Rule application is undone. Then `RESTORED`:
+       *     it got its previous Category and source back;
+       *     `SKIPPED_CHANGED`: its Category or source had changed since;
+       *     `SKIPPED_REVERSED`: it was no longer Accepted;
+       *     `SKIPPED_CLOSED_MONTH`: its previous Category is Uncategorised,
+       *     which a closed month can't take.
+       * @example APPLIED
+       */
+      outcome:
+        | "APPLIED"
+        | "RESTORED"
+        | "SKIPPED_CHANGED"
+        | "SKIPPED_REVERSED"
+        | "SKIPPED_CLOSED_MONTH"
+        | `${string}`;
+    };
+    /** @description A page of the Transactions a Rule application recategorised */
+    RuleApplicationItemPage: {
+      /** @description The Transactions on this page, in the order the Rule application recorded them */
+      items: components["schemas"]["RuleApplicationItem"][];
+      /** @description The cursor of the next page; absent on the last page */
+      next_cursor?: string;
+    };
+    /** @description A Rule application as its undo left it */
+    RuleApplicationUndo: {
+      rule_application: components["schemas"]["RuleApplication"];
+      /**
+       * Format: int32
+       * @description How many Transactions got their previous Category back
+       * @example 11
+       */
+      restored: number;
+      /**
+       * Format: int32
+       * @description How many Transactions were left as they are; `listRuleApplicationItems` says why
+       * @example 1
+       */
+      skipped: number;
+    };
   };
   responses: {
     /** @description The bearer token is missing or invalid */
@@ -3108,6 +3744,32 @@ export interface components {
         "application/problem+json": components["schemas"]["MonthReopenProblem"];
       };
     };
+    /**
+     * @description The Rule is refused: its definition (`/problems/invalid-rule`, with
+     *     a `reason`), or its Category (`/problems/internal-category`,
+     *     `/problems/invalid-category`)
+     */
+    RuleRefused: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["RuleProblem"];
+      };
+    };
+    /**
+     * @description The Rule's name is taken (`/problems/rule-name-taken`), or the
+     *     Transactions it applies to changed since the preview
+     *     (`/problems/rule-preview-stale`, with `expected_count` and `count`)
+     */
+    RuleConflict: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["RuleConflictProblem"];
+      };
+    };
     /** @description An error */
     Problem: {
       headers: {
@@ -3148,6 +3810,10 @@ export interface components {
     TransactionID: string;
     /** @description The Match's ID */
     MatchID: string;
+    /** @description The Rule application's ID */
+    RuleApplicationID: string;
+    /** @description The Rule's ID */
+    RuleID: string;
     /** @description Only this Booking month, written YYYY-MM */
     BookingMonth: string;
     /** @description The Booking month, written YYYY-MM */
@@ -3630,6 +4296,334 @@ export interface operations {
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
       422: components["responses"]["UnprocessableEntity"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listRules: {
+    parameters: {
+      query?: {
+        /** @description Where the page starts, the `next_cursor` of the previous page; absent for the first page */
+        cursor?: components["parameters"]["Cursor"];
+        /** @description The most items a page holds */
+        limit?: components["parameters"]["Limit"];
+      };
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of the Household's Rules */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RulePage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  createRule: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RuleCreation"];
+      };
+    };
+    responses: {
+      /** @description The new Rule */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuleWritten"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["RuleConflict"];
+      422: components["responses"]["RuleRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  getRule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Rule's ID */
+        rule_id: components["parameters"]["RuleID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Rule */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Rule"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  deleteRule: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Rule's ID */
+        rule_id: components["parameters"]["RuleID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Rule was deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  changeRule: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Rule's ID */
+        rule_id: components["parameters"]["RuleID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RuleChange"];
+      };
+    };
+    responses: {
+      /** @description The Rule as changed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuleWritten"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["RuleConflict"];
+      422: components["responses"]["RuleRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  previewRule: {
+    parameters: {
+      query?: {
+        /** @description Where the page starts, the `next_cursor` of the previous page; absent for the first page */
+        cursor?: components["parameters"]["Cursor"];
+        /** @description The most items a page holds */
+        limit?: components["parameters"]["Limit"];
+      };
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RulePreviewRequest"];
+      };
+    };
+    responses: {
+      /** @description The Transactions the Rule would recategorise */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RulePreview"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["RuleRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listRuleApplications: {
+    parameters: {
+      query?: {
+        /** @description Only the Rule applications of this Rule */
+        rule_id?: string;
+        /** @description Where the page starts, the `next_cursor` of the previous page; absent for the first page */
+        cursor?: components["parameters"]["Cursor"];
+        /** @description The most items a page holds */
+        limit?: components["parameters"]["Limit"];
+      };
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of the Household's Rule applications */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuleApplicationPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listRuleApplicationItems: {
+    parameters: {
+      query?: {
+        /** @description Where the page starts, the `next_cursor` of the previous page; absent for the first page */
+        cursor?: components["parameters"]["Cursor"];
+        /** @description The most items a page holds */
+        limit?: components["parameters"]["Limit"];
+      };
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Rule application's ID */
+        rule_application_id: components["parameters"]["RuleApplicationID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of the Rule application's Transactions */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuleApplicationItemPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  undoRuleApplication: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Rule application's ID */
+        rule_application_id: components["parameters"]["RuleApplicationID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Rule application as undone, and how many Transactions it restored and skipped */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuleApplicationUndo"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
       default: components["responses"]["Problem"];
     };
   };

@@ -401,6 +401,59 @@ describe("ImportedTransaction.account_id", () => {
   });
 });
 
+describe("ImportedTransaction.category_suggestions", () => {
+  /** Main's Suspected duplicate of Shell (src/mocks/db.ts). */
+  const duplicateRow = "0190f5f2-7c00-7000-8000-000000000504";
+  /** Main's Pending "Jumbo", with a Learned suggestion. */
+  const jumboRow = "0190f5f2-7c00-7000-8000-000000000505";
+
+  const listed = async () =>
+    (
+      (await call("GET", `/households/${home}/accounts/${main}/imported-transactions`)).body as {
+        items: ImportedTransaction[];
+      }
+    ).items;
+
+  it("lists every pending row with its suggestions, an empty array when there are none", async () => {
+    const items = await listed();
+    const pending = items.filter(({ state }) => state === "PENDING");
+    expect(pending.length).toBeGreaterThan(0);
+    expect(pending.every(({ category_suggestions }) => Array.isArray(category_suggestions))).toBe(
+      true,
+    );
+    const sources = (row: string) =>
+      items
+        .find(({ imported_transaction_id }) => imported_transaction_id === row)
+        ?.category_suggestions?.map(({ source }) => source);
+    expect(sources(jumboRow)).toEqual(["LEARNED"]);
+    expect(sources(cafeRow)).toEqual(["SIMILAR", "SIMILAR", "SIMILAR"]);
+    expect(sources("0190f5f2-7c00-7000-8000-000000000506")).toEqual(["RULE", "RULE"]);
+    expect(sources("0190f5f2-7c00-7000-8000-000000000501")).toEqual([]);
+  });
+
+  it("leaves them out of every other state", async () => {
+    const items = await listed();
+    expect(
+      items
+        .filter(({ state }) => state !== "PENDING")
+        .every(({ category_suggestions }) => category_suggestions === undefined),
+    ).toBe(true);
+  });
+
+  it("leaves them out of a command's answer: Keep and Accept", async () => {
+    const kept = await call(
+      "POST",
+      `/households/${home}/imported-transactions/${duplicateRow}/keep`,
+    );
+    expect(kept.status).toBe(200);
+    expect(kept.body).toMatchObject({ state: "PENDING" });
+    expect(kept.body).not.toHaveProperty("category_suggestions");
+
+    const accepted = await accept("{}", jumboRow);
+    expect(accepted.body).not.toHaveProperty("category_suggestions");
+  });
+});
+
 describe("loan and crypto wallet Accounts in Transfers", () => {
   const loanRow = "0190f5f2-7c00-7000-8000-00000000f001";
 
