@@ -52,3 +52,34 @@ export const connectionEditorSearch = z.object({
 });
 
 export type EditorFrom = NonNullable<z.infer<typeof connectionEditorSearch>["from"]>;
+
+/**
+ * A Rule's page: `enable=true` opens it on the preview of enabling it and
+ * applying it to past Transactions (rules-and-suggestions spec, "Preview and
+ * apply").
+ */
+export const ruleSearch = z.object({
+  enable: z.literal(true).optional().catch(undefined),
+});
+
+/**
+ * A new Rule (rules-and-suggestions spec, "Make a Rule from a row"): the
+ * row's Party or, without one, its description; its direction; the Category
+ * chosen for it.
+ */
+export const newRuleSearch = z.object({
+  party: z.string().optional().catch(undefined),
+  description: z.string().optional().catch(undefined),
+  direction: z.enum(["IN", "OUT"]).optional().catch(undefined),
+  category_id: z.string().optional().catch(undefined),
+});
+
+export type NewRuleSearch = z.infer<typeof newRuleSearch>;
+
+/**
+ * The Applications tab of the Rules page (rules-and-suggestions spec,
+ * "Applications and Undo"): `rule_id` keeps only that Rule's.
+ */
+export const ruleApplicationsSearch = z.object({
+  rule_id: z.string().optional().catch(undefined),
+});

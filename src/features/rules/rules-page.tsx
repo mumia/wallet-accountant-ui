@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { EllipsisIcon, PlusIcon } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { EllipsisIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,8 +9,16 @@ import { unwrap } from "../../api/unwrap";
 import { errorText } from "../../components/error-text";
 import { refreshAfterRuleWrite, useRules, type Rule } from "../../components/rules";
 import { useErrorToast } from "../../components/toaster";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,11 +37,12 @@ import {
 import { flattenCategories } from "../../lib/categories";
 import { ConditionsText } from "./conditions-text";
 import { DeleteRuleDialog } from "./delete-rule-dialog";
+import { RulesArea } from "./rules-area";
 
 /**
  * The Household's Rules (rules-and-suggestions spec, "The Rules page: list and
  * form"): by name, with their conditions, Category and an Enabled switch, and
- * Edit and Delete in each row's menu. The Applications tab joins it in ticket 06.
+ * Edit and Delete in each row's menu; the Rules tab of the Rules page.
  */
 export function RulesPage({ householdId }: { householdId: string }) {
   const { t } = useTranslation("rules");
@@ -58,18 +67,7 @@ export function RulesPage({ householdId }: { householdId: string }) {
   const [deleting, setDeleting] = useState<Rule>();
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
-        <Link
-          to="/households/$householdId/rules/new"
-          params={{ householdId }}
-          className={buttonVariants({ variant: "outline" })}
-        >
-          <PlusIcon aria-hidden="true" />
-          {t("newRule")}
-        </Link>
-      </div>
+    <RulesArea householdId={householdId}>
       <p className="text-muted-foreground">{t("intro")}</p>
       {rules.length === 0 ? (
         <Card>
@@ -133,14 +131,21 @@ export function RulesPage({ householdId }: { householdId: string }) {
           setDeleting(undefined);
         }}
       />
-    </div>
+    </RulesArea>
   );
 }
 
-/** Enables or disables the Rule at once; a failure says so in a toast. */
+/**
+ * Disables the Rule at once. Enabling asks first whether to also
+ * recategorise past Transactions: Enable only enables at once, Preview goes
+ * to the Rule's page on the preview of enabling it. A failure says so in a
+ * toast.
+ */
 function EnabledSwitch({ householdId, rule }: { householdId: string; rule: Rule }) {
   const { t } = useTranslation("rules");
   const { t: tCommon } = useTranslation();
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
   const { fetchClient } = useApi();
   const queryClient = useQueryClient();
   const errorToast = useErrorToast();
@@ -163,14 +168,53 @@ function EnabledSwitch({ householdId, rule }: { householdId: string; rule: Rule 
   });
 
   return (
-    <Switch
-      aria-label={t("enabledSwitch", { name: rule.name })}
-      checked={toggle.isPending ? toggle.variables : rule.enabled}
-      disabled={toggle.isPending}
-      onCheckedChange={(enabled) => {
-        toggle.mutate(enabled);
-      }}
-    />
+    <>
+      <Switch
+        aria-label={t("enabledSwitch", { name: rule.name })}
+        checked={toggle.isPending ? toggle.variables : rule.enabled}
+        disabled={toggle.isPending}
+        onCheckedChange={(enabled) => {
+          if (enabled && !rule.enabled) {
+            setAsking(true);
+          } else {
+            toggle.mutate(enabled);
+          }
+        }}
+      />
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("enableDialog.title")}</DialogTitle>
+            <DialogDescription>
+              {t("enableDialog.description", { name: rule.name })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setAsking(false);
+                toggle.mutate(true);
+              }}
+            >
+              {t("enableDialog.enableOnly")}
+            </Button>
+            <Button
+              onClick={() => {
+                setAsking(false);
+                void navigate({
+                  to: "/households/$householdId/rules/$ruleId",
+                  params: { householdId, ruleId: rule.rule_id },
+                  search: { enable: true },
+                });
+              }}
+            >
+              {t("enableDialog.preview")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

@@ -15,6 +15,11 @@ type ImportedTransaction = components["schemas"]["ImportedTransaction"];
 type Notification = components["schemas"]["Notification"];
 type Member = components["schemas"]["Member"];
 type Rule = components["schemas"]["Rule"];
+type RuleApplication = components["schemas"]["RuleApplication"];
+type RuleApplicationItem = components["schemas"]["RuleApplicationItem"];
+
+/** A Rule application as the mock keeps it: with its items, in the order recorded. */
+export type RuleApplicationRecord = RuleApplication & { items: RuleApplicationItem[] };
 
 /**
  * A row a Statement import brought in. A Suspected duplicate names the earlier
@@ -83,6 +88,8 @@ export interface MockState {
   notifications?: Record<string, Notification[]>;
   /** Each Household's live Rules, by Household ID, in the order created; deleted ones are gone. */
   rules?: Record<string, Rule[]>;
+  /** Each Household's Rule applications, by Household ID, in the order recorded. */
+  ruleApplications?: Record<string, RuleApplicationRecord[]>;
   /** Each Account's Month closes, by Account ID, then by month (`2026-03`). */
   monthCloses?: Record<string, Record<string, MonthClose>>;
   /**
@@ -720,6 +727,62 @@ function homeRules(categories: Category[]): Rule[] {
   ];
 }
 
+/** Ana, who joined Home and was removed again; she is no longer a member. */
+const formerMember = { user_id: "0190f5f2-7c00-7000-8000-0000000000c1", display_name: "Ana" };
+
+/** The seeded Rule applications' IDs, and the deleted Rule the first one applied. */
+export const fixtureRuleApplicationIds = {
+  jarenUndone: "0190f5f2-7c00-7000-8000-000000000b01",
+  deletedRule: "0190f5f2-7c00-7000-8000-000000000a09",
+} as const;
+
+/**
+ * Home's Rule applications: Ana (no longer a member) applied a Rule deleted
+ * since to four of Main's rows, then undid it, with an item for each way an
+ * undo ends: Grand Café de Jaren restored (Eating out again), Eetcafé de
+ * Jaren left in Food as October is closed and it was Uncategorised, De Jaren
+ * Deli left as recategorised since (Groceries), and the pending Jumbo left as
+ * no longer Accepted.
+ */
+function homeRuleApplications(categories: Category[]): RuleApplicationRecord[] {
+  const categoryId = (name: string) =>
+    categories.find((category) => category.name === name)?.category_id ?? "";
+  const food = categoryId("Food");
+  const item = (
+    number: number,
+    previous: string,
+    outcome: RuleApplicationItem["outcome"],
+    previousSource?: RuleApplicationItem["previous_source"],
+  ): RuleApplicationItem => {
+    const importedTransactionId = `0190f5f2-7c00-7000-8000-000000000${String(500 + number)}`;
+    return {
+      imported_transaction_id: importedTransactionId,
+      transaction_id: acceptedTransactionId(importedTransactionId),
+      previous_category_id: categoryId(previous),
+      ...(previousSource === undefined ? {} : { previous_source: previousSource }),
+      applied_category_id: food,
+      outcome,
+    };
+  };
+  return [
+    {
+      rule_application_id: fixtureRuleApplicationIds.jarenUndone,
+      rule_id: fixtureRuleApplicationIds.deletedRule,
+      applied_at: "2026-11-05T19:20:00Z",
+      applied_by: formerMember.user_id,
+      count: 4,
+      undone_at: "2026-11-06T08:10:00Z",
+      undone_by: formerMember.user_id,
+      items: [
+        item(52, "Eating out", "RESTORED", { kind: "LEARNED" }),
+        item(53, "Uncategorised", "SKIPPED_CLOSED_MONTH"),
+        item(54, "Eating out", "SKIPPED_CHANGED"),
+        item(5, "Uncategorised", "SKIPPED_REVERSED"),
+      ],
+    },
+  ];
+}
+
 const savingsAccountId = "0190f5f2-7c00-7000-8000-000000000103";
 
 /** Savings' one Connection, which its first import came through. */
@@ -884,9 +947,6 @@ function mainCloses(ledger: AccountTransaction[]): Record<string, MonthClose> {
   return closes;
 }
 
-/** Ana, who joined Home and was removed again; she is no longer a member. */
-const formerMember = { user_id: "0190f5f2-7c00-7000-8000-0000000000c1", display_name: "Ana" };
-
 /**
  * Home's Notifications, newest first: the mock User removed Ana (unread), a
  * member with no name left (unread), Ana joined (read), Main's latest import
@@ -996,6 +1056,7 @@ const seededScenarios = {
       },
       notifications: { [seededHousehold.household_id]: homeNotifications },
       rules: { [seededHousehold.household_id]: homeRules(home) },
+      ruleApplications: { [seededHousehold.household_id]: homeRuleApplications(home) },
       categories: {
         [seededHousehold.household_id]: home,
         [secondHousehold.household_id]: internalCategories(),
@@ -1045,6 +1106,61 @@ export function createMockDb(storage?: Storage): MockDb {
     write,
     reset: (scenario = "household") => {
       write(scenarios[scenario]());
+    },
+  };
+}
+
+/**
+ * `state` with `count` more Accepted rows of Main's October import, "Albert
+ * Heijn 1" onwards, one a day from 2026-10-01 (wrapping after the 28th), each
+ * booked in Groceries (`?mock-history=`, `src/mocks/browser.ts`): enough past
+ * Transactions for a Rule's preview to have pages.
+ */
+export function withHistory(state: MockState, count: number): MockState {
+  const groceries = (state.categories[seededHousehold.household_id] ?? []).find(
+    ({ name }) => name === "Groceries",
+  );
+  if (groceries === undefined) {
+    return state;
+  }
+  const rows: ImportedRow[] = [];
+  const transactions: StoredTransaction[] = [];
+  for (let number = 1; number <= count; number += 1) {
+    const date = `2026-10-${String(((number - 1) % 28) + 1).padStart(2, "0")}`;
+    const hex = (base: number) => (base + number).toString(16).padStart(12, "0");
+    const row: ImportedRow = {
+      ...importedRow(number, date, `Albert Heijn ${String(number)}`, "-10.00", {
+        statement_import_id: mainOctoberImportId,
+        state: "ACCEPTED",
+        transaction_id: `0190f5f2-7c00-7000-8000-${hex(0xd00000)}`,
+      }),
+      imported_transaction_id: `0190f5f2-7c00-7000-8000-${hex(0xc00000)}`,
+      line: 100 + number,
+      bank_transaction_id: `NL-HISTORY-${String(number)}`,
+    };
+    rows.push(row);
+    transactions.push({
+      transaction_id: row.transaction_id ?? "",
+      booking_date: date,
+      transaction_date: date,
+      description: row.description,
+      amount: row.amount,
+      category_id: groceries.category_id,
+      category_name: groceries.name,
+      imported_transaction_id: row.imported_transaction_id,
+    });
+  }
+  return {
+    ...state,
+    importedRows: {
+      ...state.importedRows,
+      [mainAccountId]: [...(state.importedRows?.[mainAccountId] ?? []), ...rows],
+    },
+    transactions: {
+      ...state.transactions,
+      [mainAccountId]: [...(state.transactions[mainAccountId] ?? []), ...transactions].sort(
+        (a, b) => a.booking_date.localeCompare(b.booking_date),
+      ),
     },
   };
 }

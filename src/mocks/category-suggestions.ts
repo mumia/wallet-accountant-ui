@@ -21,11 +21,11 @@ const maxSimilar = 3;
 type Direction = "IN" | "OUT";
 
 /** A zero amount counts as money out (domain.DirectionOf). */
-const directionOf = (amount: string): Direction =>
+export const directionOf = (amount: string): Direction =>
   /^\s*-/.test(amount) || !/[1-9]/.test(amount) ? "OUT" : "IN";
 
 /** Whether a Category of `kind` may be suggested for `amount` (domain.Fits): zero takes either. */
-function fits(kind: Category["kind"], amount: string): boolean {
+export function fits(kind: Category["kind"], amount: string): boolean {
   const zero = !/[1-9]/.test(amount);
   if (zero) {
     return true;
@@ -95,8 +95,13 @@ function holds(condition: TextCondition | undefined, text: string | undefined): 
   }
 }
 
-function matches(rule: Rule, row: ImportedRow, accountId: string): boolean {
-  const { party, description, account_id, direction } = rule.conditions;
+/** Whether every one of `conditions` holds on the row on `accountId` (domain RuleConditions.Matches). */
+export function matches(
+  conditions: Rule["conditions"],
+  row: Pick<ImportedRow, "party" | "description" | "amount">,
+  accountId: string,
+): boolean {
+  const { party, description, account_id, direction } = conditions;
   return (
     holds(party, row.party) &&
     holds(description, row.description) &&
@@ -122,7 +127,7 @@ function ruleSuggestions(
     if (
       !rule.enabled ||
       category === undefined ||
-      !matches(rule, row, accountId) ||
+      !matches(rule.conditions, row, accountId) ||
       !fits(category.kind, row.amount.amount)
     ) {
       continue;

@@ -4,8 +4,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { initI18n } from "../../app/i18n";
 import type { Rule } from "../../components/rules";
 import {
+  changesDefinition,
+  enablesWithApply,
   fitsDirection,
+  isPreviewStale,
   kindsFor,
+  previewRequest,
   problemFields,
   ruleChange,
   ruleCreation,
@@ -134,7 +138,7 @@ describe("what the form sends", () => {
     });
   });
 
-  it("saves only a new name or Enabled, and nothing when neither changed", () => {
+  it("saves only what changed, and nothing when nothing did", () => {
     const values = ruleFormValues(rule);
     expect(ruleChange(rule, values)).toBeUndefined();
     expect(ruleChange(rule, { ...values, name: " Supermarket " })).toBeUndefined();
@@ -142,6 +146,94 @@ describe("what the form sends", () => {
       name: "Shops",
       enabled: false,
     });
+  });
+
+  it("creates with the preview's count as an apply, and with none for a count of 0", () => {
+    expect(ruleCreation(valid(), "groceries", 12)).toMatchObject({
+      apply_retroactively: true,
+      expected_count: 12,
+    });
+    expect(ruleCreation(valid(), "groceries", 0)).not.toHaveProperty("expected_count");
+    expect(ruleCreation(valid(), "groceries", 0)).not.toHaveProperty("apply_retroactively");
+  });
+
+  it("sends new conditions or a new Category with the preview's count, 0 included", () => {
+    const values = ruleFormValues(rule);
+    const conditions = {
+      party: { operator: "EQUALS", value: "Mercadona" },
+      description: { operator: "", value: "" },
+    };
+    expect(ruleChange(rule, { ...values, conditions }, { appliedCount: 3 })).toEqual({
+      conditions: { party: { operator: "EQUALS", value: "Mercadona" }, direction: "OUT" },
+      expected_count: 3,
+    });
+    expect(ruleChange(rule, { ...values, categoryId: "food" }, { appliedCount: 0 })).toEqual({
+      category_id: "food",
+      expected_count: 0,
+    });
+  });
+
+  it("enables with an apply only when asked and the count isn't 0", () => {
+    const disabled = { ...rule, enabled: false };
+    const values = { ...ruleFormValues(disabled), enabled: true };
+    expect(ruleChange(disabled, values, { applyOnEnable: true, appliedCount: 4 })).toEqual({
+      enabled: true,
+      apply_retroactively: true,
+      expected_count: 4,
+    });
+    expect(ruleChange(disabled, values, { applyOnEnable: true, appliedCount: 0 })).toEqual({
+      enabled: true,
+    });
+    expect(ruleChange(disabled, values, { appliedCount: 4 })).toEqual({ enabled: true });
+  });
+});
+
+describe("when the form previews", () => {
+  it("previews a change to the conditions or Category, not a rename or one sent unchanged", () => {
+    const values = ruleFormValues(rule);
+    expect(changesDefinition(rule, values)).toBe(false);
+    expect(changesDefinition(rule, { ...values, name: "Shops", enabled: false })).toBe(false);
+    expect(
+      changesDefinition(rule, {
+        ...values,
+        conditions: {
+          ...values.conditions,
+          party: { operator: "CONTAINS", value: " mercadona " },
+        },
+      }),
+    ).toBe(false);
+    expect(changesDefinition(rule, { ...values, direction: "" })).toBe(true);
+    expect(changesDefinition(rule, { ...values, accountId: "bank" })).toBe(true);
+    expect(changesDefinition(rule, { ...values, categoryId: "food" })).toBe(true);
+  });
+
+  it("previews an enable from the list only while the Rule is disabled and the form enables it", () => {
+    const disabled = { ...rule, enabled: false };
+    const values = { ...ruleFormValues(disabled), enabled: true };
+    expect(enablesWithApply(disabled, values, true)).toBe(true);
+    expect(enablesWithApply(disabled, values, false)).toBe(false);
+    expect(enablesWithApply(disabled, { ...values, enabled: false }, true)).toBe(false);
+    expect(enablesWithApply(rule, ruleFormValues(rule), true)).toBe(false);
+  });
+
+  it("previews the definition as it will be, with the Rule's ID when it exists", () => {
+    expect(previewRequest(valid(), "groceries")).toEqual({
+      conditions: { party: { operator: "CONTAINS", value: "mercadona" } },
+      category_id: "groceries",
+    });
+    expect(previewRequest(valid(), "groceries", "r1")).toMatchObject({ rule_id: "r1" });
+  });
+
+  it("knows a stale preview by its problem type", () => {
+    const stale = {
+      type: "/problems/rule-preview-stale",
+      title: "Rule preview out of date",
+      status: 409,
+      expected_count: 12,
+      count: 13,
+    };
+    expect(isPreviewStale(stale)).toBe(true);
+    expect(isPreviewStale({ ...stale, type: "/problems/rule-name-taken" })).toBe(false);
   });
 });
 

@@ -19,11 +19,13 @@
 // Household after the next <count> reads of it, as if from another browser.
 // `?mock-others-leave` has the other members of a Household leave just before
 // the User's next Remove or Leave in it: Remove gets 404, Leave 409 last-member.
+// `?mock-history=<count>` adds that many Accepted rows to Main's October,
+// "Albert Heijn 1" onwards, in Groceries, after any `mock-scenario`.
 import { HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
 import { User } from "oidc-client-ts";
 
-import { createMockDb, isScenario, withInvitation, withMember } from "./db";
+import { createMockDb, isScenario, withHistory, withInvitation, withMember } from "./db";
 import { createHandlers } from "./handlers";
 import { http } from "./http";
 
@@ -69,6 +71,7 @@ const memberParameter = "mock-member";
 const removalParameter = "mock-remove-me";
 const invitationParameter = "mock-invitation";
 const othersLeaveParameter = "mock-others-leave";
+const historyParameter = "mock-history";
 
 export async function startMockApi(): Promise<void> {
   const db = createMockDb(window.sessionStorage);
@@ -111,6 +114,12 @@ export async function startMockApi(): Promise<void> {
       removal: { householdId: removal[1], remaining: Number(removal[2]) },
     });
     url.searchParams.delete(removalParameter);
+    window.history.replaceState(window.history.state, "", url);
+  }
+  const history = Number(url.searchParams.get(historyParameter) ?? "0");
+  if (history > 0) {
+    db.write(withHistory(db.read(), history));
+    url.searchParams.delete(historyParameter);
     window.history.replaceState(window.history.state, "", url);
   }
   if (url.searchParams.has(othersLeaveParameter)) {

@@ -11,6 +11,8 @@ import type { Rule, RuleConditions } from "../../components/rules";
 type RuleCreation = components["schemas"]["RuleCreation"];
 type RuleChange = components["schemas"]["RuleChange"];
 type RuleProblem = components["schemas"]["RuleProblem"];
+type RuleConflictProblem = components["schemas"]["RuleConflictProblem"];
+type RulePreviewRequest = components["schemas"]["RulePreviewRequest"];
 
 /** A text condition's operators, in the order offered. */
 export const operators = ["EQUALS", "CONTAINS", "STARTS_WITH"] as const;
@@ -31,6 +33,8 @@ export interface RuleFormValues {
   direction: Direction;
   categoryId: string | null;
   enabled: boolean;
+  /** A new Rule's "Also recategorise past Transactions". */
+  applyToPast: boolean;
 }
 
 /** A field a message can show on. */
@@ -58,6 +62,7 @@ export function ruleFormValues(rule?: Rule): RuleFormValues {
       direction: "",
       categoryId: null,
       enabled: true,
+      applyToPast: false,
     };
   }
   const text = (condition: RuleConditions["party"]): TextField => ({
@@ -75,6 +80,7 @@ export function ruleFormValues(rule?: Rule): RuleFormValues {
     direction: direction === "IN" || direction === "OUT" ? direction : "",
     categoryId: rule.category_id,
     enabled: rule.enabled,
+    applyToPast: false,
   };
 }
 
@@ -89,6 +95,7 @@ export function ruleFormSchema(t: TFunction<"rules">) {
       direction: z.enum(["", "IN", "OUT"]),
       categoryId: z.string().nullable(),
       enabled: z.boolean(),
+      applyToPast: z.boolean(),
     })
     .superRefine((values, context) => {
       const given = textFields.filter((key) => values.conditions[key].operator !== "");
@@ -143,18 +150,71 @@ export function ruleConditions(values: RuleFormValues): RuleConditions {
   return conditions;
 }
 
-/** What Create sends: no apply to past Transactions (that's ticket 05). */
-export function ruleCreation(values: RuleFormValues, categoryId: string): RuleCreation {
+/**
+ * What Create sends. `appliedCount`, the count its preview gave, applies the
+ * Rule to past Transactions; a count of 0 applies nothing, so sends no apply.
+ */
+export function ruleCreation(
+  values: RuleFormValues,
+  categoryId: string,
+  appliedCount?: number,
+): RuleCreation {
   return {
     name: values.name.trim(),
     enabled: values.enabled,
     conditions: ruleConditions(values),
     category_id: categoryId,
+    ...(appliedCount === undefined || appliedCount === 0
+      ? {}
+      : { apply_retroactively: true, expected_count: appliedCount }),
   };
 }
 
-/** What Save sends for `rule`: only a new name or Enabled; undefined when neither changed. */
-export function ruleChange(rule: Rule, values: RuleFormValues): RuleChange | undefined {
+const sameText = (a: RuleConditions["party"], b: RuleConditions["party"]) =>
+  a?.operator === b?.operator && a?.value === b?.value;
+
+/** Whether two sets of conditions are the same, as the backend compares them. */
+export function sameConditions(a: RuleConditions, b: RuleConditions): boolean {
+  return (
+    sameText(a.party, b.party) &&
+    sameText(a.description, b.description) &&
+    a.account_id === b.account_id &&
+    a.direction === b.direction
+  );
+}
+
+/**
+ * Whether saving `values` changes `rule`'s conditions or Category, which
+ * always applies it to past Transactions, so the form previews first.
+ * Sending them unchanged doesn't count.
+ */
+export function changesDefinition(rule: Rule, values: RuleFormValues): boolean {
+  return (
+    values.categoryId !== rule.category_id ||
+    !sameConditions(ruleConditions(values), rule.conditions)
+  );
+}
+
+/**
+ * Whether saving `values` enables `rule` and, as asked when it was enabled
+ * from the list (`applyOnEnable`), applies it to past Transactions.
+ */
+export function enablesWithApply(rule: Rule, values: RuleFormValues, applyOnEnable: boolean) {
+  return applyOnEnable && values.enabled && !rule.enabled;
+}
+
+/**
+ * What Save sends for `rule`: what changed (the name, Enabled, the
+ * conditions, the Category); undefined when nothing did. `appliedCount`, the
+ * count the preview gave, goes with a change to the conditions or Category
+ * (0 included), and with an enable that applies (`applyOnEnable`) unless it
+ * is 0.
+ */
+export function ruleChange(
+  rule: Rule,
+  values: RuleFormValues,
+  options: { applyOnEnable?: boolean; appliedCount?: number | undefined } = {},
+): RuleChange | undefined {
   const change: RuleChange = {};
   const name = values.name.trim();
   if (name !== rule.name) {
@@ -163,7 +223,49 @@ export function ruleChange(rule: Rule, values: RuleFormValues): RuleChange | und
   if (values.enabled !== rule.enabled) {
     change.enabled = values.enabled;
   }
+  const conditions = ruleConditions(values);
+  if (!sameConditions(conditions, rule.conditions)) {
+    change.conditions = conditions;
+  }
+  if (values.categoryId !== null && values.categoryId !== rule.category_id) {
+    change.category_id = values.categoryId;
+  }
+  const { applyOnEnable = false, appliedCount } = options;
+  if (appliedCount !== undefined) {
+    const enabling = enablesWithApply(rule, values, applyOnEnable) && appliedCount > 0;
+    if (enabling) {
+      change.apply_retroactively = true;
+    }
+    if (enabling || changesDefinition(rule, values)) {
+      change.expected_count = appliedCount;
+    }
+  }
   return Object.keys(change).length === 0 ? undefined : change;
+}
+
+/** What the preview of `values` sends: the definition as it will be, and the Rule's ID when it exists. */
+export function previewRequest(
+  values: RuleFormValues,
+  categoryId: string,
+  ruleId?: string,
+): RulePreviewRequest {
+  return {
+    ...(ruleId === undefined ? {} : { rule_id: ruleId }),
+    conditions: ruleConditions(values),
+    category_id: categoryId,
+  };
+}
+
+/** A refused apply whose preview is out of date: nothing was saved. */
+export function isPreviewStale(
+  error: unknown,
+): error is RuleConflictProblem & { expected_count: number; count: number } {
+  return (
+    isProblem(error) &&
+    error.type === "/problems/rule-preview-stale" &&
+    typeof (error as RuleConflictProblem).count === "number" &&
+    typeof (error as RuleConflictProblem).expected_count === "number"
+  );
 }
 
 /** The Category kinds a direction takes: Income for money in, Expense for money out. */

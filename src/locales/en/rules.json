@@ -1,6 +1,11 @@
 {
   "title": "Rules",
   "intro": "Rules suggest a Category for the rows they match in To review. You still Accept every row.",
+  "tabs": {
+    "label": "Rules sections",
+    "rules": "Rules",
+    "applications": "Applications"
+  },
   "newRule": "New Rule",
   "empty": "No Rules yet. Rules suggest a Category for rows in To review.",
   "columns": {
@@ -15,6 +20,14 @@
   "edit": "Edit",
   "delete": "Delete…",
   "deletedCategory": "a deleted Category",
+  "deletedRule": "a deleted Rule",
+  "formerMember": "a former member",
+  "unnamedMember": "a member",
+  "source": {
+    "rule": "Rule: {{names}}",
+    "learned": "Learned",
+    "manual": "By hand"
+  },
   "toggleFailed": "Couldn't change {{name}}",
   "summary": {
     "party": "Other party",
@@ -65,7 +78,6 @@
     "categoryRequired": "Pick a Category",
     "enabled": "Enabled",
     "enabledHint": "A disabled Rule suggests nothing.",
-    "readOnly": "The conditions and Category can't be changed yet.",
     "create": "Create",
     "save": "Save",
     "cancel": "Cancel",
@@ -74,6 +86,103 @@
       "description": "Your changes to this Rule will be lost.",
       "stay": "Stay",
       "leave": "Leave"
+    },
+    "applyToPast": "Also recategorise past Transactions",
+    "applyToPastHint": "You'll see which ones change before anything is saved. Categories you chose by hand never change.",
+    "preview": "Preview",
+    "previewChanges": "Preview changes",
+    "saved_one": "Rule saved. {{count}} Transaction recategorised.",
+    "saved_other": "Rule saved. {{count}} Transactions recategorised.",
+    "undo": "Undo"
+  },
+  "enableDialog": {
+    "title": "Also recategorise past Transactions?",
+    "description": "Enabling {{name}} suggests its Category in To review. It can also recategorise the past Transactions it matches, after you check them.",
+    "enableOnly": "Enable only",
+    "preview": "Preview",
+    "cancel": "Cancel"
+  },
+  "preview": {
+    "loading": "Working out which past Transactions change…",
+    "retry": "Try again",
+    "heading_one": "{{count}} past Transaction will be recategorised",
+    "heading_other": "{{count}} past Transactions will be recategorised",
+    "none": "No past Transactions change.",
+    "stale": "Transactions changed since you previewed: now {{count}} instead of {{expected}}. Check again and confirm.",
+    "columns": {
+      "bookingDate": "Booking date",
+      "account": "Account",
+      "otherParty": "Other party and description",
+      "amount": "Amount",
+      "now": "Now",
+      "becomes": "Becomes"
+    },
+    "alsoMatchedBy": "Also matched by: {{names}}",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "showing_one": "Showing {{shown}} of {{count}}",
+    "showing_other": "Showing {{shown}} of {{count}}",
+    "confirm": "Confirm",
+    "back": "Back to edit"
+  },
+  "applications": {
+    "intro": "Each time a Rule recategorised past Transactions. Undo gives them back the Category they had.",
+    "empty": "No Rule applications yet. One is recorded each time a Rule recategorises past Transactions.",
+    "filter": "Rule",
+    "allRules": "All Rules",
+    "deletedRuleOn": "a deleted Rule, applied {{date}}",
+    "noneForRule": "This Rule has no applications.",
+    "columns": {
+      "rule": "Rule",
+      "applied": "Applied",
+      "transactions": "Transactions",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "by": "by {{member}}",
+    "applied": "Applied",
+    "undoneOn": "Undone {{date}}",
+    "undo": "Undo",
+    "undoFor": "Undo {{rule}}, applied {{date}}",
+    "undoDialog": {
+      "title": "Undo this Rule application?",
+      "description": "Transactions changed since keep their Category.",
+      "cancel": "Cancel",
+      "confirm": "Undo",
+      "undoing": "Undoing…"
+    },
+    "undone": "Restored {{restored}}, left {{skipped}} as they are.",
+    "seeWhy": "See why",
+    "alreadyUndone": "This Rule application was already undone",
+    "undoFailed": "Couldn't undo the Rule application",
+    "back": "Applications",
+    "heading": "{{rule}}: applied {{date}}",
+    "summary_one": "by {{member}} · {{count}} Transaction",
+    "summary_other": "by {{member}} · {{count}} Transactions",
+    "undoneBy": "Undone {{date}} by {{member}}",
+    "items": {
+      "title": "Transactions",
+      "loading": "Loading…",
+      "unknown": "—",
+      "columns": {
+        "bookingDate": "Booking date",
+        "otherParty": "Other party",
+        "amount": "Amount",
+        "was": "Was",
+        "became": "Became",
+        "outcome": "Outcome"
+      },
+      "loadMore": "Load more",
+      "loadingMore": "Loading…",
+      "showing_one": "Showing {{shown}} of {{count}}",
+      "showing_other": "Showing {{shown}} of {{count}}"
+    },
+    "outcomes": {
+      "APPLIED": "Applied",
+      "RESTORED": "Restored",
+      "SKIPPED_CHANGED": "Left as is: changed since",
+      "SKIPPED_REVERSED": "Left as is: no longer Accepted",
+      "SKIPPED_CLOSED_MONTH": "Left as is: its month is closed"
     }
   }
 }

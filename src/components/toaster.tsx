@@ -24,9 +24,20 @@ export function Toaster({ children }: { children: ReactNode }) {
   );
 }
 
+/** A way on from a toast, as a button. */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+/** What a toast carries beyond Base UI's own: a second action after the first. */
+interface ToastData {
+  second?: ToastAction;
+}
+
 function ToastList() {
   const { t } = useTranslation();
-  const { toasts } = Toast.useToastManager();
+  const { toasts, close } = Toast.useToastManager<ToastData>();
   return toasts.map((toast) => (
     <Toast.Root
       key={toast.id}
@@ -35,9 +46,21 @@ function ToastList() {
     >
       <Toast.Title className="font-medium" />
       <Toast.Description className="text-muted-foreground" />
-      <Toast.Action
-        render={<Button variant="outline" size="sm" className="mt-1 justify-self-start" />}
-      />
+      <div className="mt-1 flex flex-wrap gap-2 empty:hidden">
+        <Toast.Action render={<Button variant="outline" size="sm" />} />
+        {toast.data?.second !== undefined && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              toast.data?.second?.onClick();
+              close(toast.id);
+            }}
+          >
+            {toast.data.second.label}
+          </Button>
+        )}
+      </div>
       <Toast.Close
         render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" />}
         aria-label={t("dialog.close")}
@@ -63,11 +86,12 @@ export function useErrorToast(): (title: string, description?: string) => void {
  */
 export function useInfoToast(): (
   title: string,
-  action?: { label: string; onClick: () => void },
+  action?: ToastAction,
   description?: string,
+  second?: ToastAction,
 ) => void {
-  const { add } = Toast.useToastManager();
-  return (title, action, description) => {
+  const { add } = Toast.useToastManager<ToastData>();
+  return (title, action, description, second) => {
     add({
       title,
       ...(description === undefined ? {} : { description }),
@@ -75,6 +99,7 @@ export function useInfoToast(): (
       ...(action === undefined
         ? {}
         : { actionProps: { children: action.label, onClick: action.onClick } }),
+      ...(second === undefined ? {} : { data: { second } }),
     });
   };
 }

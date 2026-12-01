@@ -25,6 +25,8 @@ import { Route as HouseholdsHouseholdIdRulesNewRouteImport } from './routes/hous
 import { Route as HouseholdsHouseholdIdAccountsAccountIdIndexRouteImport } from './routes/households/$householdId/accounts/$accountId/index'
 import { Route as HouseholdsHouseholdIdAccountsAccountIdToReviewRouteImport } from './routes/households/$householdId/accounts/$accountId/to-review'
 import { Route as HouseholdsHouseholdIdAccountsAccountIdTransactionsRouteImport } from './routes/households/$householdId/accounts/$accountId/transactions'
+import { Route as HouseholdsHouseholdIdRulesApplicationsIndexRouteImport } from './routes/households/$householdId/rules/applications/index'
+import { Route as HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRouteImport } from './routes/households/$householdId/rules/applications/$ruleApplicationId'
 import { Route as HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRouteImport } from './routes/households/$householdId/accounts/$accountId/connections/index'
 import { Route as HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRouteImport } from './routes/households/$householdId/accounts/$accountId/connections/$connectionId'
 import { Route as HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRouteImport } from './routes/households/$householdId/accounts/$accountId/connections/new'
@@ -124,6 +126,18 @@ const HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute =
     path: '/transactions',
     getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
   } as any)
+const HouseholdsHouseholdIdRulesApplicationsIndexRoute =
+  HouseholdsHouseholdIdRulesApplicationsIndexRouteImport.update({
+    id: '/rules/applications/',
+    path: '/rules/applications/',
+    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+  } as any)
+const HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute =
+  HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRouteImport.update({
+    id: '/rules/applications/$ruleApplicationId',
+    path: '/rules/applications/$ruleApplicationId',
+    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+  } as any)
 const HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute =
   HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRouteImport.update({
     id: '/connections/',
@@ -187,7 +201,9 @@ export interface FileRoutesByFullPath {
   '/households/$householdId/rules/': typeof HouseholdsHouseholdIdRulesIndexRoute
   '/households/$householdId/accounts/$accountId/to-review': typeof HouseholdsHouseholdIdAccountsAccountIdToReviewRoute
   '/households/$householdId/accounts/$accountId/transactions': typeof HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
+  '/households/$householdId/rules/applications/$ruleApplicationId': typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
   '/households/$householdId/accounts/$accountId/': typeof HouseholdsHouseholdIdAccountsAccountIdIndexRoute
+  '/households/$householdId/rules/applications/': typeof HouseholdsHouseholdIdRulesApplicationsIndexRoute
   '/households/$householdId/accounts/$accountId/connections/$connectionId': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
   '/households/$householdId/accounts/$accountId/connections/new': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
   '/households/$householdId/accounts/$accountId/months/$bookingMonth': typeof HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
@@ -210,7 +226,9 @@ export interface FileRoutesByTo {
   '/households/$householdId/rules': typeof HouseholdsHouseholdIdRulesIndexRoute
   '/households/$householdId/accounts/$accountId/to-review': typeof HouseholdsHouseholdIdAccountsAccountIdToReviewRoute
   '/households/$householdId/accounts/$accountId/transactions': typeof HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
+  '/households/$householdId/rules/applications/$ruleApplicationId': typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
   '/households/$householdId/accounts/$accountId': typeof HouseholdsHouseholdIdAccountsAccountIdIndexRoute
+  '/households/$householdId/rules/applications': typeof HouseholdsHouseholdIdRulesApplicationsIndexRoute
   '/households/$householdId/accounts/$accountId/connections/$connectionId': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
   '/households/$householdId/accounts/$accountId/connections/new': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
   '/households/$householdId/accounts/$accountId/months/$bookingMonth': typeof HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
@@ -236,7 +254,9 @@ export interface FileRoutesById {
   '/households/$householdId/rules/': typeof HouseholdsHouseholdIdRulesIndexRoute
   '/households/$householdId/accounts/$accountId/to-review': typeof HouseholdsHouseholdIdAccountsAccountIdToReviewRoute
   '/households/$householdId/accounts/$accountId/transactions': typeof HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
+  '/households/$householdId/rules/applications/$ruleApplicationId': typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
   '/households/$householdId/accounts/$accountId/': typeof HouseholdsHouseholdIdAccountsAccountIdIndexRoute
+  '/households/$householdId/rules/applications/': typeof HouseholdsHouseholdIdRulesApplicationsIndexRoute
   '/households/$householdId/accounts/$accountId/connections/$connectionId': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
   '/households/$householdId/accounts/$accountId/connections/new': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
   '/households/$householdId/accounts/$accountId/months/$bookingMonth': typeof HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
@@ -263,7 +283,9 @@ export interface FileRouteTypes {
     | '/households/$householdId/rules/'
     | '/households/$householdId/accounts/$accountId/to-review'
     | '/households/$householdId/accounts/$accountId/transactions'
+    | '/households/$householdId/rules/applications/$ruleApplicationId'
     | '/households/$householdId/accounts/$accountId/'
+    | '/households/$householdId/rules/applications/'
     | '/households/$householdId/accounts/$accountId/connections/$connectionId'
     | '/households/$householdId/accounts/$accountId/connections/new'
     | '/households/$householdId/accounts/$accountId/months/$bookingMonth'
@@ -286,7 +308,9 @@ export interface FileRouteTypes {
     | '/households/$householdId/rules'
     | '/households/$householdId/accounts/$accountId/to-review'
     | '/households/$householdId/accounts/$accountId/transactions'
+    | '/households/$householdId/rules/applications/$ruleApplicationId'
     | '/households/$householdId/accounts/$accountId'
+    | '/households/$householdId/rules/applications'
     | '/households/$householdId/accounts/$accountId/connections/$connectionId'
     | '/households/$householdId/accounts/$accountId/connections/new'
     | '/households/$householdId/accounts/$accountId/months/$bookingMonth'
@@ -311,7 +335,9 @@ export interface FileRouteTypes {
     | '/households/$householdId/rules/'
     | '/households/$householdId/accounts/$accountId/to-review'
     | '/households/$householdId/accounts/$accountId/transactions'
+    | '/households/$householdId/rules/applications/$ruleApplicationId'
     | '/households/$householdId/accounts/$accountId/'
+    | '/households/$householdId/rules/applications/'
     | '/households/$householdId/accounts/$accountId/connections/$connectionId'
     | '/households/$householdId/accounts/$accountId/connections/new'
     | '/households/$householdId/accounts/$accountId/months/$bookingMonth'
@@ -444,6 +470,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdTransactionsRouteImport
       parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
+    '/households/$householdId/rules/applications/': {
+      id: '/households/$householdId/rules/applications/'
+      path: '/rules/applications'
+      fullPath: '/households/$householdId/rules/applications/'
+      preLoaderRoute: typeof HouseholdsHouseholdIdRulesApplicationsIndexRouteImport
+      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+    }
+    '/households/$householdId/rules/applications/$ruleApplicationId': {
+      id: '/households/$householdId/rules/applications/$ruleApplicationId'
+      path: '/rules/applications/$ruleApplicationId'
+      fullPath: '/households/$householdId/rules/applications/$ruleApplicationId'
+      preLoaderRoute: typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRouteImport
+      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+    }
     '/households/$householdId/accounts/$accountId/connections/': {
       id: '/households/$householdId/accounts/$accountId/connections/'
       path: '/connections'
@@ -546,6 +586,8 @@ interface HouseholdsHouseholdIdRouteRouteChildren {
   HouseholdsHouseholdIdRulesRuleIdRoute: typeof HouseholdsHouseholdIdRulesRuleIdRoute
   HouseholdsHouseholdIdRulesNewRoute: typeof HouseholdsHouseholdIdRulesNewRoute
   HouseholdsHouseholdIdRulesIndexRoute: typeof HouseholdsHouseholdIdRulesIndexRoute
+  HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute: typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
+  HouseholdsHouseholdIdRulesApplicationsIndexRoute: typeof HouseholdsHouseholdIdRulesApplicationsIndexRoute
 }
 
 const HouseholdsHouseholdIdRouteRouteChildren: HouseholdsHouseholdIdRouteRouteChildren =
@@ -559,6 +601,10 @@ const HouseholdsHouseholdIdRouteRouteChildren: HouseholdsHouseholdIdRouteRouteCh
       HouseholdsHouseholdIdRulesRuleIdRoute,
     HouseholdsHouseholdIdRulesNewRoute: HouseholdsHouseholdIdRulesNewRoute,
     HouseholdsHouseholdIdRulesIndexRoute: HouseholdsHouseholdIdRulesIndexRoute,
+    HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute:
+      HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute,
+    HouseholdsHouseholdIdRulesApplicationsIndexRoute:
+      HouseholdsHouseholdIdRulesApplicationsIndexRoute,
   }
 
 const HouseholdsHouseholdIdRouteRouteWithChildren =

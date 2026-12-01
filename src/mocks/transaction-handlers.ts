@@ -630,8 +630,28 @@ export function transactionHandlers(db: MockDb) {
           );
         }
         const changed = { ...transaction, category_id, category_name: category.name };
+        // The Imported transaction it booked becomes Manual, which no Rule
+        // application overwrites; none in Uncategorised.
+        const rows = state.importedRows?.[account.account_id];
+        const importedRows =
+          rows === undefined || transaction.imported_transaction_id === undefined
+            ? state.importedRows
+            : {
+                ...state.importedRows,
+                [account.account_id]: rows.map((row) => {
+                  if (row.imported_transaction_id !== transaction.imported_transaction_id) {
+                    return row;
+                  }
+                  const kept = { ...row };
+                  delete kept.category_source;
+                  return uncategorised
+                    ? kept
+                    : { ...kept, category_source: { kind: "MANUAL" as const } };
+                }),
+              };
         db.write({
           ...state,
+          ...(importedRows === undefined ? {} : { importedRows }),
           transactions: {
             ...state.transactions,
             [account.account_id]: (state.transactions[account.account_id] ?? []).map((candidate) =>

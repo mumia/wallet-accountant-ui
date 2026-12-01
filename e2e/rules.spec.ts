@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { comboboxListOpen, expectAccessible } from "./axe";
+import { lastWrite, recordRuleWrites, writeCount } from "./rule-writes";
 
 // "Home" in the default mock scenario (src/mocks/db.ts) has four Rules:
 // Bol.com, Bol.com household, Online shops and Salary. "Cabin" has none.
@@ -22,59 +23,9 @@ async function pickCategory(page: Page, category: string) {
   await page.getByRole("option", { name: category, exact: true }).click();
 }
 
-interface Write {
-  method: string;
-  path: string;
-  body: unknown;
-}
-
-/**
- * Records each Rule write the page sends, with its body: the mock answers in
- * a service worker, where Playwright doesn't see request bodies.
- */
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    const writes: Write[] = [];
-    Object.assign(globalThis, { ruleWrites: writes });
-    const original = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
-      if (input instanceof Request && input.method !== "GET") {
-        const path = new URL(input.url).pathname;
-        if (/\/rules(\/[^/]+)?$/.test(path)) {
-          const text = await input.clone().text();
-          writes.push({
-            method: input.method,
-            path,
-            body: text === "" ? undefined : (JSON.parse(text) as unknown),
-          });
-        }
-      }
-      return original(input, init);
-    };
-  });
+  await recordRuleWrites(page);
 });
-
-/** The last Rule write the page sent with `method`, once there is one. */
-async function lastWrite(page: Page, method: string): Promise<Write> {
-  let found: Write | undefined;
-  await expect
-    .poll(async () => {
-      const writes = await page.evaluate(
-        () => (globalThis as unknown as { ruleWrites: Write[] }).ruleWrites,
-      );
-      found = writes.filter((write) => write.method === method).at(-1);
-      return found;
-    })
-    .toBeDefined();
-  if (found === undefined) {
-    throw new Error(`No ${method}`);
-  }
-  return found;
-}
-
-/** How many Rule writes the page has sent. */
-const writeCount = (page: Page) =>
-  page.evaluate(() => (globalThis as unknown as { ruleWrites: Write[] }).ruleWrites.length);
 
 test("the nav leads to Rules after Categories, which lists them with their conditions", async ({
   page,
@@ -214,17 +165,21 @@ test("disables and enables a Rule from the list", async ({ page }) => {
   await page.reload();
   await expect(enabled).not.toBeChecked();
   await enabled.click();
+  const dialog = page.getByRole("dialog", { name: "Also recategorise past Transactions?" });
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Enable only" }).click();
   expect((await lastWrite(page, "PATCH")).body).toEqual({ enabled: true });
   await expect(enabled).toBeChecked();
 });
 
-test("renames a Rule; its conditions and Category show read-only", async ({ page }) => {
+test("renames a Rule, which saves without a preview", async ({ page }) => {
   await page.goto(`${home}/rules`);
   await rowAction(page, "Salary", "Edit");
 
   await expect(page.getByRole("heading", { level: 1, name: "Edit Rule" })).toBeVisible();
-  await expect(page.getByText("Description starts with salary · money in · Main")).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Category" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Description" })).toHaveValue("STARTS_WITH");
+  await expect(page.getByRole("textbox", { name: "Description text" })).toHaveValue("salary");
+  await expect(page.getByRole("combobox", { name: "Category" })).toHaveValue("Salary");
   await expectAccessible(page);
 
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Pay");

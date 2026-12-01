@@ -1,10 +1,16 @@
-import { CopyIcon, LockIcon } from "lucide-react";
+import { CopyIcon, EllipsisIcon, LockIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CategoryPicker } from "../../components/category-picker";
 import { mediumDate, rowLabel } from "../../components/row-label";
 import { Button } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -109,6 +115,8 @@ export interface ReviewTableProps {
   onAccept?: (row: ImportedTransaction) => void;
   onKeep?: (row: ImportedTransaction) => void;
   onDiscard: (row: ImportedTransaction) => void;
+  /** Pending only: "Make a Rule…" in the row's "More actions" menu. */
+  onMakeRule?: (row: ImportedTransaction) => void;
   /** Rows being decided: their buttons wait. */
   busy?: ReadonlySet<string>;
   /**
@@ -140,6 +148,7 @@ export function ReviewTable({
   onAccept,
   onKeep,
   onDiscard,
+  onMakeRule,
   busy = new Set(),
   lockOf = () => undefined,
   virtual = false,
@@ -333,6 +342,31 @@ export function ReviewTable({
                     >
                       {t("discard")}
                     </Button>
+                    {pending && onMakeRule !== undefined && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              disabled={waiting}
+                              aria-label={t("moreActions", { row: label })}
+                            />
+                          }
+                        >
+                          <EllipsisIcon aria-hidden="true" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onClick={() => {
+                              onMakeRule(row);
+                            }}
+                          >
+                            {t("makeRule")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </div>
                 )}
               </TableCell>
