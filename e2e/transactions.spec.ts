@@ -31,6 +31,8 @@ async function pick(page: Page, row: RegExp, category: string) {
 }
 
 test("the tab opens on the open month, offering every month", async ({ page }) => {
+  // The months offered run to today's: keep it in November 2026.
+  await page.clock.setFixedTime(new Date("2026-11-22T10:00:00Z"));
   await page.goto(main);
 
   await expect(page.getByRole("combobox", { name: /^Month/ })).toContainText("November 2026");
