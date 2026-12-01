@@ -214,6 +214,7 @@ export function TransactionsTable({
                       transaction: original,
                       categoryId: picked.id,
                       categoryName: picked.name,
+                      uncategorised: isUncategorised(picked),
                       rowLabel: rowLabel(original),
                     });
                   }}

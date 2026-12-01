@@ -105,6 +105,8 @@ interface CategoryChange {
   transaction: AccountTransaction;
   categoryId: string;
   categoryName: string;
+  /** Whether the Category is Uncategorised, which leaves the Transaction to Rules. */
+  uncategorised: boolean;
   /** How the row is named in a failure toast: "Mar 12, 2026, Albert Heijn, -€23.40". */
   rowLabel: string;
 }
@@ -128,8 +130,10 @@ function withCategory(cached: CachedTransactions, change: CategoryChange): Cache
 /**
  * Sets a Transaction's Category from its row (spec, "Transactions"): shown at
  * once, rolled back with a toast naming the row if the save fails. Once saved,
- * the Transaction is Manual and no Rule application changes it again, which a
- * toast says (rules-and-suggestions spec, "The Manual hint").
+ * a Transaction Accepted from an Imported transaction is Manual, unless the
+ * Category is Uncategorised, and no Rule application changes it again, which a
+ * toast says (rules-and-suggestions spec, "The Manual hint"). Rules never touch
+ * other Transactions, so their change gets no toast.
  */
 export function useChangeCategory(householdId: string, accountId: string) {
   const { t } = useTranslation("transactions");
@@ -159,8 +163,10 @@ export function useChangeCategory(householdId: string, accountId: string) {
       );
       return { before };
     },
-    onSuccess: () => {
-      info(t("categoryManual"));
+    onSuccess: (_transaction, change) => {
+      if (change.transaction.imported_transaction_id !== undefined && !change.uncategorised) {
+        info(t("categoryManual"));
+      }
     },
     onError: (error, change, context) => {
       context?.before.forEach(([queryKey, data]) => {
