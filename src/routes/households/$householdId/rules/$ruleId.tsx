@@ -1,10 +1,16 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { errorStatus } from "../../../../api/problem";
+import { rulesQuery } from "../../../../components/rules";
 import { RuleForm } from "../../../../features/rules/rule-form";
+import { ruleSearch } from "../../../../lib/search";
 
 export const Route = createFileRoute("/households/$householdId/rules/$ruleId")({
-  loader: async ({ context: { api, queryClient }, params: { householdId, ruleId } }) => {
+  validateSearch: ruleSearch,
+  loader: async ({
+    context: { api, fetchClient, queryClient },
+    params: { householdId, ruleId },
+  }) => {
     const [, rule] = await Promise.all([
       queryClient.query(
         api.queryOptions("get", "/households/{household_id}/categories", {
@@ -25,12 +31,22 @@ export const Route = createFileRoute("/households/$householdId/rules/$ruleId")({
           }
           throw error;
         }),
+      // The preview step names Rules.
+      queryClient.query(rulesQuery(fetchClient, householdId)),
     ]);
     return rule;
   },
   component: function EditRule() {
     const { householdId } = Route.useParams();
     const rule = Route.useLoaderData();
-    return <RuleForm key={rule.rule_id} householdId={householdId} rule={rule} />;
+    const { enable } = Route.useSearch();
+    return (
+      <RuleForm
+        key={rule.rule_id}
+        householdId={householdId}
+        rule={rule}
+        applyOnEnable={enable === true}
+      />
+    );
   },
 });

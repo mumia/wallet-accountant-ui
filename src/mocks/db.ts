@@ -15,6 +15,11 @@ type ImportedTransaction = components["schemas"]["ImportedTransaction"];
 type Notification = components["schemas"]["Notification"];
 type Member = components["schemas"]["Member"];
 type Rule = components["schemas"]["Rule"];
+type RuleApplication = components["schemas"]["RuleApplication"];
+type RuleApplicationItem = components["schemas"]["RuleApplicationItem"];
+
+/** A Rule application as the mock keeps it: with its items, in the order recorded. */
+export type RuleApplicationRecord = RuleApplication & { items: RuleApplicationItem[] };
 
 /**
  * A row a Statement import brought in. A Suspected duplicate names the earlier
@@ -83,6 +88,8 @@ export interface MockState {
   notifications?: Record<string, Notification[]>;
   /** Each Household's live Rules, by Household ID, in the order created; deleted ones are gone. */
   rules?: Record<string, Rule[]>;
+  /** Each Household's Rule applications, by Household ID, in the order recorded. */
+  ruleApplications?: Record<string, RuleApplicationRecord[]>;
   /** Each Account's Month closes, by Account ID, then by month (`2026-03`). */
   monthCloses?: Record<string, Record<string, MonthClose>>;
   /**
@@ -1045,6 +1052,61 @@ export function createMockDb(storage?: Storage): MockDb {
     write,
     reset: (scenario = "household") => {
       write(scenarios[scenario]());
+    },
+  };
+}
+
+/**
+ * `state` with `count` more Accepted rows of Main's October import, "Albert
+ * Heijn 1" onwards, one a day from 2026-10-01 (wrapping after the 28th), each
+ * booked in Groceries (`?mock-history=`, `src/mocks/browser.ts`): enough past
+ * Transactions for a Rule's preview to have pages.
+ */
+export function withHistory(state: MockState, count: number): MockState {
+  const groceries = (state.categories[seededHousehold.household_id] ?? []).find(
+    ({ name }) => name === "Groceries",
+  );
+  if (groceries === undefined) {
+    return state;
+  }
+  const rows: ImportedRow[] = [];
+  const transactions: StoredTransaction[] = [];
+  for (let number = 1; number <= count; number += 1) {
+    const date = `2026-10-${String(((number - 1) % 28) + 1).padStart(2, "0")}`;
+    const hex = (base: number) => (base + number).toString(16).padStart(12, "0");
+    const row: ImportedRow = {
+      ...importedRow(number, date, `Albert Heijn ${String(number)}`, "-10.00", {
+        statement_import_id: mainOctoberImportId,
+        state: "ACCEPTED",
+        transaction_id: `0190f5f2-7c00-7000-8000-${hex(0xd00000)}`,
+      }),
+      imported_transaction_id: `0190f5f2-7c00-7000-8000-${hex(0xc00000)}`,
+      line: 100 + number,
+      bank_transaction_id: `NL-HISTORY-${String(number)}`,
+    };
+    rows.push(row);
+    transactions.push({
+      transaction_id: row.transaction_id ?? "",
+      booking_date: date,
+      transaction_date: date,
+      description: row.description,
+      amount: row.amount,
+      category_id: groceries.category_id,
+      category_name: groceries.name,
+      imported_transaction_id: row.imported_transaction_id,
+    });
+  }
+  return {
+    ...state,
+    importedRows: {
+      ...state.importedRows,
+      [mainAccountId]: [...(state.importedRows?.[mainAccountId] ?? []), ...rows],
+    },
+    transactions: {
+      ...state.transactions,
+      [mainAccountId]: [...(state.transactions[mainAccountId] ?? []), ...transactions].sort(
+        (a, b) => a.booking_date.localeCompare(b.booking_date),
+      ),
     },
   };
 }

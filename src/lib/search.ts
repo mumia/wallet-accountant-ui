@@ -52,3 +52,12 @@ export const connectionEditorSearch = z.object({
 });
 
 export type EditorFrom = NonNullable<z.infer<typeof connectionEditorSearch>["from"]>;
+
+/**
+ * A Rule's page: `enable=true` opens it on the preview of enabling it and
+ * applying it to past Transactions (rules-and-suggestions spec, "Preview and
+ * apply").
+ */
+export const ruleSearch = z.object({
+  enable: z.literal(true).optional().catch(undefined),
+});

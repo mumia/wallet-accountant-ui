@@ -1,11 +1,12 @@
 // The mock API's Rules: list, get, create, change, enable, disable and
 // delete, with the backend's checks in its order and its problems word for
 // word (../wallet-accountant/internal/ingestion/adapters/http/rules.go,
-// app/rules.go, domain/rule.go). Applying a Rule to past Transactions comes
-// with ticket 05 of rules-and-suggestions.
+// app/rules.go, domain/rule.go), and the preview and apply of a Rule to past
+// Transactions (src/mocks/rule-applications.ts).
 import type { components } from "../api/schema.gen";
-import type { MockDb, MockState } from "./db";
+import { mockUserId, type MockDb, type MockState } from "./db";
 import { badRequest, http } from "./http";
+import { applyRule, previewPage, previewStale, type RuleDefinition } from "./rule-applications";
 
 type Problem = components["schemas"]["Problem"];
 type Rule = components["schemas"]["Rule"];
@@ -192,9 +193,31 @@ const sameConditions = (a: RuleConditions, b: RuleConditions) =>
   a.account_id === b.account_id &&
   a.direction === b.direction;
 
-/** The answer for applying a Rule, which the mock learns in ticket 05. */
-const applyNotYet = () =>
-  new Response(null, { status: 501, statusText: "The mock applies Rules from ticket 05" });
+/**
+ * `state` with `rule` written and, when `expected` is given, applied to past
+ * Transactions; or the count now when the preview it was confirmed from is
+ * out of date, and nothing is written.
+ */
+function written(
+  state: MockState,
+  householdId: string,
+  rule: Rule,
+  expected: number | undefined,
+): { state: MockState; applicationId?: string } | { stale: number } {
+  const rules = state.rules?.[householdId] ?? [];
+  const saved = withRules(
+    state,
+    householdId,
+    rules.some(({ rule_id }) => rule_id === rule.rule_id)
+      ? rules.map((candidate) => (candidate.rule_id === rule.rule_id ? rule : candidate))
+      : [...rules, rule],
+  );
+  if (expected === undefined) {
+    return { state: saved };
+  }
+  const definition: RuleDefinition = { conditions: rule.conditions, category_id: rule.category_id };
+  return applyRule(saved, householdId, rule.rule_id, definition, expected, mockUserId);
+}
 
 export function ruleHandlers(db: MockDb) {
   return [
@@ -251,9 +274,6 @@ export function ruleHandlers(db: MockDb) {
       if (isTaken(rules, valid.name)) {
         return response(409).json(nameTaken(valid.name));
       }
-      if (apply) {
-        return response.untyped(applyNotYet());
-      }
       const now = new Date().toISOString();
       const rule: Rule = {
         rule_id: crypto.randomUUID(),
@@ -264,8 +284,22 @@ export function ruleHandlers(db: MockDb) {
         created_at: now,
         updated_at: now,
       };
-      db.write(withRules(state, params.household_id, [...rules, rule]));
-      return response(201).json({ rule });
+      const result = written(
+        state,
+        params.household_id,
+        rule,
+        apply ? body.expected_count : undefined,
+      );
+      if ("stale" in result) {
+        return response(409).json(previewStale(body.expected_count ?? 0, result.stale));
+      }
+      db.write(result.state);
+      return response(201).json({
+        rule,
+        ...(result.applicationId === undefined
+          ? {}
+          : { rule_application_id: result.applicationId }),
+      });
     }),
 
     http.patch(
@@ -319,9 +353,6 @@ export function ruleHandlers(db: MockDb) {
         if (isTaken(rules, valid.name, before.rule_id)) {
           return response(409).json(nameTaken(valid.name));
         }
-        if (apply) {
-          return response.untyped(applyNotYet());
-        }
         const after: Rule = {
           ...before,
           name: valid.name,
@@ -332,17 +363,62 @@ export function ruleHandlers(db: MockDb) {
         const changed =
           after.name !== before.name ||
           after.enabled !== before.enabled ||
+          after.category_id !== before.category_id ||
           !sameConditions(after.conditions, before.conditions);
         // A change that changes nothing records nothing.
         const rule = changed ? { ...after, updated_at: new Date().toISOString() } : before;
-        db.write(
-          withRules(
+        const result = written(
+          state,
+          params.household_id,
+          rule,
+          apply ? body.expected_count : undefined,
+        );
+        if ("stale" in result) {
+          return response(409).json(previewStale(body.expected_count ?? 0, result.stale));
+        }
+        db.write(result.state);
+        return response(200).json({
+          rule,
+          ...(result.applicationId === undefined
+            ? {}
+            : { rule_application_id: result.applicationId }),
+        });
+      },
+    ),
+
+    http.post(
+      "/households/{household_id}/rule-previews",
+      async ({ params, query, request, response }) => {
+        const body = await request.json();
+        const state = db.read();
+        const rules = householdRules(state, params.household_id);
+        if (rules === undefined) {
+          return response(404).json(notFound);
+        }
+        const bounds = outOfBounds(undefined, body.conditions);
+        if (bounds !== undefined) {
+          return response.untyped(badRequest(bounds));
+        }
+        // The Rule changed or enabled must be live.
+        if (body.rule_id !== undefined && !rules.some(({ rule_id }) => rule_id === body.rule_id)) {
+          return response(404).json(notFound);
+        }
+        // Validated as a create validates it; the name isn't part of it.
+        const valid = checked(state, params.household_id, { ...body, name: "preview" });
+        if (isProblem(valid)) {
+          return response(422).json(valid);
+        }
+        const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
+        return response(200).json(
+          previewPage(
             state,
             params.household_id,
-            rules.map((candidate) => (candidate.rule_id === rule.rule_id ? rule : candidate)),
+            { conditions: valid.conditions, category_id: body.category_id },
+            body.rule_id,
+            query.get("cursor"),
+            limit,
           ),
         );
-        return response(200).json({ rule });
       },
     ),
 

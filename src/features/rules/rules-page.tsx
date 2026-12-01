@@ -12,6 +12,14 @@ import { useErrorToast } from "../../components/toaster";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -137,10 +145,17 @@ export function RulesPage({ householdId }: { householdId: string }) {
   );
 }
 
-/** Enables or disables the Rule at once; a failure says so in a toast. */
+/**
+ * Disables the Rule at once. Enabling asks first whether to also
+ * recategorise past Transactions: Enable only enables at once, Preview goes
+ * to the Rule's page on the preview of enabling it. A failure says so in a
+ * toast.
+ */
 function EnabledSwitch({ householdId, rule }: { householdId: string; rule: Rule }) {
   const { t } = useTranslation("rules");
   const { t: tCommon } = useTranslation();
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
   const { fetchClient } = useApi();
   const queryClient = useQueryClient();
   const errorToast = useErrorToast();
@@ -163,14 +178,53 @@ function EnabledSwitch({ householdId, rule }: { householdId: string; rule: Rule 
   });
 
   return (
-    <Switch
-      aria-label={t("enabledSwitch", { name: rule.name })}
-      checked={toggle.isPending ? toggle.variables : rule.enabled}
-      disabled={toggle.isPending}
-      onCheckedChange={(enabled) => {
-        toggle.mutate(enabled);
-      }}
-    />
+    <>
+      <Switch
+        aria-label={t("enabledSwitch", { name: rule.name })}
+        checked={toggle.isPending ? toggle.variables : rule.enabled}
+        disabled={toggle.isPending}
+        onCheckedChange={(enabled) => {
+          if (enabled && !rule.enabled) {
+            setAsking(true);
+          } else {
+            toggle.mutate(enabled);
+          }
+        }}
+      />
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("enableDialog.title")}</DialogTitle>
+            <DialogDescription>
+              {t("enableDialog.description", { name: rule.name })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setAsking(false);
+                toggle.mutate(true);
+              }}
+            >
+              {t("enableDialog.enableOnly")}
+            </Button>
+            <Button
+              onClick={() => {
+                setAsking(false);
+                void navigate({
+                  to: "/households/$householdId/rules/$ruleId",
+                  params: { householdId, ruleId: rule.rule_id },
+                  search: { enable: true },
+                });
+              }}
+            >
+              {t("enableDialog.preview")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

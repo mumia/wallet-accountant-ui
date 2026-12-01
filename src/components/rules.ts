@@ -38,6 +38,24 @@ export const refreshAfterRuleWrite = (queryClient: QueryClient, householdId: str
     }),
   ]);
 
+/**
+ * After a Rule was applied to past Transactions: every read of the
+ * Household, as Transactions changed Category in any of its Accounts.
+ */
+export const refreshAfterRuleApplication = (queryClient: QueryClient, householdId: string) =>
+  queryClient.invalidateQueries({
+    predicate: ({ queryKey }) => {
+      const [method, , options] = queryKey as [unknown, unknown, unknown];
+      return (
+        method === "get" &&
+        typeof options === "object" &&
+        options !== null &&
+        (options as { params?: { path?: { household_id?: unknown } } }).params?.path
+          ?.household_id === householdId
+      );
+    },
+  });
+
 /** Every one of the Household's Rules, by name, read page by page. */
 export function rulesQuery(fetchClient: Api["fetchClient"], householdId: string) {
   return queryOptions({
