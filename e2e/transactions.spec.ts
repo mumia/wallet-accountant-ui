@@ -99,11 +99,38 @@ test("changes a Category in its row", async ({ page }) => {
   await picker(page, bolNov7).fill("groc");
   await expect(page.getByRole("option", { name: "Food › Groceries" })).toBeVisible();
   await expectAccessible(page, comboboxListOpen);
+  const saved = page.waitForResponse((response) => response.request().method() === "PATCH");
   await page.getByRole("option", { name: "Food › Groceries" }).click();
   await expect(picker(page, bolNov7)).toHaveValue("Food › Groceries");
+  // Not from an import: Rules never touch it, so no Manual hint.
+  await saved;
+  await expect(toast(page, "Category changed")).toHaveCount(0);
 
   await page.reload();
   await expect(picker(page, bolNov7)).toHaveValue("Food › Groceries");
+});
+
+test("an Accepted row's change says Rules won't change it, unless to Uncategorised", async ({
+  page,
+}) => {
+  await page.goto(`${main}?booking_month=2026-11`);
+  const albertHeijn = /^Category for Nov 14, 2026, Albert Heijn, -€23\.40$/;
+  await expect(picker(page, albertHeijn)).toHaveValue("Food › Groceries");
+
+  // The change makes the Transaction Manual: no Rule changes it again.
+  await pick(page, albertHeijn, "Transport");
+  const manual = toast(page, "Category changed");
+  await expect(manual).toContainText("Category changed. Rules won't change it again.");
+  // Closed at once: it goes by itself after 8 s.
+  await manual.getByRole("button", { name: "Close" }).click();
+  await expect(manual).toBeHidden();
+
+  // Uncategorised leaves it to Rules again: no hint.
+  const saved = page.waitForResponse((response) => response.request().method() === "PATCH");
+  await pick(page, albertHeijn, "Uncategorised");
+  await saved;
+  await expect(picker(page, albertHeijn)).toHaveValue("Uncategorised");
+  await expect(toast(page, "Category changed")).toHaveCount(0);
 });
 
 test("a row's picker offers only the Categories that fit its sign", async ({ page }) => {
@@ -140,6 +167,7 @@ test("a failed save rolls back, with a toast naming the row", async ({ page }) =
   );
   await expect(failed).toContainText("Service Unavailable");
   await expect(picker(page, bolNov7)).toHaveValue("Uncategorised");
+  await expect(toast(page, "Category changed")).toHaveCount(0);
   await expectAccessible(page);
 
   // Toasts are reached from the keyboard with F6.

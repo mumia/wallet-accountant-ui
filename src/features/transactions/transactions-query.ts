@@ -13,7 +13,7 @@ import { useApi } from "../../api/context";
 import { unwrap } from "../../api/unwrap";
 import type { components } from "../../api/schema.gen";
 import { errorText } from "../../components/error-text";
-import { useErrorToast } from "../../components/toaster";
+import { useErrorToast, useInfoToast } from "../../components/toaster";
 import { refetchAccountReads, useRefetchAccountReads } from "../../lib/account-query";
 import type { Month } from "../../lib/month";
 
@@ -105,6 +105,8 @@ interface CategoryChange {
   transaction: AccountTransaction;
   categoryId: string;
   categoryName: string;
+  /** Whether the Category is Uncategorised, which leaves the Transaction to Rules. */
+  uncategorised: boolean;
   /** How the row is named in a failure toast: "Mar 12, 2026, Albert Heijn, -€23.40". */
   rowLabel: string;
 }
@@ -127,7 +129,11 @@ function withCategory(cached: CachedTransactions, change: CategoryChange): Cache
 
 /**
  * Sets a Transaction's Category from its row (spec, "Transactions"): shown at
- * once, rolled back with a toast naming the row if the save fails.
+ * once, rolled back with a toast naming the row if the save fails. Once saved,
+ * a Transaction Accepted from an Imported transaction is Manual, unless the
+ * Category is Uncategorised, and no Rule application changes it again, which a
+ * toast says (rules-and-suggestions spec, "The Manual hint"). Rules never touch
+ * other Transactions, so their change gets no toast.
  */
 export function useChangeCategory(householdId: string, accountId: string) {
   const { t } = useTranslation("transactions");
@@ -135,6 +141,7 @@ export function useChangeCategory(householdId: string, accountId: string) {
   const { fetchClient } = useApi();
   const queryClient = useQueryClient();
   const toast = useErrorToast();
+  const info = useInfoToast();
   const key = transactionsKey(householdId, accountId);
 
   return useMutation({
@@ -155,6 +162,11 @@ export function useChangeCategory(householdId: string, accountId: string) {
         withCategory(cached, change),
       );
       return { before };
+    },
+    onSuccess: (_transaction, change) => {
+      if (change.transaction.imported_transaction_id !== undefined && !change.uncategorised) {
+        info(t("categoryManual"));
+      }
     },
     onError: (error, change, context) => {
       context?.before.forEach(([queryKey, data]) => {
