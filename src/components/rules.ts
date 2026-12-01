@@ -1,7 +1,7 @@
 // The Household's Rules, every page in one query: the Rules page lists them,
 // and To review names a suggestion's Rules from them (rules-and-suggestions
 // spec). A Household has few Rules, so one query holds them all.
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 
 import type { Api } from "../api/client";
 import { useApi } from "../api/context";
@@ -20,6 +20,23 @@ const pageSize = 200;
  */
 export const rulesKey = (householdId: string) =>
   ["get", path, { params: { path: { household_id: householdId } } }] as const;
+
+/**
+ * After any Rule write (create, change, enable, disable, delete): the Rules,
+ * and every To review listing of the Household, whose Category suggestions
+ * the Rules decide (rules-and-suggestions spec, "Suggestions in To review").
+ */
+export const refreshAfterRuleWrite = (queryClient: QueryClient, householdId: string) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: rulesKey(householdId) }),
+    queryClient.invalidateQueries({
+      queryKey: [
+        "get",
+        "/households/{household_id}/accounts/{account_id}/imported-transactions",
+        { params: { path: { household_id: householdId } } },
+      ],
+    }),
+  ]);
 
 /** Every one of the Household's Rules, by name, read page by page. */
 export function rulesQuery(fetchClient: Api["fetchClient"], householdId: string) {

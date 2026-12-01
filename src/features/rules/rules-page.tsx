@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/context";
 import { unwrap } from "../../api/unwrap";
 import { errorText } from "../../components/error-text";
-import { rulesKey, useRules, type Rule } from "../../components/rules";
+import { refreshAfterRuleWrite, useRules, type Rule } from "../../components/rules";
 import { useErrorToast } from "../../components/toaster";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
@@ -159,7 +159,7 @@ function EnabledSwitch({ householdId, rule }: { householdId: string; rule: Rule 
         detail === undefined ? title : `${title}: ${detail}`,
       );
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: rulesKey(householdId) }),
+    onSettled: () => refreshAfterRuleWrite(queryClient, householdId),
   });
 
   return (

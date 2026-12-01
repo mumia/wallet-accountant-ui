@@ -52,7 +52,8 @@
     "accept": "Accept",
     "keep": "Keep",
     "discard": "Discard",
-    "clear": "Clear selection"
+    "clear": "Clear selection",
+    "eachRow": "Each row's Category"
   },
   "outcome": {
     "accept_one": "{{count}} Accepted",
@@ -112,5 +113,14 @@
     "accept": "Accept",
     "acceptBoth": "Accept both",
     "cancel": "Cancel"
+  },
+  "suggested": {
+    "rule": "Rule: {{names}}",
+    "ruleUnnamed": "Rule",
+    "deletedRule": "a deleted Rule",
+    "learned": "Learned",
+    "similar": "Similar",
+    "chips": "Suggested Categories for {{row}}",
+    "conflict": "Rules disagree: pick one."
   }
 }

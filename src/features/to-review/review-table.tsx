@@ -1,5 +1,5 @@
 import { CopyIcon, LockIcon } from "lucide-react";
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CategoryPicker } from "../../components/category-picker";
@@ -15,10 +15,12 @@ import {
 } from "../../components/ui/table";
 import { useWindowRows } from "../../components/use-window-rows";
 import { bankNamesSayMore } from "../../lib/bank-names";
-import { signOf, type CategoryNode } from "../../lib/categories";
+import { flattenCategories, signOf, type CategoryNode } from "../../lib/categories";
 import { formatMoney } from "../../lib/money";
 import { clickHeader, clickRow, headerState } from "../../lib/selection";
 import { BankNamesPopover } from "./bank-names-popover";
+import type { CategorySuggestion, SuggestionHint } from "./category-suggestions";
+import { SuggestionHintView } from "./suggestion-hint";
 import type { ImportedTransaction } from "./to-review-query";
 
 /** The Imported transaction states the contract lists; others are shown as sent. */
@@ -100,6 +102,10 @@ export interface ReviewTableProps {
    */
   transfersOf?: (row: ImportedTransaction) => readonly { account_id: string; name: string }[];
   onCategoryChange?: (row: ImportedTransaction, categoryId: string) => void;
+  /** Pending only: what shows of a row's Category suggestions beside its picker. */
+  hintOf?: (row: ImportedTransaction) => SuggestionHint | undefined;
+  /** Why a Category is suggested: "Rule: Supermarket", "Learned", "Similar". */
+  suggestionLabel?: (suggestion: CategorySuggestion) => string;
   onAccept?: (row: ImportedTransaction) => void;
   onKeep?: (row: ImportedTransaction) => void;
   onDiscard: (row: ImportedTransaction) => void;
@@ -129,6 +135,8 @@ export function ReviewTable({
   categoryOf,
   transfersOf = () => [],
   onCategoryChange,
+  hintOf = () => undefined,
+  suggestionLabel = ({ source }) => source,
   onAccept,
   onKeep,
   onDiscard,
@@ -146,6 +154,10 @@ export function ReviewTable({
   const anchor = useRef<string | undefined>(undefined);
   const pending = section === "pending";
   const columnCount = pending ? 6 : 5;
+  const names = useMemo(
+    () => new Map(flattenCategories(categories ?? []).map(({ id, name }) => [id, name])),
+    [categories],
+  );
   const { bodyRef, indexes, before, after, measure } = useWindowRows({
     count: rows.length,
     estimate: 64,
@@ -196,6 +208,7 @@ export function ReviewTable({
           const label = rowLabel(row);
           const waiting = busy.has(id);
           const lock = lockOf(row);
+          const hint = pending && lock === undefined ? hintOf(row) : undefined;
           return (
             <TableRow
               key={id}
@@ -257,12 +270,26 @@ export function ReviewTable({
                         sign={signOf(row.amount.amount)}
                         transfers={transfersOf(row)}
                         value={categoryOf(row) ?? null}
+                        aria-describedby={
+                          hint?.kind === "badge" ? `review-suggestion-${id}` : undefined
+                        }
                         onValueChange={(categoryId) => {
                           if (categoryId !== null) {
                             onCategoryChange?.(row, categoryId);
                           }
                         }}
                       />
+                      {hint !== undefined && (
+                        <SuggestionHintView
+                          hint={hint}
+                          badgeId={`review-suggestion-${id}`}
+                          rowLabel={label}
+                          shown={categoryOf(row)}
+                          labelOf={suggestionLabel}
+                          nameOf={(categoryId) => names.get(categoryId)}
+                          onPick={(categoryId) => onCategoryChange?.(row, categoryId)}
+                        />
+                      )}
                     </div>
                   )}
                 </TableCell>

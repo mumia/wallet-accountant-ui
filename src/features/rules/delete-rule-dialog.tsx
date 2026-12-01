@@ -6,7 +6,7 @@ import { useApi } from "../../api/context";
 import { errorStatus } from "../../api/problem";
 import { errorText } from "../../components/error-text";
 import { FormAlert } from "../../components/form-alert";
-import { rulesKey, type Rule } from "../../components/rules";
+import { refreshAfterRuleWrite, type Rule } from "../../components/rules";
 import { useErrorToast } from "../../components/toaster";
 import {
   AlertDialog,
@@ -47,7 +47,7 @@ export function DeleteRuleDialog({
     setShown(rule);
   }
 
-  const refreshList = () => queryClient.invalidateQueries({ queryKey: rulesKey(householdId) });
+  const refreshList = () => refreshAfterRuleWrite(queryClient, householdId);
 
   const confirm = (item: Rule) => {
     remove.mutate(
