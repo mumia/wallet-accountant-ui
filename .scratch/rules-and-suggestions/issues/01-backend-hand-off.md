@@ -1,6 +1,6 @@
 # 01: Backend hand-off: Rules and Category suggestions
 
-Status: needs-triage
+Status: resolved
 Blocked by: —
 Waits on backend: yes. `v0.13.0` isn't tagged yet (see "Tag to pin").
 
@@ -364,3 +364,5 @@ Idempotency-Key: 0198…
 - `category_source` on Ledger `Transaction`s (read it from the Imported transaction).
 
 ## Comments
+
+- 2026-12-01: `v0.13.0` is tagged now; "Tag to pin" above is out of date. Resolved by [spec.md](../spec.md) (tickets 02–08), after grilling with a prototype on branch `prototype/rules-and-suggestions`.
