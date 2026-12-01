@@ -1,5 +1,5 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { FolderTreeIcon, LayoutListIcon, PlusIcon, UsersIcon } from "lucide-react";
+import { FolderTreeIcon, LayoutListIcon, ListChecksIcon, PlusIcon, UsersIcon } from "lucide-react";
 import { useEffect, useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -95,6 +95,17 @@ export function HouseholdShell({
                     {t("categories")}
                   </NavLink>
                 </SidebarMenuItem>
+                <SidebarMenuItem>
+                  {/* The Rule form's pages are under Rules too. */}
+                  <NavLink
+                    to="/households/$householdId/rules"
+                    householdId={householdId}
+                    icon={<ListChecksIcon aria-hidden="true" />}
+                    fuzzy
+                  >
+                    {t("rules")}
+                  </NavLink>
+                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroup>
             <SidebarGroup>
@@ -137,21 +148,25 @@ function NavLink({
   to,
   householdId,
   icon,
+  fuzzy = false,
   children,
 }: {
   to:
     | "/households/$householdId"
     | "/households/$householdId/categories"
+    | "/households/$householdId/rules"
     | "/households/$householdId/members";
   householdId: string;
   icon: ReactNode;
+  /** Whether the pages under `to` mark it current too. */
+  fuzzy?: boolean;
   children: ReactNode;
 }) {
   const matchRoute = useMatchRoute();
   const { setOpenMobile } = useSidebar();
   return (
     <SidebarMenuButton
-      isActive={matchRoute({ to, params: { householdId } }) !== false}
+      isActive={matchRoute({ to, params: { householdId }, fuzzy }) !== false}
       render={
         <Link
           to={to}

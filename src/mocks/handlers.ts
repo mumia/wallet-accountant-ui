@@ -18,6 +18,7 @@ import { connectionHandlers } from "./connection-handlers";
 import { importedTransactionHandlers } from "./imported-transaction-handlers";
 import { invitationByCode, invitationHandlers, withRedeemed } from "./invitation-handlers";
 import { monthHandlers } from "./month-handlers";
+import { ruleHandlers } from "./rule-handlers";
 import { statementImportHandlers } from "./statement-import-handlers";
 import { transactionHandlers } from "./transaction-handlers";
 
@@ -622,6 +623,7 @@ export function createHandlers(db: MockDb) {
     ...transactionHandlers(db),
     ...monthHandlers(db),
     ...accountHandlers(db),
+    ...ruleHandlers(db),
 
     http.patch(
       "/households/{household_id}/accounts/{account_id}",
