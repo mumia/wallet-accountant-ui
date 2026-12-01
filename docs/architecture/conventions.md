@@ -212,7 +212,9 @@ An untyped dev tool gets a small, typed declaration in `types/` (see `types/esli
    - **Sign-in:** oidc-client-ts and react-oidc-context sign in through Zitadel's `web` app. They use the authorization code with PKCE and the scopes `openid profile email offline_access`, keep tokens in `sessionStorage`, and renew in the background with the refresh token. There is no backend-for-frontend.
    - **Gate:** `SignInGate` shows the app only to a signed-in User. Anyone else goes to Zitadel, with the current page in the sign-in state.
    - **Coming back:** the callback on `/auth/callback` (a reserved route) returns to that page. Only same-origin paths are accepted.
-   - **Session ended:** when renewal fails, `SessionEndedDialog` says "Your session has ended" and signs in again to the same page. Input in an open form is lost.
+   - **Sign-in failed:** a sign-in that fails shows "Signing in didn't work" (or "Signing in can't be reached" when Zitadel never answered), with the details and "Try again". A failed background renewal never replaces the app.
+   - **Renewal that can't reach Zitadel:** offline, or the computer asleep, isn't the end of the session. Renewal is tried again when the browser is back online, when the tab is shown again, and every 30 seconds, until it succeeds or is refused. Renewals go one at a time, because refresh tokens rotate.
+   - **Session ended:** when Zitadel refuses the renewal, `SessionEndedDialog` says "Your session has ended" and signs in again to the same page. Input in an open form is lost.
    - **Audience:** `audience` from the config isn't sent; Zitadel puts the API's audience in the `web` app's tokens.
 
 ## 6. Strings and formatting

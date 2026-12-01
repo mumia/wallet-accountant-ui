@@ -65,8 +65,37 @@ describe("SignInGate", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(screen.getByRole("heading", { name: "Signing in didn't work" })).toBeInTheDocument();
-    expect(screen.getByText("access_denied")).toBeInTheDocument();
+    expect(screen.getByText("Details: access_denied")).toBeInTheDocument();
     expect(signinRedirect).toHaveBeenCalledOnce();
+  });
+
+  it("says when signing in couldn't reach Zitadel", () => {
+    const error = Object.assign(new Error("Failed to fetch"), {
+      source: "signinCallback" as const,
+      innerError: new TypeError("Failed to fetch"),
+    });
+    const { wrapper } = fakeAuth({ error });
+
+    render(<SignInGate>app</SignInGate>, { wrapper });
+
+    expect(
+      screen.getByRole("heading", { name: "Signing in can't be reached" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Check your connection, then try again.")).toBeInTheDocument();
+  });
+
+  it("keeps showing the app when a background renewal fails", () => {
+    const error = Object.assign(new Error("Failed to fetch"), {
+      source: "renewSilent" as const,
+      innerError: new TypeError("Failed to fetch"),
+    });
+    const { signinRedirect, wrapper } = fakeAuth({ isAuthenticated: true, error });
+
+    render(<SignInGate>app</SignInGate>, { wrapper });
+
+    expect(screen.getByText("app")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(signinRedirect).not.toHaveBeenCalled();
   });
 });
 

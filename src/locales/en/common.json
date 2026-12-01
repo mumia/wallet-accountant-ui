@@ -13,7 +13,15 @@
   },
   "signIn": {
     "signingIn": "Signing in…",
-    "failedTitle": "Signing in didn't work",
+    "failed": {
+      "title": "Signing in didn't work",
+      "detail": "Try again. If it keeps happening, tell whoever runs Wallet Accountant."
+    },
+    "unreachable": {
+      "title": "Signing in can't be reached",
+      "detail": "Check your connection, then try again."
+    },
+    "details": "Details: {{message}}",
     "tryAgain": "Try again"
   },
   "sessionEnded": {

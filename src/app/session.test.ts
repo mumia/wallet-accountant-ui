@@ -1,6 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { ErrorResponse } from "oidc-client-ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSessionEndedSignal, returnPath, userManagerSettings } from "./session";
+import {
+  createRenewalRetry,
+  createSessionEndedSignal,
+  renewalRefused,
+  returnPath,
+  userManagerSettings,
+} from "./session";
 
 describe("returnPath", () => {
   it.each([
@@ -88,5 +95,71 @@ describe("the session-ended signal", () => {
 
     expect(signal.ended()).toBe(true);
     expect(listener).toHaveBeenCalledOnce();
+  });
+});
+
+describe("renewalRefused", () => {
+  it("is true when Zitadel refused the refresh token", () => {
+    expect(renewalRefused(new ErrorResponse({ error: "invalid_grant" }))).toBe(true);
+  });
+
+  it.each([
+    ["offline", new TypeError("Failed to fetch")],
+    ["anything else", new Error("timeout")],
+  ])("is false when %s", (_name, error) => {
+    expect(renewalRefused(error)).toBe(false);
+  });
+});
+
+describe("the renewal retry", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("renews again when the browser is back online, then stops", async () => {
+    const renew = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({});
+    const refused = vi.fn();
+    createRenewalRetry(renew, refused, 1000).start();
+
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(renew).toHaveBeenCalledTimes(2);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  it("keeps trying on a timer while Zitadel can't be reached", async () => {
+    const renew = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValue(new TypeError("Failed to fetch"));
+    const retry = createRenewalRetry(renew, vi.fn(), 1000);
+    retry.start();
+    retry.start();
+
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(renew).toHaveBeenCalledTimes(3);
+  });
+
+  it("ends the session when the renewal is refused", async () => {
+    const renew = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValue(new ErrorResponse({ error: "invalid_grant" }));
+    const refused = vi.fn();
+    createRenewalRetry(renew, refused, 1000).start();
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(renew).toHaveBeenCalledOnce();
+    expect(refused).toHaveBeenCalledOnce();
   });
 });
