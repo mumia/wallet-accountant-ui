@@ -2,7 +2,7 @@
 // against Zitadel's `web` app, authorization code with PKCE, refresh tokens in
 // sessionStorage, renewed in the background. No backend-for-frontend.
 import {
-  ErrorResponse,
+  ErrorTimeout,
   UserManager,
   WebStorageStateStore,
   type User,
@@ -86,23 +86,24 @@ export function createSessionEndedSignal(): SessionEndedSignal {
 }
 
 /**
- * Whether a failed renewal means the session is over: Zitadel answered and
- * refused the refresh token. Anything else (offline, the computer asleep, a
- * timeout) never got an answer, so renewing is worth trying again.
+ * Whether a failed renewal never got an answer from Zitadel: offline, the
+ * computer asleep, a timeout (fetch rejects with a TypeError). Renewing is then
+ * worth trying again. Any other failure, such as Zitadel refusing the refresh
+ * token, means the session is over.
  */
-export function renewalRefused(error: unknown): boolean {
-  return error instanceof ErrorResponse;
+export function renewalUnreachable(error: unknown): boolean {
+  return error instanceof TypeError || error instanceof ErrorTimeout;
 }
 
 /**
  * After a background renewal couldn't reach Zitadel: tries again as soon as the
  * browser is back online or the tab is shown again, and every `everyMs`, until
- * a renewal succeeds or is refused. A tab left alone while the computer sleeps
- * thus carries on instead of showing an error.
+ * a renewal succeeds or fails for another reason (then `ended`). A tab left
+ * alone while the computer sleeps thus carries on instead of showing an error.
  */
 export function createRenewalRetry(
   renew: () => Promise<unknown>,
-  refused: () => void,
+  ended: () => void,
   everyMs = 30_000,
 ): { start: () => void } {
   let stop: (() => void) | undefined;
@@ -117,9 +118,9 @@ export function createRenewalRetry(
       await renew();
       stop?.();
     } catch (error) {
-      if (renewalRefused(error)) {
+      if (!renewalUnreachable(error)) {
         stop?.();
-        refused();
+        ended();
       }
     } finally {
       attempting = false;
@@ -167,10 +168,10 @@ export function createSession(config: Config): Session {
     }));
   const retry = createRenewalRetry(renew, sessionEnded.end);
   userManager.events.addSilentRenewError((error) => {
-    if (renewalRefused(error)) {
-      sessionEnded.end();
-    } else {
+    if (renewalUnreachable(error)) {
       retry.start();
+    } else {
+      sessionEnded.end();
     }
   });
   return {
@@ -181,7 +182,18 @@ export function createSession(config: Config): Session {
         const user = await userManager.getUser();
         return user === null || user.expired === true ? undefined : user.access_token;
       },
-      renew: async () => (await renew())?.access_token,
+      renew: async () => {
+        try {
+          return (await renew())?.access_token;
+        } catch (error) {
+          if (!renewalUnreachable(error)) {
+            return undefined;
+          }
+          retry.start();
+          // A TypeError, so the screen says Wallet Accountant can't be reached.
+          throw new TypeError("Signing in can't be reached", { cause: error });
+        }
+      },
       sessionEnded: sessionEnded.end,
     },
   };

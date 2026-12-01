@@ -179,7 +179,7 @@ An untyped dev tool gets a small, typed declaration in `types/` (see `types/esli
   - after a success the key is forgotten.
   - A multipart body is identified by its parts (names, values, file names, types and bytes), not its raw bytes: each send of a `FormData` gets a new random boundary.
 - **Problems** (`src/api/problem.ts`): every error response reaches the caller as an RFC 9457 problem with a `status`. When the server sent none (an empty 503, say), one is made with `type: "about:blank"`. A network failure is a thrown `TypeError`. Screens show a problem's `title` and `detail` as sent. Problems with extra fields (`rows`, `reasons`, `statement_import_id`) are rendered by the screens that own them, by which fields they carry; there is no list of problem types.
-- **The bearer token** (`src/api/auth.ts`): every request carries the signed-in User's access token. A 401 renews the token once and resends the request once. Concurrent 401s share one renewal, because refresh tokens rotate. If renewing fails, or the new token is refused too, the session has ended (see "Boot and sign-in").
+- **The bearer token** (`src/api/auth.ts`): every request carries the signed-in User's access token. A 401 renews the token once and resends the request once. Concurrent 401s share one renewal, because refresh tokens rotate. If renewing fails, or the new token is refused too, the session has ended (see "Boot and sign-in"). If renewing can't reach Zitadel, the request fails as a network error ("Wallet Accountant can't be reached") and the session goes on.
 - **Freshness and retries** are the Query client's defaults (`src/app/query-client.ts`, `src/api/retry.ts`):
   - Reads are fresh for 30 s, are refetched on focus, and retry on network errors and 5xx, three attempts in all.
   - Writes retry twice, with the same key, on network errors and 502, 503 and 504 only.
@@ -213,8 +213,8 @@ An untyped dev tool gets a small, typed declaration in `types/` (see `types/esli
    - **Gate:** `SignInGate` shows the app only to a signed-in User. Anyone else goes to Zitadel, with the current page in the sign-in state.
    - **Coming back:** the callback on `/auth/callback` (a reserved route) returns to that page. Only same-origin paths are accepted.
    - **Sign-in failed:** a sign-in that fails shows "Signing in didn't work" (or "Signing in can't be reached" when Zitadel never answered), with the details and "Try again". A failed background renewal never replaces the app.
-   - **Renewal that can't reach Zitadel:** offline, or the computer asleep, isn't the end of the session. Renewal is tried again when the browser is back online, when the tab is shown again, and every 30 seconds, until it succeeds or is refused. Renewals go one at a time, because refresh tokens rotate.
-   - **Session ended:** when Zitadel refuses the renewal, `SessionEndedDialog` says "Your session has ended" and signs in again to the same page. Input in an open form is lost.
+   - **Renewal that can't reach Zitadel:** offline, or the computer asleep, isn't the end of the session. Renewal is tried again when the browser is back online, when the tab is shown again, and every 30 seconds, until it succeeds or fails for another reason. Renewals go one at a time, because refresh tokens rotate.
+   - **Session ended:** when renewal fails for any reason but not reaching Zitadel (it refused the refresh token, or there is none), `SessionEndedDialog` says "Your session has ended" and signs in again to the same page. Input in an open form is lost.
    - **Audience:** `audience` from the config isn't sent; Zitadel puts the API's audience in the `web` app's tokens.
 
 ## 6. Strings and formatting

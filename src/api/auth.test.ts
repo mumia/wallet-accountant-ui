@@ -75,6 +75,17 @@ describe("the bearer token", () => {
     expect(auth.sessionEnded).toHaveBeenCalledOnce();
   });
 
+  it("fails the request as a network error, and keeps the session, when renewing can't reach sign-in", async () => {
+    serveCurrencies("never");
+    const auth = fakeAuth("t1");
+    auth.renew.mockImplementationOnce(() => Promise.reject(new TypeError("Failed to fetch")));
+    const { fetchClient } = createApi({ baseUrl: "/api", auth });
+
+    await expect(fetchClient.GET("/currencies")).rejects.toBeInstanceOf(TypeError);
+
+    expect(auth.sessionEnded).not.toHaveBeenCalled();
+  });
+
   it("ends the session when the renewed token is refused too", async () => {
     const seen = serveCurrencies("never");
     const auth = fakeAuth("t1", ["t2"]);

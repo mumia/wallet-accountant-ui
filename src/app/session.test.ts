@@ -1,10 +1,11 @@
-import { ErrorResponse } from "oidc-client-ts";
+import { ErrorResponse, ErrorTimeout, UserManager } from "oidc-client-ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createRenewalRetry,
+  createSession,
   createSessionEndedSignal,
-  renewalRefused,
+  renewalUnreachable,
   returnPath,
   userManagerSettings,
 } from "./session";
@@ -98,16 +99,55 @@ describe("the session-ended signal", () => {
   });
 });
 
-describe("renewalRefused", () => {
-  it("is true when Zitadel refused the refresh token", () => {
-    expect(renewalRefused(new ErrorResponse({ error: "invalid_grant" }))).toBe(true);
+describe("renewalUnreachable", () => {
+  it.each<[string, Error]>([
+    ["offline", new TypeError("Failed to fetch")],
+    ["timed out", new ErrorTimeout("Network timed out")],
+  ])("is true when %s", (_name, error) => {
+    expect(renewalUnreachable(error)).toBe(true);
   });
 
   it.each([
-    ["offline", new TypeError("Failed to fetch")],
-    ["anything else", new Error("timeout")],
+    ["Zitadel refused the refresh token", new ErrorResponse({ error: "invalid_grant" })],
+    ["anything else", new Error("No silent_redirect_uri configured")],
   ])("is false when %s", (_name, error) => {
-    expect(renewalRefused(error)).toBe(false);
+    expect(renewalUnreachable(error)).toBe(false);
+  });
+});
+
+describe("the session's renewal for the API", () => {
+  const config = {
+    apiBaseUrl: "/api",
+    oidc: {
+      issuer: "https://auth.localhost:18443",
+      clientId: "web-client",
+      audience: "wallet-accountant",
+      redirectPath: "/auth/callback",
+      postLogoutRedirectPath: "/",
+    },
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("rejects with a TypeError, and keeps the session, when Zitadel can't be reached", async () => {
+    vi.spyOn(UserManager.prototype, "signinSilent").mockRejectedValue(
+      new TypeError("Failed to fetch"),
+    );
+    const session = createSession(config);
+
+    await expect(session.apiAuth.renew()).rejects.toBeInstanceOf(TypeError);
+
+    expect(session.sessionEnded.ended()).toBe(false);
+  });
+
+  it("has no token when Zitadel refuses the renewal", async () => {
+    vi.spyOn(UserManager.prototype, "signinSilent").mockRejectedValue(
+      new ErrorResponse({ error: "invalid_grant" }),
+    );
+    const session = createSession(config);
+
+    await expect(session.apiAuth.renew()).resolves.toBeUndefined();
   });
 });
 
