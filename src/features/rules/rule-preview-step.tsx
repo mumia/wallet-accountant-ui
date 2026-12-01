@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
@@ -7,7 +7,6 @@ import type { components } from "../../api/schema.gen";
 import { unwrap } from "../../api/unwrap";
 import { FormAlert } from "../../components/form-alert";
 import { mediumDate } from "../../components/row-label";
-import { useRules } from "../../components/rules";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
@@ -19,11 +18,10 @@ import {
   TableHeader,
   TableRow,
 } from "../../components/ui/table";
-import { flattenCategories } from "../../lib/categories";
 import { formatMoney } from "../../lib/money";
+import { useRuleLabels } from "./rule-labels";
 
 type RulePreviewRequest = components["schemas"]["RulePreviewRequest"];
-type CategorySource = components["schemas"]["CategorySource"];
 
 const pageSize = 50;
 
@@ -55,33 +53,10 @@ export function RulePreviewStep({
 }) {
   const { t } = useTranslation("rules");
   const { api, fetchClient } = useApi();
-  const rules = useRules(householdId);
-  const path = { params: { path: { household_id: householdId } } };
-  const { data: tree } = api.useSuspenseQuery("get", "/households/{household_id}/categories", path);
-  const { data: accounts } = api.useSuspenseQuery(
-    "get",
-    "/households/{household_id}/accounts",
-    path,
-  );
-  const categoryPaths = useMemo(
-    () => new Map(flattenCategories(tree.items).map(({ id, path }) => [id, path.join(" › ")])),
-    [tree],
-  );
-  const categoryPath = (id: string) => categoryPaths.get(id) ?? t("deletedCategory");
-  const ruleNames = (ids: readonly string[]) =>
-    ids
-      .map((id) => rules.find(({ rule_id }) => rule_id === id)?.name ?? t("preview.deletedRule"))
-      .join(", ");
-  const sourceLabel = (source: CategorySource | undefined) => {
-    switch (source?.kind) {
-      case "RULE":
-        return t("preview.source.rule", { names: ruleNames(source.rule_ids ?? []) });
-      case "LEARNED":
-        return t("preview.source.learned");
-      default:
-        return undefined;
-    }
-  };
+  const { categoryPath, ruleNames, sourceLabel } = useRuleLabels(householdId);
+  const { data: accounts } = api.useSuspenseQuery("get", "/households/{household_id}/accounts", {
+    params: { path: { household_id: householdId } },
+  });
 
   const query = useInfiniteQuery({
     queryKey: ["rule-preview", householdId, request, generation],

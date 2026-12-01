@@ -61,3 +61,11 @@ export type EditorFrom = NonNullable<z.infer<typeof connectionEditorSearch>["fro
 export const ruleSearch = z.object({
   enable: z.literal(true).optional().catch(undefined),
 });
+
+/**
+ * The Applications tab of the Rules page (rules-and-suggestions spec,
+ * "Applications and Undo"): `rule_id` keeps only that Rule's.
+ */
+export const ruleApplicationsSearch = z.object({
+  rule_id: z.string().optional().catch(undefined),
+});

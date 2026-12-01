@@ -59,6 +59,7 @@ import {
   type RuleFormValues,
 } from "./rule-form-model";
 import { RulePreviewStep } from "./rule-preview-step";
+import { useUndoRuleApplication } from "./undo-rule-application";
 
 const directions = ["", "IN", "OUT"] as const;
 
@@ -88,6 +89,7 @@ export function RuleForm({
 }) {
   const { t } = useTranslation("rules");
   const infoToast = useInfoToast();
+  const undo = useUndoRuleApplication(householdId);
   const { api } = useApi();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -157,7 +159,10 @@ export function RuleForm({
       await refreshAfterRuleWrite(queryClient, householdId);
       if (rule_application_id !== undefined) {
         await refreshAfterRuleApplication(queryClient, householdId);
-        infoToast(t("form.saved", { count: count ?? 0 }));
+        infoToast(t("form.saved", { count: count ?? 0 }), {
+          label: t("form.undo"),
+          onClick: () => void undo(rule_application_id),
+        });
       }
       await backToList();
     },

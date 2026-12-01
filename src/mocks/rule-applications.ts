@@ -210,3 +210,151 @@ export function applyRule(
     applicationId: application.rule_application_id,
   };
 }
+
+/** The 409 for undoing a Rule application a second time. */
+export const applicationUndone: components["schemas"]["Problem"] = {
+  type: "/problems/rule-application-undone",
+  title: "Rule application already undone",
+  status: 409,
+  detail: "A Rule application is undone once.",
+};
+
+type Outcome = RuleApplicationRecord["items"][number]["outcome"];
+
+/**
+ * What undoing the application does to one item (domain.UndoOutcome): its
+ * row no longer Accepted by the Transaction recategorised is skipped as
+ * reversed; one whose Category or source changed since as changed; one
+ * going back to Uncategorised in a closed month as closed; the rest are
+ * restored.
+ */
+function undoOutcome(
+  item: RuleApplicationRecord["items"][number],
+  ruleId: string,
+  row: ImportedRow | undefined,
+  transaction: StoredTransaction | undefined,
+  openMonth: string,
+  uncategorisedId: string | undefined,
+): Outcome {
+  if (
+    row?.state !== "ACCEPTED" ||
+    row.transaction_id !== item.transaction_id ||
+    transaction === undefined
+  ) {
+    return "SKIPPED_REVERSED";
+  }
+  if (
+    transaction.category_id !== item.applied_category_id ||
+    row.category_source?.kind !== "RULE" ||
+    !(row.category_source.rule_ids ?? []).includes(ruleId)
+  ) {
+    return "SKIPPED_CHANGED";
+  }
+  if (item.previous_category_id === uncategorisedId && row.booking_date.slice(0, 7) < openMonth) {
+    return "SKIPPED_CLOSED_MONTH";
+  }
+  return "RESTORED";
+}
+
+/**
+ * `state` with the Rule application `applicationId` undone by `undoneBy`:
+ * each item restored (its Transaction's Category and its row's source as
+ * they were before) or skipped, by `undoOutcome`. Undefined when the
+ * Household has no such application; `"undone"` when it was undone already.
+ */
+export function undoApplication(
+  state: MockState,
+  householdId: string,
+  applicationId: string,
+  undoneBy: string,
+):
+  | { state: MockState; application: RuleApplicationRecord; restored: number; skipped: number }
+  | "undone"
+  | undefined {
+  const applications = state.ruleApplications?.[householdId] ?? [];
+  const application = applications.find(
+    ({ rule_application_id }) => rule_application_id === applicationId,
+  );
+  if (application === undefined) {
+    return undefined;
+  }
+  if (application.undone_at !== undefined) {
+    return "undone";
+  }
+  const categories = state.categories[householdId] ?? [];
+  const uncategorisedId = categories.find(
+    ({ kind, name }) => kind === "INTERNAL" && name === "Uncategorised",
+  )?.category_id;
+  const transactions = { ...state.transactions };
+  const importedRows = { ...state.importedRows };
+  const items = application.items.map((item) => {
+    const account = (state.accounts[householdId] ?? []).find(({ account_id }) =>
+      (state.importedRows?.[account_id] ?? []).some(
+        ({ imported_transaction_id }) => imported_transaction_id === item.imported_transaction_id,
+      ),
+    );
+    const accountId = account?.account_id ?? "";
+    const row = (importedRows[accountId] ?? []).find(
+      ({ imported_transaction_id }) => imported_transaction_id === item.imported_transaction_id,
+    );
+    const transaction = (transactions[accountId] ?? []).find(
+      ({ transaction_id }) => transaction_id === item.transaction_id,
+    );
+    const outcome = undoOutcome(
+      item,
+      application.rule_id,
+      row,
+      transaction,
+      account?.open_month ?? "",
+      uncategorisedId,
+    );
+    if (outcome === "RESTORED") {
+      const previous = categories.find(
+        ({ category_id }) => category_id === item.previous_category_id,
+      );
+      transactions[accountId] = (transactions[accountId] ?? []).map((candidate) =>
+        candidate.transaction_id === item.transaction_id
+          ? {
+              ...candidate,
+              category_id: item.previous_category_id,
+              category_name: previous?.name ?? candidate.category_name,
+            }
+          : candidate,
+      );
+      importedRows[accountId] = (importedRows[accountId] ?? []).map((candidate) => {
+        if (candidate.imported_transaction_id !== item.imported_transaction_id) {
+          return candidate;
+        }
+        const restored = { ...candidate };
+        delete restored.category_source;
+        return item.previous_source === undefined
+          ? restored
+          : { ...restored, category_source: item.previous_source };
+      });
+    }
+    return { ...item, outcome };
+  });
+  const undone: RuleApplicationRecord = {
+    ...application,
+    undone_at: new Date().toISOString(),
+    undone_by: undoneBy,
+    items,
+  };
+  const restored = items.filter(({ outcome }) => outcome === "RESTORED").length;
+  return {
+    state: {
+      ...state,
+      transactions,
+      importedRows,
+      ruleApplications: {
+        ...state.ruleApplications,
+        [householdId]: applications.map((candidate) =>
+          candidate.rule_application_id === applicationId ? undone : candidate,
+        ),
+      },
+    },
+    application: undone,
+    restored,
+    skipped: items.length - restored,
+  };
+}

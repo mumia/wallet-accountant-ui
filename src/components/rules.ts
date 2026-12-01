@@ -85,3 +85,49 @@ export function useRules(householdId: string): Rule[] {
   const { fetchClient } = useApi();
   return useSuspenseQuery(rulesQuery(fetchClient, householdId)).data;
 }
+
+export type RuleApplication = components["schemas"]["RuleApplication"];
+
+const applicationsPath = "/households/{household_id}/rule-applications";
+
+/**
+ * Every one of the Household's Rule applications, newest first, read page by
+ * page (rules-and-suggestions spec, "Applications and Undo"): the
+ * Applications tab lists and filters them, and an items page finds its own
+ * among them, as the contract reads none by ID. Members apply Rules by hand,
+ * so a Household has few. Its key starts as openapi-react-query's would, so
+ * `refreshAfterRuleApplication` reads it again.
+ */
+export function ruleApplicationsQuery(fetchClient: Api["fetchClient"], householdId: string) {
+  return queryOptions({
+    queryKey: [
+      "get",
+      applicationsPath,
+      { params: { path: { household_id: householdId } } },
+      "all-pages",
+    ] as const,
+    queryFn: async () => {
+      const items: RuleApplication[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = unwrap(
+          await fetchClient.GET(applicationsPath, {
+            params: {
+              path: { household_id: householdId },
+              query: { limit: pageSize, ...(cursor === undefined ? {} : { cursor }) },
+            },
+          }),
+        );
+        items.push(...page.items);
+        cursor = page.next_cursor;
+      } while (cursor !== undefined);
+      return items;
+    },
+  });
+}
+
+/** The Household's Rule applications, read by the route's loader first. */
+export function useRuleApplications(householdId: string): RuleApplication[] {
+  const { fetchClient } = useApi();
+  return useSuspenseQuery(ruleApplicationsQuery(fetchClient, householdId)).data;
+}

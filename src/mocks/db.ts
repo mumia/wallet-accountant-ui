@@ -727,6 +727,62 @@ function homeRules(categories: Category[]): Rule[] {
   ];
 }
 
+/** Ana, who joined Home and was removed again; she is no longer a member. */
+const formerMember = { user_id: "0190f5f2-7c00-7000-8000-0000000000c1", display_name: "Ana" };
+
+/** The seeded Rule applications' IDs, and the deleted Rule the first one applied. */
+export const fixtureRuleApplicationIds = {
+  jarenUndone: "0190f5f2-7c00-7000-8000-000000000b01",
+  deletedRule: "0190f5f2-7c00-7000-8000-000000000a09",
+} as const;
+
+/**
+ * Home's Rule applications: Ana (no longer a member) applied a Rule deleted
+ * since to four of Main's rows, then undid it, with an item for each way an
+ * undo ends: Grand Café de Jaren restored (Eating out again), Eetcafé de
+ * Jaren left in Food as October is closed and it was Uncategorised, De Jaren
+ * Deli left as recategorised since (Groceries), and the pending Jumbo left as
+ * no longer Accepted.
+ */
+function homeRuleApplications(categories: Category[]): RuleApplicationRecord[] {
+  const categoryId = (name: string) =>
+    categories.find((category) => category.name === name)?.category_id ?? "";
+  const food = categoryId("Food");
+  const item = (
+    number: number,
+    previous: string,
+    outcome: RuleApplicationItem["outcome"],
+    previousSource?: RuleApplicationItem["previous_source"],
+  ): RuleApplicationItem => {
+    const importedTransactionId = `0190f5f2-7c00-7000-8000-000000000${String(500 + number)}`;
+    return {
+      imported_transaction_id: importedTransactionId,
+      transaction_id: acceptedTransactionId(importedTransactionId),
+      previous_category_id: categoryId(previous),
+      ...(previousSource === undefined ? {} : { previous_source: previousSource }),
+      applied_category_id: food,
+      outcome,
+    };
+  };
+  return [
+    {
+      rule_application_id: fixtureRuleApplicationIds.jarenUndone,
+      rule_id: fixtureRuleApplicationIds.deletedRule,
+      applied_at: "2026-11-05T19:20:00Z",
+      applied_by: formerMember.user_id,
+      count: 4,
+      undone_at: "2026-11-06T08:10:00Z",
+      undone_by: formerMember.user_id,
+      items: [
+        item(52, "Eating out", "RESTORED", { kind: "LEARNED" }),
+        item(53, "Uncategorised", "SKIPPED_CLOSED_MONTH"),
+        item(54, "Eating out", "SKIPPED_CHANGED"),
+        item(5, "Uncategorised", "SKIPPED_REVERSED"),
+      ],
+    },
+  ];
+}
+
 const savingsAccountId = "0190f5f2-7c00-7000-8000-000000000103";
 
 /** Savings' one Connection, which its first import came through. */
@@ -891,9 +947,6 @@ function mainCloses(ledger: AccountTransaction[]): Record<string, MonthClose> {
   return closes;
 }
 
-/** Ana, who joined Home and was removed again; she is no longer a member. */
-const formerMember = { user_id: "0190f5f2-7c00-7000-8000-0000000000c1", display_name: "Ana" };
-
 /**
  * Home's Notifications, newest first: the mock User removed Ana (unread), a
  * member with no name left (unread), Ana joined (read), Main's latest import
@@ -1003,6 +1056,7 @@ const seededScenarios = {
       },
       notifications: { [seededHousehold.household_id]: homeNotifications },
       rules: { [seededHousehold.household_id]: homeRules(home) },
+      ruleApplications: { [seededHousehold.household_id]: homeRuleApplications(home) },
       categories: {
         [seededHousehold.household_id]: home,
         [secondHousehold.household_id]: internalCategories(),

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { EllipsisIcon, PlusIcon } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { EllipsisIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,7 +9,7 @@ import { unwrap } from "../../api/unwrap";
 import { errorText } from "../../components/error-text";
 import { refreshAfterRuleWrite, useRules, type Rule } from "../../components/rules";
 import { useErrorToast } from "../../components/toaster";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import {
   Dialog,
@@ -37,11 +37,12 @@ import {
 import { flattenCategories } from "../../lib/categories";
 import { ConditionsText } from "./conditions-text";
 import { DeleteRuleDialog } from "./delete-rule-dialog";
+import { RulesArea } from "./rules-area";
 
 /**
  * The Household's Rules (rules-and-suggestions spec, "The Rules page: list and
  * form"): by name, with their conditions, Category and an Enabled switch, and
- * Edit and Delete in each row's menu. The Applications tab joins it in ticket 06.
+ * Edit and Delete in each row's menu; the Rules tab of the Rules page.
  */
 export function RulesPage({ householdId }: { householdId: string }) {
   const { t } = useTranslation("rules");
@@ -66,18 +67,7 @@ export function RulesPage({ householdId }: { householdId: string }) {
   const [deleting, setDeleting] = useState<Rule>();
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
-        <Link
-          to="/households/$householdId/rules/new"
-          params={{ householdId }}
-          className={buttonVariants({ variant: "outline" })}
-        >
-          <PlusIcon aria-hidden="true" />
-          {t("newRule")}
-        </Link>
-      </div>
+    <RulesArea householdId={householdId}>
       <p className="text-muted-foreground">{t("intro")}</p>
       {rules.length === 0 ? (
         <Card>
@@ -141,7 +131,7 @@ export function RulesPage({ householdId }: { householdId: string }) {
           setDeleting(undefined);
         }}
       />
-    </div>
+    </RulesArea>
   );
 }
 

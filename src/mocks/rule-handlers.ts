@@ -2,14 +2,23 @@
 // delete, with the backend's checks in its order and its problems word for
 // word (../wallet-accountant/internal/ingestion/adapters/http/rules.go,
 // app/rules.go, domain/rule.go), and the preview and apply of a Rule to past
-// Transactions (src/mocks/rule-applications.ts).
+// Transactions, and the Rule applications that recorded and their undo
+// (src/mocks/rule-applications.ts).
 import type { components } from "../api/schema.gen";
-import { mockUserId, type MockDb, type MockState } from "./db";
+import { mockUserId, type MockDb, type MockState, type RuleApplicationRecord } from "./db";
 import { badRequest, http } from "./http";
-import { applyRule, previewPage, previewStale, type RuleDefinition } from "./rule-applications";
+import {
+  applicationUndone,
+  applyRule,
+  previewPage,
+  previewStale,
+  undoApplication,
+  type RuleDefinition,
+} from "./rule-applications";
 
 type Problem = components["schemas"]["Problem"];
 type Rule = components["schemas"]["Rule"];
+type RuleApplication = components["schemas"]["RuleApplication"];
 type RuleConditions = components["schemas"]["RuleConditions"];
 type RuleProblem = components["schemas"]["RuleProblem"];
 type RuleConflictProblem = components["schemas"]["RuleConflictProblem"];
@@ -162,6 +171,24 @@ function checked(
   );
   const conditions = validRule(rule.conditions, kind, accountKnown);
   return isProblem(conditions) ? conditions : { name, conditions };
+}
+
+/** A page of `items` from `cursor` (the mock's cursor is the index of the page's first item). */
+function page<T>(items: T[], cursor: string | null, limitText: string | null) {
+  const start = Number(cursor ?? "0");
+  const limit = Math.min(Number(limitText ?? "50"), 200);
+  const end = start + limit;
+  return {
+    items: items.slice(start, end),
+    ...(end < items.length ? { next_cursor: String(end) } : {}),
+  };
+}
+
+/** A Rule application as the API gives it: without its items. */
+function listed(record: RuleApplicationRecord): RuleApplication {
+  const application: Partial<RuleApplicationRecord> = { ...record };
+  delete application.items;
+  return application as RuleApplication;
 }
 
 const isTaken = (rules: Rule[], name: string, except?: string) =>
@@ -419,6 +446,64 @@ export function ruleHandlers(db: MockDb) {
             limit,
           ),
         );
+      },
+    ),
+
+    http.get("/households/{household_id}/rule-applications", ({ params, query, response }) => {
+      const state = db.read();
+      if (householdRules(state, params.household_id) === undefined) {
+        return response(404).json(notFound);
+      }
+      const ruleId = query.get("rule_id");
+      // Newest first, then latest ID; a deleted Rule's stay listed.
+      const applications = (state.ruleApplications?.[params.household_id] ?? [])
+        .filter(({ rule_id }) => ruleId === null || rule_id === ruleId)
+        .sort(
+          (a, b) =>
+            b.applied_at.localeCompare(a.applied_at) ||
+            b.rule_application_id.localeCompare(a.rule_application_id),
+        )
+        .map(listed);
+      return response(200).json(page(applications, query.get("cursor"), query.get("limit")));
+    }),
+
+    http.get(
+      "/households/{household_id}/rule-applications/{rule_application_id}/items",
+      ({ params, query, response }) => {
+        const state = db.read();
+        const application =
+          householdRules(state, params.household_id) === undefined
+            ? undefined
+            : state.ruleApplications?.[params.household_id]?.find(
+                ({ rule_application_id }) => rule_application_id === params.rule_application_id,
+              );
+        if (application === undefined) {
+          return response(404).json(notFound);
+        }
+        return response(200).json(page(application.items, query.get("cursor"), query.get("limit")));
+      },
+    ),
+
+    http.post(
+      "/households/{household_id}/rule-applications/{rule_application_id}/undo",
+      ({ params, response }) => {
+        const state = db.read();
+        const undone =
+          householdRules(state, params.household_id) === undefined
+            ? undefined
+            : undoApplication(state, params.household_id, params.rule_application_id, mockUserId);
+        if (undone === undefined) {
+          return response(404).json(notFound);
+        }
+        if (undone === "undone") {
+          return response(409).json(applicationUndone);
+        }
+        db.write(undone.state);
+        return response(200).json({
+          rule_application: listed(undone.application),
+          restored: undone.restored,
+          skipped: undone.skipped,
+        });
       },
     ),
 
