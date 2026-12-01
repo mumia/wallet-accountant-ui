@@ -1,6 +1,6 @@
 # 04: Category suggestions in To review
 
-Status: in-progress
+Status: resolved
 Blocked by: 03
 Waits on backend: no. v0.13.0 is tagged.
 

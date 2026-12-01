@@ -1,6 +1,6 @@
 # 05: Preview and apply a Rule to past Transactions
 
-Status: in-progress
+Status: resolved
 Blocked by: 03
 Waits on backend: no. v0.13.0 is tagged.
 

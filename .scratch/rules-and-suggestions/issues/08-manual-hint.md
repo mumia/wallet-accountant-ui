@@ -1,6 +1,6 @@
 # 08: Say Rules won't change a hand-picked Category
 
-Status: in-progress
+Status: resolved
 Blocked by: 02
 Waits on backend: no. v0.13.0 is tagged.
 
