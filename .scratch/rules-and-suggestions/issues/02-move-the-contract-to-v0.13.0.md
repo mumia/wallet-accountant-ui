@@ -1,6 +1,6 @@
 # 02: Move the contract to v0.13.0
 
-Status: in-progress
+Status: resolved
 Blocked by: —
 Waits on backend: no. v0.13.0 is tagged.
 

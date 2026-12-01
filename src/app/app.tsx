@@ -22,7 +22,7 @@ export function App({ config }: { config: Config }) {
       session,
       api,
       queryClient,
-      router: createAppRouter({ api: api.api, queryClient }),
+      router: createAppRouter({ api: api.api, fetchClient: api.fetchClient, queryClient }),
     };
   });
 

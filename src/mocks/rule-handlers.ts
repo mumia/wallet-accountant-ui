@@ -1,0 +1,365 @@
+// The mock API's Rules: list, get, create, change, enable, disable and
+// delete, with the backend's checks in its order and its problems word for
+// word (../wallet-accountant/internal/ingestion/adapters/http/rules.go,
+// app/rules.go, domain/rule.go). Applying a Rule to past Transactions comes
+// with ticket 05 of rules-and-suggestions.
+import type { components } from "../api/schema.gen";
+import type { MockDb, MockState } from "./db";
+import { badRequest, http } from "./http";
+
+type Problem = components["schemas"]["Problem"];
+type Rule = components["schemas"]["Rule"];
+type RuleConditions = components["schemas"]["RuleConditions"];
+type RuleProblem = components["schemas"]["RuleProblem"];
+type RuleConflictProblem = components["schemas"]["RuleConflictProblem"];
+type Reason = NonNullable<RuleProblem["reason"]>;
+
+const notFound: Problem = { type: "about:blank", title: "Not Found", status: 404 };
+
+const ruleDetails: Record<string, string> = {
+  NO_TEXT_CONDITION: "A Rule needs a party or a description condition.",
+  EMPTY_VALUE: "A party or description condition needs a value that isn't blank.",
+  DIRECTION_CATEGORY_KIND: "IN can't go with an Expense Category, nor OUT with an Income one.",
+  UNKNOWN_ACCOUNT: "The account_id isn't one of the Household's Accounts.",
+  INVALID_NAME: "The name must be 1 to 100 characters, not counting spaces around it.",
+  UNKNOWN_OPERATOR: "The operator must be EQUALS, CONTAINS or STARTS_WITH.",
+  UNKNOWN_DIRECTION: "The direction must be IN or OUT.",
+};
+
+const invalidRule = (reason: Reason): RuleProblem => ({
+  type: "/problems/invalid-rule",
+  title: "Invalid Rule",
+  status: 422,
+  detail: ruleDetails[reason] ?? "",
+  reason,
+});
+
+const internalCategory: RuleProblem = {
+  type: "/problems/internal-category",
+  title: "Internal Category",
+  status: 422,
+  detail:
+    "A Rule suggests an Income or Expense Category; Internal Categories belong to the system.",
+};
+
+const invalidCategory: RuleProblem = {
+  type: "/problems/invalid-category",
+  title: "Invalid Category",
+  status: 422,
+  detail: "The category_id isn't one of the Household's Categories.",
+};
+
+const nameTaken = (name: string): RuleConflictProblem => ({
+  type: "/problems/rule-name-taken",
+  title: "Rule name taken",
+  status: 409,
+  detail: `The Household already has a Rule named "${name.trim()}", ignoring case and accents.`,
+});
+
+/**
+ * How Rules compare text (domain.Normalise): lower case, accents removed,
+ * every run of whitespace one space, trimmed.
+ */
+export function normalise(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Mn}/gu, "")
+    .toLowerCase()
+    .split(/\s+/u)
+    .filter((word) => word !== "")
+    .join(" ");
+}
+
+const operators = ["EQUALS", "CONTAINS", "STARTS_WITH"];
+
+/** The request schema's bounds, which the backend checks before anything else. */
+function outOfBounds(name: string | undefined, conditions: RuleConditions | undefined) {
+  if (name !== undefined && (name.length === 0 || name.length > 100)) {
+    return "name must be 1 to 100 characters.";
+  }
+  for (const text of [conditions?.party, conditions?.description]) {
+    if (text !== undefined && text.value.length > 200) {
+      return "a condition's value must be at most 200 characters.";
+    }
+  }
+  return undefined;
+}
+
+/** The Rule's Category refusal (app.facts), or its kind. */
+function categoryKind(
+  state: MockState,
+  householdId: string,
+  categoryId: string,
+): RuleProblem | string {
+  const category = (state.categories[householdId] ?? []).find(
+    ({ category_id }) => category_id === categoryId,
+  );
+  if (category === undefined) {
+    return invalidCategory;
+  }
+  return category.kind === "INTERNAL" ? internalCategory : category.kind;
+}
+
+/** The definition kept (text values trimmed), or why it's refused (domain.validRule). */
+function validRule(
+  conditions: RuleConditions,
+  kind: string,
+  accountKnown: boolean,
+): RuleConditions | RuleProblem {
+  if (conditions.party === undefined && conditions.description === undefined) {
+    return invalidRule("NO_TEXT_CONDITION");
+  }
+  const kept: RuleConditions = { ...conditions };
+  for (const key of ["party", "description"] as const) {
+    const text = conditions[key];
+    if (text === undefined) {
+      continue;
+    }
+    if (!operators.includes(text.operator)) {
+      return invalidRule("UNKNOWN_OPERATOR");
+    }
+    if (normalise(text.value) === "") {
+      return invalidRule("EMPTY_VALUE");
+    }
+    kept[key] = { operator: text.operator, value: text.value.trim() };
+  }
+  const { direction, account_id } = conditions;
+  if (direction !== undefined && direction !== "IN" && direction !== "OUT") {
+    return invalidRule("UNKNOWN_DIRECTION");
+  }
+  if ((direction === "IN" && kind === "EXPENSE") || (direction === "OUT" && kind === "INCOME")) {
+    return invalidRule("DIRECTION_CATEGORY_KIND");
+  }
+  if (account_id !== undefined && !accountKnown) {
+    return invalidRule("UNKNOWN_ACCOUNT");
+  }
+  return kept;
+}
+
+const isProblem = (value: unknown): value is RuleProblem =>
+  typeof value === "object" && value !== null && "status" in value;
+
+/**
+ * The Rule as `name`, `conditions` and `category_id` make it, or the 422
+ * refusing it: the Category first, then the name, then the conditions.
+ */
+function checked(
+  state: MockState,
+  householdId: string,
+  rule: Pick<Rule, "name" | "conditions" | "category_id">,
+): Pick<Rule, "name" | "conditions"> | RuleProblem {
+  const kind = categoryKind(state, householdId, rule.category_id);
+  if (isProblem(kind)) {
+    return kind;
+  }
+  const name = rule.name.trim();
+  if (name === "" || name.length > 100) {
+    return invalidRule("INVALID_NAME");
+  }
+  const accountKnown = (state.accounts[householdId] ?? []).some(
+    ({ account_id }) => account_id === rule.conditions.account_id,
+  );
+  const conditions = validRule(rule.conditions, kind, accountKnown);
+  return isProblem(conditions) ? conditions : { name, conditions };
+}
+
+const isTaken = (rules: Rule[], name: string, except?: string) =>
+  rules.some((rule) => rule.rule_id !== except && normalise(rule.name) === normalise(name));
+
+/** The Household's Rules, when the caller is a member of it. */
+function householdRules(state: MockState, householdId: string): Rule[] | undefined {
+  const isMember =
+    state.registered && state.households.some(({ household_id }) => household_id === householdId);
+  return isMember ? (state.rules?.[householdId] ?? []) : undefined;
+}
+
+const withRules = (state: MockState, householdId: string, rules: Rule[]): MockState => ({
+  ...state,
+  rules: { ...state.rules, [householdId]: rules },
+});
+
+/** By name as the backend sorts them (normalised), then by ID. */
+const byName = (a: Rule, b: Rule) =>
+  normalise(a.name).localeCompare(normalise(b.name)) || a.rule_id.localeCompare(b.rule_id);
+
+const sameText = (a: RuleConditions["party"] | undefined, b: RuleConditions["party"] | undefined) =>
+  a?.operator === b?.operator && a?.value === b?.value;
+
+/** Whether both have the same conditions (domain RuleConditions.Equal). */
+const sameConditions = (a: RuleConditions, b: RuleConditions) =>
+  sameText(a.party, b.party) &&
+  sameText(a.description, b.description) &&
+  a.account_id === b.account_id &&
+  a.direction === b.direction;
+
+/** The answer for applying a Rule, which the mock learns in ticket 05. */
+const applyNotYet = () =>
+  new Response(null, { status: 501, statusText: "The mock applies Rules from ticket 05" });
+
+export function ruleHandlers(db: MockDb) {
+  return [
+    http.get("/households/{household_id}/rules", ({ params, query, response }) => {
+      const rules = householdRules(db.read(), params.household_id);
+      if (rules === undefined) {
+        return response(404).json(notFound);
+      }
+      const sorted = [...rules].sort(byName);
+      const start = Number(query.get("cursor") ?? "0");
+      const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
+      const items = sorted.slice(start, start + limit);
+      const next = start + limit < sorted.length ? String(start + limit) : undefined;
+      return response(200).json({ items, ...(next === undefined ? {} : { next_cursor: next }) });
+    }),
+
+    http.get("/households/{household_id}/rules/{rule_id}", ({ params, response }) => {
+      const rule = householdRules(db.read(), params.household_id)?.find(
+        ({ rule_id }) => rule_id === params.rule_id,
+      );
+      return rule === undefined ? response(404).json(notFound) : response(200).json(rule);
+    }),
+
+    http.post("/households/{household_id}/rules", async ({ params, request, response }) => {
+      const body = await request.json();
+      const state = db.read();
+      const rules = householdRules(state, params.household_id);
+      if (rules === undefined) {
+        return response(404).json(notFound);
+      }
+      const bounds = outOfBounds(body.name, body.conditions);
+      if (bounds !== undefined) {
+        return response.untyped(badRequest(bounds));
+      }
+      const apply = body.apply_retroactively === true;
+      if (apply && body.expected_count === undefined) {
+        return response.untyped(
+          badRequest(
+            "Applying the Rule to Accepted Transactions needs the expected_count its preview gave.",
+          ),
+        );
+      }
+      if (!apply && body.expected_count !== undefined) {
+        return response.untyped(
+          badRequest(
+            "expected_count only goes with a request that applies the Rule: apply_retroactively, or a change to its conditions or category_id.",
+          ),
+        );
+      }
+      const valid = checked(state, params.household_id, body);
+      if (isProblem(valid)) {
+        return response(422).json(valid);
+      }
+      if (isTaken(rules, valid.name)) {
+        return response(409).json(nameTaken(valid.name));
+      }
+      if (apply) {
+        return response.untyped(applyNotYet());
+      }
+      const now = new Date().toISOString();
+      const rule: Rule = {
+        rule_id: crypto.randomUUID(),
+        name: valid.name,
+        enabled: body.enabled,
+        conditions: valid.conditions,
+        category_id: body.category_id,
+        created_at: now,
+        updated_at: now,
+      };
+      db.write(withRules(state, params.household_id, [...rules, rule]));
+      return response(201).json({ rule });
+    }),
+
+    http.patch(
+      "/households/{household_id}/rules/{rule_id}",
+      async ({ params, request, response }) => {
+        const body = await request.json();
+        const state = db.read();
+        const rules = householdRules(state, params.household_id);
+        const before = rules?.find(({ rule_id }) => rule_id === params.rule_id);
+        if (rules === undefined || before === undefined) {
+          return response(404).json(notFound);
+        }
+        const bounds = outOfBounds(body.name, body.conditions);
+        if (bounds !== undefined) {
+          return response.untyped(badRequest(bounds));
+        }
+        const enabling = body.enabled === true && !before.enabled;
+        if (body.apply_retroactively === true && !enabling) {
+          return response.untyped(
+            badRequest("apply_retroactively only goes with enabled: true on a disabled Rule."),
+          );
+        }
+        const valid = checked(state, params.household_id, {
+          name: body.name ?? before.name,
+          conditions: body.conditions ?? before.conditions,
+          category_id: body.category_id ?? before.category_id,
+        });
+        if (isProblem(valid)) {
+          return response(422).json(valid);
+        }
+        const categoryId = body.category_id ?? before.category_id;
+        // Checked once validated, so a refused definition says why first.
+        const apply =
+          body.apply_retroactively === true ||
+          categoryId !== before.category_id ||
+          !sameConditions(valid.conditions, before.conditions);
+        if (apply && body.expected_count === undefined) {
+          return response.untyped(
+            badRequest(
+              "Applying the Rule to Accepted Transactions needs the expected_count its preview gave.",
+            ),
+          );
+        }
+        if (!apply && body.expected_count !== undefined) {
+          return response.untyped(
+            badRequest(
+              "expected_count only goes with a request that applies the Rule: apply_retroactively, or a change to its conditions or category_id.",
+            ),
+          );
+        }
+        if (isTaken(rules, valid.name, before.rule_id)) {
+          return response(409).json(nameTaken(valid.name));
+        }
+        if (apply) {
+          return response.untyped(applyNotYet());
+        }
+        const after: Rule = {
+          ...before,
+          name: valid.name,
+          enabled: body.enabled ?? before.enabled,
+          conditions: valid.conditions,
+          category_id: categoryId,
+        };
+        const changed =
+          after.name !== before.name ||
+          after.enabled !== before.enabled ||
+          !sameConditions(after.conditions, before.conditions);
+        // A change that changes nothing records nothing.
+        const rule = changed ? { ...after, updated_at: new Date().toISOString() } : before;
+        db.write(
+          withRules(
+            state,
+            params.household_id,
+            rules.map((candidate) => (candidate.rule_id === rule.rule_id ? rule : candidate)),
+          ),
+        );
+        return response(200).json({ rule });
+      },
+    ),
+
+    http.delete("/households/{household_id}/rules/{rule_id}", ({ params, response }) => {
+      const state = db.read();
+      const rules = householdRules(state, params.household_id);
+      if (rules?.some(({ rule_id }) => rule_id === params.rule_id) !== true) {
+        return response(404).json(notFound);
+      }
+      db.write(
+        withRules(
+          state,
+          params.household_id,
+          rules.filter(({ rule_id }) => rule_id !== params.rule_id),
+        ),
+      );
+      return response(204).empty();
+    }),
+  ];
+}

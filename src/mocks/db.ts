@@ -15,6 +15,7 @@ type ImportedTransaction = components["schemas"]["ImportedTransaction"];
 type CategorySuggestion = components["schemas"]["CategorySuggestion"];
 type Notification = components["schemas"]["Notification"];
 type Member = components["schemas"]["Member"];
+type Rule = components["schemas"]["Rule"];
 
 /**
  * A row a Statement import brought in. A Suspected duplicate names the earlier
@@ -81,6 +82,8 @@ export interface MockState {
   invitations?: Record<string, InvitationRecord[]>;
   /** Each Household's Notifications, by Household ID, newest first; `read` is the mock User's. */
   notifications?: Record<string, Notification[]>;
+  /** Each Household's live Rules, by Household ID, in the order created; deleted ones are gone. */
+  rules?: Record<string, Rule[]>;
   /** Each Account's Month closes, by Account ID, then by month (`2026-03`). */
   monthCloses?: Record<string, Record<string, MonthClose>>;
   /**
@@ -610,13 +613,73 @@ export const mainImportedRows: ImportedRow[] = [
   }),
 ];
 
-/** Rule IDs the fixture suggestions name; ticket 03 of rules-and-suggestions stores the Rules. */
+/** The seeded Rules' IDs, which Main's fixture suggestions name. */
 export const fixtureRuleIds = {
   bolHome: "0190f5f2-7c00-7000-8000-000000000a01",
   bol: "0190f5f2-7c00-7000-8000-000000000a02",
   online: "0190f5f2-7c00-7000-8000-000000000a03",
   salary: "0190f5f2-7c00-7000-8000-000000000a04",
 } as const;
+
+/**
+ * Home's Rules, naming `categories`' IDs: two that disagree on Bol.com
+ * (Housing, Groceries), one that agrees with the second (Online shops), and
+ * the salary.
+ */
+function homeRules(categories: Category[]): Rule[] {
+  const categoryId = (name: string) => {
+    const found = categories.find((category) => category.name === name);
+    if (found === undefined) {
+      throw new Error(`No Category ${name}`);
+    }
+    return found.category_id;
+  };
+  const at = "2026-11-01T09:00:00Z";
+  const rule = (
+    rule_id: string,
+    name: string,
+    conditions: Rule["conditions"],
+    category: string,
+  ): Rule => ({
+    rule_id,
+    name,
+    enabled: true,
+    conditions,
+    category_id: categoryId(category),
+    created_at: at,
+    updated_at: at,
+  });
+  return [
+    rule(
+      fixtureRuleIds.bolHome,
+      "Bol.com household",
+      { party: { operator: "EQUALS", value: "Bol.com" }, direction: "OUT" },
+      "Housing",
+    ),
+    rule(
+      fixtureRuleIds.bol,
+      "Bol.com",
+      { party: { operator: "CONTAINS", value: "bol" } },
+      "Groceries",
+    ),
+    rule(
+      fixtureRuleIds.online,
+      "Online shops",
+      { description: { operator: "CONTAINS", value: "order" }, direction: "OUT" },
+      "Groceries",
+    ),
+    rule(
+      fixtureRuleIds.salary,
+      "Salary",
+      {
+        description: { operator: "STARTS_WITH", value: "salary" },
+        account_id: mainAccountId,
+        direction: "IN",
+      },
+      "Salary",
+    ),
+  ];
+}
 
 interface FixtureSuggestion {
   category: string;
@@ -943,6 +1006,7 @@ const seededScenarios = {
         [savingsAccountId]: savings.rows,
       },
       notifications: { [seededHousehold.household_id]: homeNotifications },
+      rules: { [seededHousehold.household_id]: homeRules(home) },
       categories: {
         [seededHousehold.household_id]: home,
         [secondHousehold.household_id]: internalCategories(),

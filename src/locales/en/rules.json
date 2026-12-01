@@ -1,0 +1,79 @@
+{
+  "title": "Rules",
+  "intro": "Rules suggest a Category for the rows they match in To review. You still Accept every row.",
+  "newRule": "New Rule",
+  "empty": "No Rules yet. Rules suggest a Category for rows in To review.",
+  "columns": {
+    "name": "Name",
+    "conditions": "Conditions",
+    "category": "Category",
+    "enabled": "Enabled",
+    "actions": "Actions"
+  },
+  "enabledSwitch": "Enabled: {{name}}",
+  "actions": "Actions for {{name}}",
+  "edit": "Edit",
+  "delete": "Delete…",
+  "deletedCategory": "a deleted Category",
+  "toggleFailed": "Couldn't change {{name}}",
+  "summary": {
+    "party": "Other party",
+    "description": "Description",
+    "operators": {
+      "EQUALS": "is",
+      "CONTAINS": "contains",
+      "STARTS_WITH": "starts with"
+    },
+    "IN": "money in",
+    "OUT": "money out",
+    "deletedAccount": "a deleted Account"
+  },
+  "deleteDialog": {
+    "title": "Delete Rule",
+    "description": "Delete the Rule {{name}}? Past Transactions keep their Categories.",
+    "cancel": "Cancel",
+    "confirm": "Delete",
+    "deleting": "Deleting…",
+    "gone": "This Rule was already deleted"
+  },
+  "form": {
+    "newTitle": "New Rule",
+    "editTitle": "Edit Rule",
+    "back": "Rules",
+    "name": "Name",
+    "nameRequired": "Give the Rule a name",
+    "nameTooLong": "A name has at most 100 characters",
+    "conditions": "Conditions",
+    "conditionsHint": "A row must meet every condition given. Add an Other party or description condition, or both.",
+    "noTextCondition": "Add an Other party or description condition",
+    "party": "Other party",
+    "description": "Description",
+    "value": "{{field}} text",
+    "anyText": "Any",
+    "valueRequired": "Enter the text to compare with",
+    "valueTooLong": "The text has at most 200 characters",
+    "account": "Only on Account",
+    "anyAccount": "Any Account",
+    "direction": "Direction",
+    "directions": {
+      "EITHER": "Either",
+      "IN": "Money in",
+      "OUT": "Money out"
+    },
+    "category": "Category",
+    "categoryHint": "Money in takes an Income Category; money out an Expense one.",
+    "categoryRequired": "Pick a Category",
+    "enabled": "Enabled",
+    "enabledHint": "A disabled Rule suggests nothing.",
+    "readOnly": "The conditions and Category can't be changed yet.",
+    "create": "Create",
+    "save": "Save",
+    "cancel": "Cancel",
+    "leave": {
+      "title": "Leave without saving?",
+      "description": "Your changes to this Rule will be lost.",
+      "stay": "Stay",
+      "leave": "Leave"
+    }
+  }
+}

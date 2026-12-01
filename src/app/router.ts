@@ -6,9 +6,13 @@ import { LoadError } from "../components/load-error";
 import { NotFound } from "../components/not-found";
 import { routeTree } from "../routeTree.gen";
 
-/** What every route's `beforeLoad` and `loader` get: the API client and the query cache. */
+/**
+ * What every route's `beforeLoad` and `loader` get: the API client's hooks,
+ * its fetch client (for reads of every page) and the query cache.
+ */
 export interface RouterContext {
   api: Api["api"];
+  fetchClient: Api["fetchClient"];
   queryClient: QueryClient;
 }
 
