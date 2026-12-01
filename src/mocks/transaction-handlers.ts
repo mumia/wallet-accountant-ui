@@ -165,8 +165,10 @@ function reverseWithCascade(
       if (row.imported_transaction_id !== original.imported_transaction_id) {
         return row;
       }
+      // Its Category source goes with its Category.
       const pending = { ...row, state: "PENDING" as const };
       delete pending.transaction_id;
+      delete pending.category_source;
       return pending;
     });
     const places = currencyPlaces(on.currency);

@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/context";
 import { CategoryPicker } from "../../components/category-picker";
 import { FormAlert } from "../../components/form-alert";
-import { rulesKey, type Rule } from "../../components/rules";
+import { refreshAfterRuleWrite, type Rule } from "../../components/rules";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import {
@@ -105,7 +105,7 @@ export function RuleForm({ householdId, rule }: { householdId: string; rule?: Ru
 
   const options = {
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: rulesKey(householdId) });
+      await refreshAfterRuleWrite(queryClient, householdId);
       await backToList();
     },
     onError: (error: unknown) => {

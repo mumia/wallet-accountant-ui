@@ -53,7 +53,9 @@ test("every import is listed newest first; a blocked Void says why, and Void wor
   await expectAccessible(page);
 
   // Reversing the Accepted rows unblocks it.
-  await page.getByRole("link", { name: "Reverse them in Transactions" }).click();
+  await row(page, "Nov 21, 2026")
+    .getByRole("link", { name: "Reverse them in Transactions" })
+    .click();
   await expect(page).toHaveURL(`${main}/transactions?booking_month=2026-11`);
   for (const accepted of ["Nov 14, 2026, Albert Heijn, -€23.40", "Nov 14, 2026, Shell, -€38.50"]) {
     await page.getByRole("button", { name: `Actions for ${accepted}` }).click();
@@ -75,8 +77,10 @@ test("every import is listed newest first; a blocked Void says why, and Void wor
   await expect(toast(page, "Statement import voided.")).toBeVisible();
   await expect(bodyRows(page).nth(0)).toContainText("Nov 21, 2026Voided on");
   await expect(bodyRows(page).nth(0).getByRole("button")).toHaveCount(0);
-  // October's is the latest now, with nothing in the way.
-  await expect(voidButton(page, "Oct 15, 2026")).toBeEnabled();
+  // October's is the latest now; its Accepted rows, in a closed month, still keep it.
+  await expect(voidButton(page, "Oct 15, 2026")).toBeDisabled();
+  await expect(row(page, "Oct 15, 2026")).toContainText("Some of its rows are Accepted.");
+  await expect(row(page, "Oct 15, 2026")).not.toContainText("Only the latest import");
   await expectAccessible(page);
 
   await toast(page, "Statement import voided.")

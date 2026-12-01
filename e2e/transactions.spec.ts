@@ -5,8 +5,8 @@ import { forceCategory } from "./force-category";
 
 // Main in the default mock scenario (src/mocks/db.ts): its Opening balance, then
 // rent, 22 card payments and salary each month from January to November 2026,
-// a reversed pair in October, and two Accepted rows on Nov 14: 269
-// Transactions. November is open (its Bol.com and Tikkie rows Uncategorised);
+// a reversed pair and five Accepted rows in October, and two Accepted rows on
+// Nov 14: 274 Transactions. November is open (its Bol.com and Tikkie rows Uncategorised);
 // January to October are closed. Savings is open in October, where its
 // deposit was Accepted from an Imported transaction.
 const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
@@ -69,7 +69,7 @@ test("all months load page by page; a chosen month loads in full", async ({ page
   await page.keyboard.press("End");
   await expect(async () => {
     await page.mouse.wheel(0, 20_000);
-    await expect(page.getByRole("status")).toHaveText("269 Transactions", { timeout: 1000 });
+    await expect(page.getByRole("status")).toHaveText("274 Transactions", { timeout: 1000 });
   }).toPass();
   await expect(async () => {
     await page.mouse.wheel(0, 20_000);
