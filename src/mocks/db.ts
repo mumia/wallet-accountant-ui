@@ -12,6 +12,7 @@ type StatementImport = components["schemas"]["StatementImport"];
 type CsvMapping = components["schemas"]["CsvMapping"];
 
 type ImportedTransaction = components["schemas"]["ImportedTransaction"];
+type CategorySuggestion = components["schemas"]["CategorySuggestion"];
 type Notification = components["schemas"]["Notification"];
 type Member = components["schemas"]["Member"];
 
@@ -609,6 +610,64 @@ export const mainImportedRows: ImportedRow[] = [
   }),
 ];
 
+/** Rule IDs the fixture suggestions name; ticket 03 of rules-and-suggestions stores the Rules. */
+export const fixtureRuleIds = {
+  bolHome: "0190f5f2-7c00-7000-8000-000000000a01",
+  bol: "0190f5f2-7c00-7000-8000-000000000a02",
+  online: "0190f5f2-7c00-7000-8000-000000000a03",
+  salary: "0190f5f2-7c00-7000-8000-000000000a04",
+} as const;
+
+interface FixtureSuggestion {
+  category: string;
+  source: CategorySuggestion["source"];
+  rule_ids?: string[];
+}
+
+/**
+ * Main's pending rows' Category suggestions, by row number, from fixtures
+ * (nothing is worked out yet): one Learned (Jumbo), a Conflict (Bol.com:
+ * Housing from one Rule, Groceries from two agreeing), three Similar (Café de
+ * Jaren), one Rule (the salary) and one Similar (NS Reizigers). Every other
+ * pending row has none. Rule suggestions are sorted by Category name.
+ */
+const mainSuggestions: Record<number, FixtureSuggestion[]> = {
+  5: [{ category: "Groceries", source: "LEARNED" }],
+  6: [
+    {
+      category: "Groceries",
+      source: "RULE",
+      rule_ids: [fixtureRuleIds.bol, fixtureRuleIds.online],
+    },
+    { category: "Housing", source: "RULE", rule_ids: [fixtureRuleIds.bolHome] },
+  ],
+  7: [
+    { category: "Eating out", source: "SIMILAR" },
+    { category: "Food", source: "SIMILAR" },
+    { category: "Groceries", source: "SIMILAR" },
+  ],
+  8: [{ category: "Transport", source: "SIMILAR" }],
+  11: [{ category: "Salary", source: "RULE", rule_ids: [fixtureRuleIds.salary] }],
+};
+
+/** Main's rows with their fixture suggestions, naming `categories`' IDs. */
+function withSuggestions(rows: ImportedRow[], categories: Category[]): ImportedRow[] {
+  return rows.map((row, index) => {
+    const fixtures = mainSuggestions[index + 1];
+    if (fixtures === undefined) {
+      return row;
+    }
+    const category_suggestions = fixtures.map(({ category, ...rest }) => {
+      const found = categories.find(({ name }) => name === category);
+      if (found === undefined) {
+        throw new Error(`No Category ${category}`);
+      }
+      return { category_id: found.category_id, ...rest };
+    });
+    return { ...row, category_suggestions };
+  });
+}
+
 const savingsAccountId = "0190f5f2-7c00-7000-8000-000000000103";
 
 /** Savings' one Connection, which its first import came through. */
@@ -879,7 +938,10 @@ const seededScenarios = {
         [mainStatementImport.connection_id]: [...mainEarlierImports, mainStatementImport],
         [savingsConnection.connection_id]: [savingsImport, savingsNovemberImport],
       },
-      importedRows: { [mainAccountId]: mainImportedRows, [savingsAccountId]: savings.rows },
+      importedRows: {
+        [mainAccountId]: withSuggestions(mainImportedRows, home),
+        [savingsAccountId]: savings.rows,
+      },
       notifications: { [seededHousehold.household_id]: homeNotifications },
       categories: {
         [seededHousehold.household_id]: home,

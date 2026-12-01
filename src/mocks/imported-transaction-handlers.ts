@@ -31,15 +31,24 @@ const isMember = (state: MockState, householdId: string) =>
 
 /**
  * The row as the API shows it: on `accountId`, with the row it resembles as
- * that row is now.
+ * that row is now. Only the listing works out Category suggestions
+ * (`listed`): a pending row there carries them, an empty array when there are
+ * none; every other answer, and every other state, leaves them out.
  */
 function shown(
   row: ImportedRow,
   all: readonly ImportedRow[],
   accountId: string,
+  listed = false,
 ): ImportedTransaction {
-  const { resembles_id, ...stored } = row;
-  const rest = { ...stored, account_id: accountId };
+  const { resembles_id, category_suggestions, ...stored } = row;
+  const rest = {
+    ...stored,
+    account_id: accountId,
+    ...(listed && row.state === "PENDING"
+      ? { category_suggestions: category_suggestions ?? [] }
+      : {}),
+  };
   const resembled = all.find(
     ({ imported_transaction_id }) => imported_transaction_id === resembles_id,
   );
@@ -499,7 +508,7 @@ export function importedTransactionHandlers(db: MockDb) {
           // Booking date, then the order they were imported (the API's order).
           .map((row, index) => ({ row, index }))
           .sort((a, b) => a.row.booking_date.localeCompare(b.row.booking_date) || a.index - b.index)
-          .map(({ row }) => shown(row, all, params.account_id));
+          .map(({ row }) => shown(row, all, params.account_id, true));
         const start = Number(query.get("cursor") ?? "0");
         const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
         const items = matching.slice(start, start + limit);
