@@ -63,6 +63,20 @@ export const ruleSearch = z.object({
 });
 
 /**
+ * A new Rule (rules-and-suggestions spec, "Make a Rule from a row"): the
+ * row's Party or, without one, its description; its direction; the Category
+ * chosen for it.
+ */
+export const newRuleSearch = z.object({
+  party: z.string().optional().catch(undefined),
+  description: z.string().optional().catch(undefined),
+  direction: z.enum(["IN", "OUT"]).optional().catch(undefined),
+  category_id: z.string().optional().catch(undefined),
+});
+
+export type NewRuleSearch = z.infer<typeof newRuleSearch>;
+
+/**
  * The Applications tab of the Rules page (rules-and-suggestions spec,
  * "Applications and Undo"): `rule_id` keeps only that Rule's.
  */

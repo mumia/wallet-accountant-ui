@@ -71,6 +71,9 @@
     "acceptedBoth": "Accepted both: {{row}} and {{account}}'s {{other}}."
   },
   "viewInTransactions": "View in Transactions",
+  "moreActions": "More actions for {{row}}",
+  "makeRule": "Make a Rule…",
+  "makeRuleFromToast": "Make a Rule",
   "failed": {
     "accept": "{{row}} wasn't Accepted",
     "keep": "{{row}} wasn't kept",

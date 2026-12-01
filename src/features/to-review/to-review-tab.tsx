@@ -34,6 +34,7 @@ import {
 } from "../../lib/categories";
 import { formatMonth, monthOf, type Month } from "../../lib/month";
 import { canTakeLegOn, takesPartInTransfers } from "../../lib/transfers";
+import { isHandPicked, ruleFromRow } from "./make-a-rule";
 import { shownCategory, suggestionHint, type CategorySuggestion } from "./category-suggestions";
 import { ReviewTable } from "./review-table";
 import {
@@ -218,6 +219,15 @@ function ReviewLists({
   const [suggesting, setSuggesting] = useState<Suggesting>();
 
   const uncategorised = uncategorisedId(categories);
+  const flatCategories = useMemo(() => flattenCategories(categories ?? []), [categories]);
+  const kindOf = (categoryId: string) => flatCategories.find(({ id }) => id === categoryId)?.kind;
+  // Make a Rule (spec, "Make a Rule from a row"): the new Rule form, pre-filled from the row.
+  const makeRule = (row: ImportedTransaction, categoryId: string | undefined) =>
+    void navigate({
+      to: "/households/$householdId/rules/new",
+      params: { householdId },
+      search: ruleFromRow(row, categoryId, kindOf),
+    });
   // A Pending row booked after the open month waits for its month to open. A
   // Suspected duplicate there can still be kept or Discarded.
   const lockOf = (row: ImportedTransaction) => {
@@ -337,6 +347,11 @@ function ReviewLists({
     note?: AcceptNote,
   ) => {
     const ids = rows.map(({ imported_transaction_id: id }) => id);
+    const sent = (row: ImportedTransaction) =>
+      decision === "accept" ? (category ?? categoryOf(row)) : undefined;
+    // A single Accept's Category, which its toast may offer to make a Rule of.
+    const [only] = rows;
+    const accepted = rows.length === 1 && only !== undefined ? sent(only) : undefined;
     const without = (set: ReadonlySet<string>) =>
       new Set([...set].filter((id) => !ids.includes(id)));
     setBusy((current) => new Set([...current, ...ids]));
@@ -353,9 +368,7 @@ function ReviewLists({
     } else {
       setRemoved((current) => new Set([...current, ...ids]));
     }
-    const outcomes = await decide(decision, rows, (row) =>
-      decision === "accept" ? (category ?? categoryOf(row)) : undefined,
-    );
+    const outcomes = await decide(decision, rows, sent);
     // The lists are refetched: they say what happened, and failed rows come back.
     setBusy(without);
     setRemoved(without);
@@ -365,7 +378,7 @@ function ReviewLists({
     setSelected(
       (current) => new Set([...current].filter((id) => !ids.includes(id) || failedIds.has(id))),
     );
-    report(decision, outcomes, note);
+    report(decision, outcomes, note, accepted);
   };
 
   /**
@@ -422,7 +435,13 @@ function ReviewLists({
       }),
   };
 
-  const report = (decision: Decision, outcomes: Outcome[], note?: AcceptNote) => {
+  /** `accepted`: the Category a single Accept sent. */
+  const report = (
+    decision: Decision,
+    outcomes: Outcome[],
+    note?: AcceptNote,
+    accepted?: string,
+  ) => {
     const done = outcomes.filter(({ kind }) => kind === "done").length;
     const failed = outcomes.filter((outcome) => outcome.kind === "failed");
     const conflicts = outcomes.filter((outcome) => outcome.kind === "conflict");
@@ -447,7 +466,21 @@ function ReviewLists({
           );
         }
       } else if (outcome.kind === "done" && decision === "accept") {
-        infoToast(t("outcome.accept", { count: 1 }), viewTransactions);
+        // A Category the member chose is recorded as Manual: offer a Rule for it.
+        const { row } = outcome;
+        infoToast(
+          t("outcome.accept", { count: 1 }),
+          viewTransactions,
+          undefined,
+          isHandPicked(row, accepted, flatCategories)
+            ? {
+                label: t("makeRuleFromToast"),
+                onClick: () => {
+                  makeRule(row, accepted);
+                },
+              }
+            : undefined,
+        );
       } else if (outcome.kind === "conflict") {
         // Someone else decided it first: the server says how, and the row stays gone.
         infoToast(errorText(outcome.error, tCommon).title, undefined, label);
@@ -598,6 +631,9 @@ function ReviewLists({
                 onAccept={(row) => void acceptRow(row)}
                 onDiscard={(row) => {
                   setToDiscard([row]);
+                }}
+                onMakeRule={(row) => {
+                  makeRule(row, categoryOf(row));
                 }}
                 virtual={month === undefined}
                 onNearEnd={() => {

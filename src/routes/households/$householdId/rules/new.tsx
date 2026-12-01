@@ -2,8 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { rulesQuery } from "../../../../components/rules";
 import { RuleForm } from "../../../../features/rules/rule-form";
+import { newRuleSearch } from "../../../../lib/search";
 
 export const Route = createFileRoute("/households/$householdId/rules/new")({
+  // Make a Rule from a row in To review opens the form pre-filled.
+  validateSearch: newRuleSearch,
   // The preview step names Rules.
   loader: ({ context: { api, fetchClient, queryClient }, params: { householdId } }) =>
     Promise.all([
@@ -16,6 +19,7 @@ export const Route = createFileRoute("/households/$householdId/rules/new")({
     ]),
   component: function NewRule() {
     const { householdId } = Route.useParams();
-    return <RuleForm householdId={householdId} />;
+    const prefill = Route.useSearch();
+    return <RuleForm householdId={householdId} prefill={prefill} />;
   },
 });

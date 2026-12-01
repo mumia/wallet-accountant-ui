@@ -42,6 +42,7 @@ import { NativeSelect, NativeSelectOption } from "../../components/ui/native-sel
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { Switch } from "../../components/ui/switch";
 import { flattenCategories } from "../../lib/categories";
+import type { NewRuleSearch } from "../../lib/search";
 import {
   changesDefinition,
   enablesWithApply,
@@ -58,6 +59,7 @@ import {
   type Direction,
   type RuleFormValues,
 } from "./rule-form-model";
+import { prefilledRuleValues } from "./rule-prefill";
 import { RulePreviewStep } from "./rule-preview-step";
 import { useUndoRuleApplication } from "./undo-rule-application";
 
@@ -82,10 +84,13 @@ export function RuleForm({
   householdId,
   rule,
   applyOnEnable = false,
+  prefill,
 }: {
   householdId: string;
   rule?: Rule;
   applyOnEnable?: boolean;
+  /** A new Rule's values from a row in To review. */
+  prefill?: NewRuleSearch | undefined;
 }) {
   const { t } = useTranslation("rules");
   const infoToast = useInfoToast();
@@ -112,7 +117,9 @@ export function RuleForm({
   // Enabling from the list opens on the preview of the Rule enabled.
   const enablingFromList = applyOnEnable && rule !== undefined && !rule.enabled;
   const [defaults] = useState(() => ({
-    ...ruleFormValues(rule),
+    ...(rule === undefined && prefill !== undefined
+      ? prefilledRuleValues(prefill, kindOf)
+      : ruleFormValues(rule)),
     ...(enablingFromList ? { enabled: true } : {}),
   }));
   const form = useForm<RuleFormValues>({

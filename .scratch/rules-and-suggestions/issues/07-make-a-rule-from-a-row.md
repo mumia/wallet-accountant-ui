@@ -1,6 +1,6 @@
 # 07: Make a Rule from a row
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 03, 04
 Waits on backend: no. v0.13.0 is tagged.
 
@@ -14,10 +14,10 @@ Two shortcuts to `rules/new`, pre-filled from a row.
 
 ## Acceptance criteria
 
-- [ ] The row menu opens a pre-filled form, with and without a Party
-- [ ] Accepting with a hand-picked Category offers Make a Rule; accepting a suggestion doesn't
-- [ ] axe passes on To review with the menu open
-- [ ] `make check` and `make e2e` pass
+- [x] The row menu opens a pre-filled form, with and without a Party
+- [x] Accepting with a hand-picked Category offers Make a Rule; accepting a suggestion doesn't
+- [x] axe passes on To review with the menu open
+- [x] `make check` and `make e2e` pass
 
 ## Spec
 
