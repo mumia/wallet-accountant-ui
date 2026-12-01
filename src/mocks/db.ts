@@ -12,7 +12,6 @@ type StatementImport = components["schemas"]["StatementImport"];
 type CsvMapping = components["schemas"]["CsvMapping"];
 
 type ImportedTransaction = components["schemas"]["ImportedTransaction"];
-type CategorySuggestion = components["schemas"]["CategorySuggestion"];
 type Notification = components["schemas"]["Notification"];
 type Member = components["schemas"]["Member"];
 type Rule = components["schemas"]["Rule"];
@@ -357,8 +356,9 @@ const mainAccountId = "0190f5f2-7c00-7000-8000-000000000101";
  * Main's Transactions: its Opening balance on 2026-01-01, then about two dozen
  * a month to November (more than one page of all months), with rent and salary
  * each month, and one reversed pair in October. Only November, the open month,
- * has Uncategorised rows (Bol.com and Tikkie): a closed month can't. The two
- * Accepted Imported transactions of 2026-11-14 are among them.
+ * has Uncategorised rows (Bol.com and Tikkie): a closed month can't. The
+ * Transactions of Main's Accepted Imported transactions are among them: five
+ * of October's (`mainHistory`) and two of 2026-11-14.
  */
 function mainTransactions(categories: Category[]): AccountTransaction[] {
   const byName = (name: string) => {
@@ -417,13 +417,15 @@ function mainTransactions(categories: Category[]): AccountTransaction[] {
   });
   original.reversed_by_transaction_id = reversal.transaction_id;
   rows.push(original, reversal);
-  for (const accepted of mainImportedRows.filter(({ state }) => state === "ACCEPTED")) {
+  for (const accepted of [...mainHistory, ...mainImportedRows].filter(
+    ({ state }) => state === "ACCEPTED",
+  )) {
     rows.push(
       row(
         accepted.booking_date,
         accepted.description,
         accepted.amount.amount,
-        accepted.description === "Shell" ? "Transport" : "Groceries",
+        mainAcceptedCategories[accepted.description] ?? "Uncategorised",
         {
           transaction_id: acceptedTransactionId(accepted.imported_transaction_id),
           imported_transaction_id: accepted.imported_transaction_id,
@@ -508,8 +510,8 @@ export const mainStatementImport: StatementImport = {
 /**
  * Main's earlier Statement imports through "ING export", before
  * `mainStatementImport`: its first (the Opening balance), October's, and one
- * of 2026-11-20 whose Balance check failed and that was voided. Their rows
- * aren't kept.
+ * of 2026-11-20 whose Balance check failed and that was voided. Only five of
+ * October's rows are kept (`mainHistory`).
  */
 export const mainEarlierImports: StatementImport[] = [
   {
@@ -613,7 +615,44 @@ export const mainImportedRows: ImportedRow[] = [
   }),
 ];
 
-/** The seeded Rules' IDs, which Main's fixture suggestions name. */
+/** October's Statement import, whose Accepted rows `mainHistory` keeps. */
+const mainOctoberImportId = "0190f5f2-7c00-7000-8000-000000000400";
+
+/**
+ * Some of the rows Main's October import brought in, Accepted, which its
+ * pending rows' Category suggestions learn from (src/mocks/category-suggestions.ts):
+ * Jumbo is Learned (Groceries); Café de Jaren is Similar to three in three
+ * Categories; NS Reizigers is Similar to one (Transport). Each has its
+ * Transaction in Main's ledger, in the Category `mainAcceptedCategories` gives.
+ */
+const mainHistory: ImportedRow[] = (
+  [
+    [51, "2026-10-06", "Jumbo", "-9.80"],
+    [52, "2026-10-09", "Grand Café de Jaren", "-22.50"],
+    [53, "2026-10-13", "Eetcafé de Jaren", "-14.00"],
+    [54, "2026-10-16", "De Jaren Deli", "-7.60"],
+    [55, "2026-10-20", "NS Reizigers OV", "-12.00"],
+  ] as const
+).map(([number, date, description, amount]) => {
+  const row = importedRow(number, date, description, amount, {
+    statement_import_id: mainOctoberImportId,
+    state: "ACCEPTED",
+  });
+  return { ...row, transaction_id: acceptedTransactionId(row.imported_transaction_id) };
+});
+
+/** The Category of each Accepted row's Transaction on Main, by the row's description. */
+const mainAcceptedCategories: Record<string, string> = {
+  "Albert Heijn": "Groceries",
+  Shell: "Transport",
+  Jumbo: "Groceries",
+  "Grand Café de Jaren": "Eating out",
+  "Eetcafé de Jaren": "Food",
+  "De Jaren Deli": "Groceries",
+  "NS Reizigers OV": "Transport",
+};
+
+/** The seeded Rules' IDs. */
 export const fixtureRuleIds = {
   bolHome: "0190f5f2-7c00-7000-8000-000000000a01",
   bol: "0190f5f2-7c00-7000-8000-000000000a02",
@@ -679,56 +718,6 @@ function homeRules(categories: Category[]): Rule[] {
       "Salary",
     ),
   ];
-}
-
-interface FixtureSuggestion {
-  category: string;
-  source: CategorySuggestion["source"];
-  rule_ids?: string[];
-}
-
-/**
- * Main's pending rows' Category suggestions, by row number, from fixtures
- * (nothing is worked out yet): one Learned (Jumbo), a Conflict (Bol.com:
- * Housing from one Rule, Groceries from two agreeing), three Similar (Café de
- * Jaren), one Rule (the salary) and one Similar (NS Reizigers). Every other
- * pending row has none. Rule suggestions are sorted by Category name.
- */
-const mainSuggestions: Record<number, FixtureSuggestion[]> = {
-  5: [{ category: "Groceries", source: "LEARNED" }],
-  6: [
-    {
-      category: "Groceries",
-      source: "RULE",
-      rule_ids: [fixtureRuleIds.bol, fixtureRuleIds.online],
-    },
-    { category: "Housing", source: "RULE", rule_ids: [fixtureRuleIds.bolHome] },
-  ],
-  7: [
-    { category: "Eating out", source: "SIMILAR" },
-    { category: "Food", source: "SIMILAR" },
-    { category: "Groceries", source: "SIMILAR" },
-  ],
-  8: [{ category: "Transport", source: "SIMILAR" }],
-  11: [{ category: "Salary", source: "RULE", rule_ids: [fixtureRuleIds.salary] }],
-};
-
-/** Main's rows with their fixture suggestions, naming `categories`' IDs. */
-function withSuggestions(rows: ImportedRow[], categories: Category[]): ImportedRow[] {
-  return rows.map((row, index) => {
-    const fixtures = mainSuggestions[index + 1];
-    if (fixtures === undefined) {
-      return row;
-    }
-    const category_suggestions = fixtures.map(({ category, ...rest }) => {
-      const found = categories.find(({ name }) => name === category);
-      if (found === undefined) {
-        throw new Error(`No Category ${category}`);
-      }
-      return { category_id: found.category_id, ...rest };
-    });
-    return { ...row, category_suggestions };
-  });
 }
 
 const savingsAccountId = "0190f5f2-7c00-7000-8000-000000000103";
@@ -1002,7 +991,7 @@ const seededScenarios = {
         [savingsConnection.connection_id]: [savingsImport, savingsNovemberImport],
       },
       importedRows: {
-        [mainAccountId]: withSuggestions(mainImportedRows, home),
+        [mainAccountId]: [...mainHistory, ...mainImportedRows],
         [savingsAccountId]: savings.rows,
       },
       notifications: { [seededHousehold.household_id]: homeNotifications },

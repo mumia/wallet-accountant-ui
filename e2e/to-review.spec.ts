@@ -38,10 +38,11 @@ test("a Pending row is Accepted with the Category picked in its row", async ({ p
   );
   await expectAccessible(page);
 
+  // Jumbo starts on its Learned Category (e2e/suggestions.spec.ts); the member picks another.
   const picker = page.getByRole("combobox", { name: `Category for ${jumbo}` });
-  await expect(picker).toHaveValue("Uncategorised");
-  await picker.fill("Groceries");
-  await page.getByRole("option", { name: "Food › Groceries" }).click();
+  await expect(picker).toHaveValue("Food › Groceries");
+  await picker.fill("Eating out");
+  await page.getByRole("option", { name: "Food › Eating out" }).click();
   await page.getByRole("button", { name: `Accept ${jumbo}` }).click();
 
   await expect(rowOf(page, jumbo)).toHaveCount(0);
@@ -53,7 +54,7 @@ test("a Pending row is Accepted with the Category picked in its row", async ({ p
   await expect(page).toHaveURL(`${main}/transactions`);
   await page.goto(`${main}/transactions?booking_month=2026-11`);
   await expect(page.getByRole("combobox", { name: `Category for ${jumbo}` })).toHaveValue(
-    "Food › Groceries",
+    "Food › Eating out",
   );
 });
 
@@ -109,7 +110,7 @@ test("a row's picker offers only the Categories that fit its sign", async ({ pag
   await page.keyboard.press("Escape");
 });
 
-test("a bulk Category fits the selection's sign, and a mixed one only Uncategorised", async ({
+test("a bulk Category fits the selection's sign; a mixed one only Uncategorised or each row's", async ({
   page,
 }) => {
   await page.goto(toReview);
@@ -126,20 +127,20 @@ test("a bulk Category fits the selection's sign, and a mixed one only Uncategori
   await expect(bulk).toHaveValue("Transport");
   await expect(page.getByText(hint)).toHaveCount(0);
 
-  // Money in too: the chosen Category no longer fits.
+  // Money in too: the chosen Category no longer fits, and each row's is back.
   await page.getByRole("checkbox", { name: `Select ${tikkie}` }).click();
-  await expect(bulk).toHaveValue("Uncategorised");
+  await expect(bulk).toHaveValue("Each row's Category");
   await expect(bulk).toHaveAccessibleDescription(hint);
   await expectAccessible(page);
   await bulk.click();
-  await expect(page.getByRole("option")).toHaveText(["Uncategorised"]);
+  await expect(page.getByRole("option")).toHaveText(["Each row's Category", "Uncategorised"]);
   await expectAccessible(page, comboboxListOpen);
   await page.keyboard.press("Escape");
 
   // Back to money out: the reset Category stays reset.
   await page.getByRole("checkbox", { name: `Select ${tikkie}` }).click();
   await expect(page.getByText(hint)).toHaveCount(0);
-  await expect(bulk).toHaveValue("Uncategorised");
+  await expect(bulk).toHaveValue("Each row's Category");
   await bulk.fill("Groceries");
   await page.getByRole("option", { name: "Food › Groceries" }).click();
   await page.getByRole("button", { name: "Accept", exact: true }).click();
@@ -222,7 +223,7 @@ test("a bulk Accept reports what failed and keeps those rows selected", async ({
   // Keep applies only to Suspected duplicates.
   await expect(page.getByRole("button", { name: "Keep", exact: true })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Category for the selected rows" })).toHaveValue(
-    "Uncategorised",
+    "Each row's Category",
   );
   await expectAccessible(page);
 

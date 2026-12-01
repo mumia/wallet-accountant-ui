@@ -5,6 +5,7 @@
 // suggestions.go, and internal/ledger/app/transfers.go).
 import type { components, Decimal } from "../api/schema.gen";
 import { categoryDirection } from "./category-direction";
+import { sourceOf, suggestionsFor } from "./category-suggestions";
 import type { ImportedRow, MockDb, MockState, StoredTransaction } from "./db";
 import { http, withExactAmounts } from "./http";
 import { monthOf, monthWords } from "./months";
@@ -16,6 +17,7 @@ type ImportedTransaction = components["schemas"]["ImportedTransaction"];
 type Account = components["schemas"]["Account"];
 type Transaction = components["schemas"]["Transaction"];
 type TransferProblem = components["schemas"]["TransferProblem"];
+type CategorySuggestion = components["schemas"]["CategorySuggestion"];
 
 const notFound: Problem = { type: "about:blank", title: "Not Found", status: 404 };
 
@@ -32,21 +34,21 @@ const isMember = (state: MockState, householdId: string) =>
 /**
  * The row as the API shows it: on `accountId`, with the row it resembles as
  * that row is now. Only the listing works out Category suggestions
- * (`listed`): a pending row there carries them, an empty array when there are
- * none; every other answer, and every other state, leaves them out.
+ * (`suggestions`): a pending row there carries them, an empty array when
+ * there are none; every other answer, and every other state, leaves them out.
  */
 function shown(
   row: ImportedRow,
   all: readonly ImportedRow[],
   accountId: string,
-  listed = false,
+  suggestions?: CategorySuggestion[],
 ): ImportedTransaction {
-  const { resembles_id, category_suggestions, ...stored } = row;
+  const { resembles_id, ...stored } = row;
   const rest = {
     ...stored,
     account_id: accountId,
-    ...(listed && row.state === "PENDING"
-      ? { category_suggestions: category_suggestions ?? [] }
+    ...(suggestions !== undefined && row.state === "PENDING"
+      ? { category_suggestions: suggestions }
       : {}),
   };
   const resembled = all.find(
@@ -508,7 +510,16 @@ export function importedTransactionHandlers(db: MockDb) {
           // Booking date, then the order they were imported (the API's order).
           .map((row, index) => ({ row, index }))
           .sort((a, b) => a.row.booking_date.localeCompare(b.row.booking_date) || a.index - b.index)
-          .map(({ row }) => shown(row, all, params.account_id, true));
+          .map(({ row }) =>
+            shown(
+              row,
+              all,
+              params.account_id,
+              row.state === "PENDING"
+                ? suggestionsFor(state, params.household_id, params.account_id, row)
+                : undefined,
+            ),
+          );
         const start = Number(query.get("cursor") ?? "0");
         const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
         const items = matching.slice(start, start + limit);
@@ -664,10 +675,21 @@ export function importedTransactionHandlers(db: MockDb) {
         category_name: category.name,
         imported_transaction_id: row.imported_transaction_id,
       };
+      // The source is recorded by comparing the Category with the row's
+      // suggestions now; Uncategorised records none.
+      const source = sourceOf(
+        category.kind === "INTERNAL" ? undefined : category.category_id,
+        suggestionsFor(state, params.household_id, accountId, row),
+      );
       const accepted = save(
         db,
         accountId,
-        { ...row, state: "ACCEPTED", transaction_id: transaction.transaction_id },
+        {
+          ...row,
+          state: "ACCEPTED",
+          transaction_id: transaction.transaction_id,
+          ...(source === undefined ? {} : { category_source: source }),
+        },
         (now) => ({
           transactions: {
             ...now.transactions,

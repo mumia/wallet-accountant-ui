@@ -1,13 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
-import { CategoryPicker, counterpartOf } from "../../components/category-picker";
+import { CategoryPicker, counterpartOf, topLevel } from "../../components/category-picker";
 import { errorText, useErrorText } from "../../components/error-text";
 import { MonthField, type MonthChoice } from "../../components/month-field";
 import { rowLabel } from "../../components/row-label";
+import { rulesQuery } from "../../components/rules";
 import { useErrorToast, useInfoToast } from "../../components/toaster";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
@@ -33,6 +34,7 @@ import {
 } from "../../lib/categories";
 import { formatMonth, monthOf, type Month } from "../../lib/month";
 import { canTakeLegOn, takesPartInTransfers } from "../../lib/transfers";
+import { shownCategory, suggestionHint, type CategorySuggestion } from "./category-suggestions";
 import { ReviewTable } from "./review-table";
 import {
   suggestionsParams,
@@ -175,13 +177,15 @@ function ReviewLists({
 }) {
   const { t } = useTranslation("toReview");
   const { t: tCommon } = useTranslation();
-  const { api } = useApi();
+  const { api, fetchClient } = useApi();
   const categories = api.useQuery("get", "/households/{household_id}/categories", {
     params: { path: { household_id: householdId } },
   }).data?.items;
   const accounts = api.useQuery("get", "/households/{household_id}/accounts", {
     params: { path: { household_id: householdId } },
   }).data?.items;
+  // Names a suggestion's Rules; until they load, a Rule's badge says "Rule".
+  const rules = useQuery(rulesQuery(fetchClient, householdId)).data;
   const queryClient = useQueryClient();
   const suspectedQuery = useAllRows(householdId, accountId, "SUSPECTED_DUPLICATE", month, true);
   const pendingMonth = useAllRows(
@@ -208,6 +212,7 @@ function ReviewLists({
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
+  // A Category for every selected row, or none for each row's own.
   const [bulkCategory, setBulkCategory] = useState<string>();
   const [toDiscard, setToDiscard] = useState<ImportedTransaction[]>();
   const [suggesting, setSuggesting] = useState<Suggesting>();
@@ -221,8 +226,30 @@ function ReviewLists({
       ? t("notOpenYet", { month: formatMonth(rowMonth) })
       : undefined;
   };
+  // The member's pick, else the one suggestion, else Uncategorised: a
+  // refetch moves only pre-selections, never a pick.
   const categoryOf = (row: ImportedTransaction) =>
-    chosen.get(row.imported_transaction_id) ?? uncategorised;
+    shownCategory(row, chosen.get(row.imported_transaction_id), uncategorised);
+  const hintOf = (row: ImportedTransaction) => suggestionHint(row, categoryOf(row), uncategorised);
+  const ruleNames = new Map((rules ?? []).map(({ rule_id, name }) => [rule_id, name]));
+  const suggestionLabel = ({ source, rule_ids }: CategorySuggestion) => {
+    switch (source) {
+      case "RULE":
+        return rules === undefined
+          ? t("suggested.ruleUnnamed")
+          : t("suggested.rule", {
+              names: (rule_ids ?? [])
+                .map((id) => ruleNames.get(id) ?? t("suggested.deletedRule"))
+                .join(", "),
+            });
+      case "LEARNED":
+        return t("suggested.learned");
+      case "SIMILAR":
+        return t("suggested.similar");
+      default:
+        return source;
+    }
+  };
   // A row is a Transfer with another cash, bank or credit card Account in its
   // currency (statement-transfers spec, "Accept as Transfer to a bank or card
   // Account"): cash first, then bank and card, each by name. A cash Account
@@ -286,8 +313,10 @@ function ReviewLists({
     const row = visible.get(id);
     return row === undefined ? [] : [row];
   });
-  // The bulk Category fits every selected row's sign (spec, "The sign rule"):
-  // a selection mixing money out and in can only be Accepted as Uncategorised.
+  // A bulk Category fits every selected row's sign (spec, "The sign rule"): a
+  // selection mixing money out and in can only be Accepted as Uncategorised,
+  // or each with its own Category, which the sign rule doesn't limit. A bulk
+  // Category that stops fitting goes back to each row's own.
   const bulkSign = commonSign(selectedRows.map(({ amount }) => amount.amount));
   const bulkFits = (categoryId: string) => {
     const category = flattenCategories(categories ?? []).find(({ id }) => id === categoryId);
@@ -487,11 +516,14 @@ function ReviewLists({
         count={selectedRows.length}
         categories={categories}
         sign={bulkSign}
-        category={bulkCategory ?? uncategorised}
-        onCategoryChange={setBulkCategory}
+        category={bulkCategory ?? topLevel}
+        onCategoryChange={(categoryId) => {
+          setBulkCategory(categoryId === topLevel ? undefined : categoryId);
+        }}
         canAccept={allPending}
         canKeep={allSuspected}
-        onAccept={() => void run("accept", selectedRows, bulkCategory ?? uncategorised)}
+        // Without a bulk Category, each row with what its own picker shows.
+        onAccept={() => void run("accept", selectedRows, bulkCategory)}
         onKeep={() => void run("keep", selectedRows)}
         onDiscard={() => {
           setToDiscard(selectedRows);
@@ -561,6 +593,8 @@ function ReviewLists({
                     (current) => new Map([...current, [row.imported_transaction_id, categoryId]]),
                   );
                 }}
+                hintOf={hintOf}
+                suggestionLabel={suggestionLabel}
                 onAccept={(row) => void acceptRow(row)}
                 onDiscard={(row) => {
                   setToDiscard([row]);
@@ -661,6 +695,7 @@ function BulkBar({
                   id="bulk-category"
                   label={{ text: t("bulk.categoryForSelected") }}
                   categories={categories}
+                  topLevelLabel={t("bulk.eachRow")}
                   {...(mixed ? { kinds: [] } : { sign })}
                   value={category ?? null}
                   aria-describedby={mixed ? hintId : undefined}
