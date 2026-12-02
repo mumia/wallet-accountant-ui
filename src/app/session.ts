@@ -1,7 +1,13 @@
 // The sign-in session (spec, "Stack" and "Talking to the API"): oidc-client-ts
 // against Zitadel's `web` app, authorization code with PKCE, refresh tokens in
 // sessionStorage, renewed in the background. No backend-for-frontend.
-import { UserManager, WebStorageStateStore, type UserManagerSettings } from "oidc-client-ts";
+import {
+  ErrorTimeout,
+  UserManager,
+  WebStorageStateStore,
+  type User,
+  type UserManagerSettings,
+} from "oidc-client-ts";
 
 import type { ApiAuth } from "../api/auth";
 import type { Config } from "./config";
@@ -79,6 +85,72 @@ export function createSessionEndedSignal(): SessionEndedSignal {
   };
 }
 
+/**
+ * Whether a failed renewal never got an answer from Zitadel: offline, the
+ * computer asleep, a timeout (fetch rejects with a TypeError). Renewing is then
+ * worth trying again. Any other failure, such as Zitadel refusing the refresh
+ * token, means the session is over.
+ */
+export function renewalUnreachable(error: unknown): boolean {
+  return error instanceof TypeError || error instanceof ErrorTimeout;
+}
+
+/**
+ * After a background renewal couldn't reach Zitadel: tries again as soon as the
+ * browser is back online or the tab is shown again, and every `everyMs`, until
+ * a renewal succeeds or fails for another reason (then `ended`). A tab left
+ * alone while the computer sleeps thus carries on instead of showing an error.
+ */
+export function createRenewalRetry(
+  renew: () => Promise<unknown>,
+  ended: () => void,
+  everyMs = 30_000,
+): { start: () => void } {
+  let stop: (() => void) | undefined;
+  let attempting = false;
+
+  const attempt = async () => {
+    if (attempting) {
+      return;
+    }
+    attempting = true;
+    try {
+      await renew();
+      stop?.();
+    } catch (error) {
+      if (!renewalUnreachable(error)) {
+        stop?.();
+        ended();
+      }
+    } finally {
+      attempting = false;
+    }
+  };
+  const onOnline = () => void attempt();
+  const onVisible = () => {
+    if (document.visibilityState === "visible") {
+      void attempt();
+    }
+  };
+
+  return {
+    start() {
+      if (stop !== undefined) {
+        return;
+      }
+      const timer = setInterval(onOnline, everyMs);
+      window.addEventListener("online", onOnline);
+      document.addEventListener("visibilitychange", onVisible);
+      stop = () => {
+        clearInterval(timer);
+        window.removeEventListener("online", onOnline);
+        document.removeEventListener("visibilitychange", onVisible);
+        stop = undefined;
+      };
+    },
+  };
+}
+
 export interface Session {
   userManager: UserManager;
   sessionEnded: SessionEndedSignal;
@@ -88,8 +160,19 @@ export interface Session {
 export function createSession(config: Config): Session {
   const userManager = new UserManager(userManagerSettings(config, window.location.origin));
   const sessionEnded = createSessionEndedSignal();
-  userManager.events.addSilentRenewError(() => {
-    sessionEnded.end();
+  /** One renewal at a time: refresh tokens rotate, so a second use would be refused. */
+  let renewing: Promise<User | null> | undefined;
+  const renew = () =>
+    (renewing ??= userManager.signinSilent().finally(() => {
+      renewing = undefined;
+    }));
+  const retry = createRenewalRetry(renew, sessionEnded.end);
+  userManager.events.addSilentRenewError((error) => {
+    if (renewalUnreachable(error)) {
+      retry.start();
+    } else {
+      sessionEnded.end();
+    }
   });
   return {
     userManager,
@@ -99,7 +182,18 @@ export function createSession(config: Config): Session {
         const user = await userManager.getUser();
         return user === null || user.expired === true ? undefined : user.access_token;
       },
-      renew: async () => (await userManager.signinSilent())?.access_token,
+      renew: async () => {
+        try {
+          return (await renew())?.access_token;
+        } catch (error) {
+          if (!renewalUnreachable(error)) {
+            return undefined;
+          }
+          retry.start();
+          // A TypeError, so the screen says Wallet Accountant can't be reached.
+          throw new TypeError("Signing in can't be reached", { cause: error });
+        }
+      },
       sessionEnded: sessionEnded.end,
     },
   };

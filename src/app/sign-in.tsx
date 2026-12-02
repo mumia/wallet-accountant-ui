@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "react-oidc-context";
+import { useAuth, type ErrorContext } from "react-oidc-context";
+
+import { MainLandmark } from "../components/main-landmark";
 
 import { Button } from "../components/ui/button";
 import {
@@ -17,14 +19,18 @@ import { currentPage, type SessionEndedSignal } from "./session";
  * Shows the app only to a signed-in User. Anyone else goes to Zitadel and comes
  * back to the same page (react-oidc-context finishes the sign-in on
  * /auth/callback before this renders the app).
+ *
+ * A failed background renewal is not a failed sign-in: the session retries it
+ * or, if Zitadel refused it, the session-ended dialog asks to sign in again.
  */
 export function SignInGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const auth = useAuth();
+  const failure = auth.error?.source === "renewSilent" ? undefined : auth.error;
   const mustSignIn =
     !auth.isLoading &&
     !auth.isAuthenticated &&
-    auth.error === undefined &&
+    failure === undefined &&
     auth.activeNavigator === undefined;
 
   useEffect(() => {
@@ -33,15 +39,12 @@ export function SignInGate({ children }: { children: ReactNode }) {
     }
   }, [mustSignIn, auth]);
 
-  if (auth.error !== undefined) {
+  if (failure !== undefined) {
     return (
-      <main>
-        <h1>{t("signIn.failedTitle")}</h1>
-        <p>{auth.error.message}</p>
-        <button type="button" onClick={() => void auth.signinRedirect({ state: currentPage() })}>
-          {t("signIn.tryAgain")}
-        </button>
-      </main>
+      <SignInFailed
+        failure={failure}
+        tryAgain={() => void auth.signinRedirect({ state: currentPage() })}
+      />
     );
   }
   if (!auth.isAuthenticated) {
@@ -52,6 +55,35 @@ export function SignInGate({ children }: { children: ReactNode }) {
     );
   }
   return children;
+}
+
+/** fetch rejects with a TypeError when the request never got an answer. */
+function unreachable(failure: ErrorContext): boolean {
+  return failure.innerError instanceof TypeError;
+}
+
+/** Signing in failed: what went wrong, the details, and "Try again". */
+function SignInFailed({ failure, tryAgain }: { failure: ErrorContext; tryAgain: () => void }) {
+  const { t } = useTranslation();
+  const offline = unreachable(failure);
+  return (
+    <MainLandmark className="mx-auto grid max-w-xl gap-3 p-8">
+      <div role="alert" className="grid gap-3">
+        <h1 className="text-xl font-semibold">
+          {offline ? t("signIn.unreachable.title") : t("signIn.failed.title")}
+        </h1>
+        <p className="text-muted-foreground">
+          {offline ? t("signIn.unreachable.detail") : t("signIn.failed.detail")}
+        </p>
+        <p className="text-muted-foreground text-sm">
+          {t("signIn.details", { message: failure.message })}
+        </p>
+      </div>
+      <div>
+        <Button onClick={tryAgain}>{t("signIn.tryAgain")}</Button>
+      </div>
+    </MainLandmark>
+  );
 }
 
 /**
