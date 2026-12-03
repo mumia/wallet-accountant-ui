@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { differenceForDisplay, formatDecimal, formatMoney, parseAmountInput } from "./money";
+import {
+  absoluteForDisplay,
+  differenceForDisplay,
+  formatDecimal,
+  formatMoney,
+  formatMoneyWithCode,
+  parseAmountInput,
+  shareForDisplay,
+  signForDisplay,
+  sumForDisplay,
+} from "./money";
 
 describe("formatMoney", () => {
   it.each([
@@ -89,5 +99,67 @@ describe("differenceForDisplay", () => {
         { amount: "1.00", currency: "USD" },
       ),
     ).toThrow();
+  });
+});
+
+describe("formatMoneyWithCode", () => {
+  it.each([
+    [{ amount: "19.99", currency: "USD" }, "USD\u00a019.99"],
+    [{ amount: "5.0000", currency: "USDT" }, "USDT 5.0000"],
+  ] as const)("formats %j in en-US as %s", (money, text) => {
+    expect(formatMoneyWithCode(money, "en-US")).toBe(text);
+  });
+});
+
+describe("signForDisplay and absoluteForDisplay", () => {
+  it.each([
+    ["-8.00", -1, "8.00"],
+    ["0.00", 0, "0.00"],
+    ["179.60", 1, "179.60"],
+  ] as const)("%s has sign %i and is %s without it", (amount, sign, absolute) => {
+    expect(signForDisplay(amount)).toBe(sign);
+    expect(absoluteForDisplay({ amount, currency: "EUR" })).toEqual({
+      amount: absolute,
+      currency: "EUR",
+    });
+  });
+});
+
+describe("sumForDisplay", () => {
+  it("adds amounts exactly, keeping the places", () => {
+    expect(
+      sumForDisplay(
+        [
+          { amount: "0.10", currency: "EUR" },
+          { amount: "0.20", currency: "EUR" },
+        ],
+        { amount: "0.00", currency: "EUR" },
+      ),
+    ).toEqual({ amount: "0.30", currency: "EUR" });
+  });
+
+  it("is zero for none", () => {
+    expect(sumForDisplay([], { amount: "0.00", currency: "EUR" })).toEqual({
+      amount: "0.00",
+      currency: "EUR",
+    });
+  });
+
+  it("refuses another currency", () => {
+    expect(() =>
+      sumForDisplay([{ amount: "1.00", currency: "USD" }], { amount: "0.00", currency: "EUR" }),
+    ).toThrow();
+  });
+});
+
+describe("shareForDisplay", () => {
+  it.each([
+    ["870.40", "1100.00", 0.7913],
+    ["0.00", "1100.00", 0],
+    ["1108.00", "1100.00", 1],
+    ["5.00", "0.00", 1],
+    ["0.00", "0.00", 0],
+  ] as const)("%s of %s is %d", (part, whole, share) => {
+    expect(shareForDisplay(part, whole)).toBe(share);
   });
 });

@@ -46,6 +46,24 @@ export function formatMoney(money: Money, locale?: string): string {
   return `${formatter(locale, places).format(money.amount)} ${money.currency}`;
 }
 
+/**
+ * "USD 19.99": the currency's code instead of its symbol, for money in a
+ * currency the reader must not mistake for another ("$" is many dollars).
+ */
+export function formatMoneyWithCode(money: Money, locale?: string): string {
+  const digits = fractionDigits(money.amount);
+  if (intlCurrency.test(money.currency)) {
+    return formatter(locale, {
+      style: "currency",
+      currency: money.currency,
+      currencyDisplay: "code",
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(money.amount);
+  }
+  return `${money.currency} ${formatDecimal(money.amount, locale)}`;
+}
+
 /** An amount without its currency, in the locale's format: "1,234.50". */
 export function formatDecimal(amount: Decimal, locale?: string): string {
   const digits = fractionDigits(amount);
@@ -136,4 +154,56 @@ export function differenceForDisplay(a: Money, b: Money): Money {
     throw new Error(`big.js gave ${amount}`);
   }
   return { amount, currency: a.currency };
+}
+
+/** Whether an amount is below, at or above zero, for display only. */
+export function signForDisplay(amount: Decimal): -1 | 0 | 1 {
+  const sign = new Big(amount).cmp(0);
+  return sign < 0 ? -1 : sign > 0 ? 1 : 0;
+}
+
+/** The amount without its sign, for display only: never send the result. */
+export function absoluteForDisplay(money: Money): Money {
+  const amount = money.amount.replace(/^-/, "");
+  if (!isDecimal(amount)) {
+    throw new Error(`Not an amount: ${amount}`);
+  }
+  return { ...money, amount };
+}
+
+/**
+ * The sum of amounts in one currency, for display only: never send the result.
+ * `zero` is the sum of none, and carries the places the sum keeps.
+ */
+export function sumForDisplay(amounts: readonly Money[], zero: Money): Money {
+  let places = fractionDigits(zero.amount);
+  let sum = new Big(zero.amount);
+  for (const money of amounts) {
+    if (money.currency !== zero.currency) {
+      throw new Error(`Can't add ${money.currency} to ${zero.currency}`);
+    }
+    places = Math.max(places, fractionDigits(money.amount));
+    sum = sum.plus(money.amount);
+  }
+  const amount = sum.toFixed(places);
+  if (!isDecimal(amount)) {
+    throw new Error(`big.js gave ${amount}`);
+  }
+  return { amount, currency: zero.currency };
+}
+
+/**
+ * How much of `whole` `part` is, from 0 to 1, for a bar only: 1 when `part`
+ * reaches or passes `whole`, and when `whole` is 0 and `part` isn't.
+ */
+export function shareForDisplay(part: Decimal, whole: Decimal): number {
+  const of = new Big(whole);
+  const amount = new Big(part);
+  if (amount.lte(0)) {
+    return 0;
+  }
+  if (amount.gte(of)) {
+    return 1;
+  }
+  return Number(amount.div(of).toFixed(4));
 }

@@ -20,6 +20,54 @@
     "hasBudget": "has a Budget",
     "noRoots": "No Income or Expense Categories yet"
   },
+  "month": {
+    "previous": "Previous month",
+    "next": "Next month",
+    "picker": "Month shown",
+    "thisMonth": "This month",
+    "notes": "Notes on these numbers",
+    "moneyFlow": {
+      "out": "{{amount}} money out",
+      "in": "{{amount}} money in"
+    },
+    "foreignFlow": {
+      "out": "{{amount}} out",
+      "in": "{{amount}} in"
+    },
+    "uncategorised_one": "{{money}} is still Uncategorised, so these numbers aren't final.",
+    "uncategorised_other": "{{money}} are still Uncategorised, so these numbers aren't final.",
+    "notConverted": "{{money}} left out: not in {{base}}.",
+    "empty": "Nothing planned or spent in {{month}}.",
+    "columns": {
+      "category": "Category",
+      "planned": "Planned",
+      "actual": "Actual",
+      "remaining": "Remaining"
+    },
+    "remaining": {
+      "left": "{{amount}} left",
+      "over": "{{amount}} over",
+      "toCome": "{{amount}} to come",
+      "abovePlan": "{{amount}} above plan",
+      "asPlanned": "As planned"
+    },
+    "of": "{{actual}} of {{planned}}",
+    "spent": "{{actual}} spent",
+    "received": "{{actual}} received",
+    "spentYearly": "{{actual}} spent · planned yearly",
+    "receivedYearly": "{{actual}} received · planned yearly",
+    "plannedYearly": "Planned yearly",
+    "notPlanned": "Not planned",
+    "yearly": "Yearly",
+    "yearlyLink": "Yearly: see {{year}}",
+    "recurring": "Recurring amount: {{amount}}",
+    "recurringLoading": "Loading the Recurring amount…",
+    "recurringFailed": "The Recurring amount couldn't be loaded",
+    "total": "Total",
+    "notBudgeted": "Not budgeted",
+    "addBudgetTo": "Add a Budget to {{category}}",
+    "outsideAnyBudget": "Included in the total: {{amount}} outside any Budget."
+  },
   "plans": {
     "empty": "No Budgets yet. A Budget plans what a root Category should bring in or cost, per month or per year.",
     "list": "Budgets",

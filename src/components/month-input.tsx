@@ -24,6 +24,7 @@ export function MonthInput({
   value,
   onValueChange,
   januariesOnly = false,
+  hideLabel = false,
   description,
   error,
   yearRef,
@@ -34,6 +35,8 @@ export function MonthInput({
   value: Month;
   onValueChange: (value: Month) => void;
   januariesOnly?: boolean;
+  /** Keeps the label for assistive technology only, where the field speaks for itself. */
+  hideLabel?: boolean;
   /** Help shown under the field and linked to both its controls. */
   description?: string;
   error?: string;
@@ -64,7 +67,9 @@ export function MonthInput({
 
   return (
     <FieldSet data-invalid={shownError !== undefined} className="gap-2">
-      <FieldLegend variant="label">{label}</FieldLegend>
+      <FieldLegend variant="label" className={hideLabel ? "sr-only" : undefined}>
+        {label}
+      </FieldLegend>
       <div className="flex flex-wrap gap-2">
         <NativeSelect
           aria-label={t("monthInput.month")}
