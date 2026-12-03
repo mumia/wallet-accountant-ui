@@ -42,7 +42,8 @@
       "category": "Category",
       "planned": "Planned",
       "actual": "Actual",
-      "remaining": "Remaining"
+      "remaining": "Remaining",
+      "actions": "Actions"
     },
     "remaining": {
       "left": "{{amount}} left",
@@ -66,7 +67,11 @@
     "total": "Total",
     "notBudgeted": "Not budgeted",
     "addBudgetTo": "Add a Budget to {{category}}",
-    "outsideAnyBudget": "Included in the total: {{amount}} outside any Budget."
+    "outsideAnyBudget": "Included in the total: {{amount}} outside any Budget.",
+    "actions": "Actions for {{category}}",
+    "setMonth": "Set {{month}}'s amount…",
+    "changeMonth": "Change {{month}}'s amount…",
+    "backToRecurring": "Back to the Recurring amount ({{amount}})"
   },
   "plans": {
     "empty": "No Budgets yet. A Budget plans what a root Category should bring in or cost, per month or per year.",
@@ -135,6 +140,7 @@
     "override": {
       "title": "Set a month's amount: {{category}}",
       "fixedTitle": "Set {{month}}'s amount: {{category}}",
+      "changeTitle": "Change {{month}}'s amount: {{category}}",
       "description": "One month's amount instead of the Recurring amount.",
       "month": "Month",
       "amount": "Amount for the month",
