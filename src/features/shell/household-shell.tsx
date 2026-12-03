@@ -1,5 +1,12 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { FolderTreeIcon, LayoutListIcon, ListChecksIcon, PlusIcon, UsersIcon } from "lucide-react";
+import {
+  FolderTreeIcon,
+  LayoutListIcon,
+  ListChecksIcon,
+  PiggyBankIcon,
+  PlusIcon,
+  UsersIcon,
+} from "lucide-react";
 import { useEffect, useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -106,6 +113,15 @@ export function HouseholdShell({
                     {t("rules")}
                   </NavLink>
                 </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <NavLink
+                    to="/households/$householdId/budgets"
+                    householdId={householdId}
+                    icon={<PiggyBankIcon aria-hidden="true" />}
+                  >
+                    {t("budgets")}
+                  </NavLink>
+                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroup>
             <SidebarGroup>
@@ -155,6 +171,7 @@ function NavLink({
     | "/households/$householdId"
     | "/households/$householdId/categories"
     | "/households/$householdId/rules"
+    | "/households/$householdId/budgets"
     | "/households/$householdId/members";
   householdId: string;
   icon: ReactNode;

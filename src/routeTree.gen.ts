@@ -16,6 +16,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as HouseholdsHouseholdIdRouteRouteImport } from './routes/households/$householdId/route'
 import { Route as HouseholdsNewRouteImport } from './routes/households/new'
 import { Route as HouseholdsHouseholdIdIndexRouteImport } from './routes/households/$householdId/index'
+import { Route as HouseholdsHouseholdIdBudgetsRouteImport } from './routes/households/$householdId/budgets'
 import { Route as HouseholdsHouseholdIdCategoriesRouteImport } from './routes/households/$householdId/categories'
 import { Route as HouseholdsHouseholdIdMembersRouteImport } from './routes/households/$householdId/members'
 import { Route as HouseholdsHouseholdIdAccountsAccountIdRouteRouteImport } from './routes/households/$householdId/accounts/$accountId/route'
@@ -70,6 +71,12 @@ const HouseholdsHouseholdIdIndexRoute =
   HouseholdsHouseholdIdIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+  } as any)
+const HouseholdsHouseholdIdBudgetsRoute =
+  HouseholdsHouseholdIdBudgetsRouteImport.update({
+    id: '/budgets',
+    path: '/budgets',
     getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
   } as any)
 const HouseholdsHouseholdIdCategoriesRoute =
@@ -192,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/households/$householdId': typeof HouseholdsHouseholdIdRouteRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/households/new': typeof HouseholdsNewRoute
+  '/households/$householdId/budgets': typeof HouseholdsHouseholdIdBudgetsRoute
   '/households/$householdId/categories': typeof HouseholdsHouseholdIdCategoriesRoute
   '/households/$householdId/members': typeof HouseholdsHouseholdIdMembersRoute
   '/households/$householdId/': typeof HouseholdsHouseholdIdIndexRoute
@@ -218,6 +226,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/households/new': typeof HouseholdsNewRoute
+  '/households/$householdId/budgets': typeof HouseholdsHouseholdIdBudgetsRoute
   '/households/$householdId/categories': typeof HouseholdsHouseholdIdCategoriesRoute
   '/households/$householdId/members': typeof HouseholdsHouseholdIdMembersRoute
   '/households/$householdId': typeof HouseholdsHouseholdIdIndexRoute
@@ -245,6 +254,7 @@ export interface FileRoutesById {
   '/households/$householdId': typeof HouseholdsHouseholdIdRouteRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/households/new': typeof HouseholdsNewRoute
+  '/households/$householdId/budgets': typeof HouseholdsHouseholdIdBudgetsRoute
   '/households/$householdId/categories': typeof HouseholdsHouseholdIdCategoriesRoute
   '/households/$householdId/members': typeof HouseholdsHouseholdIdMembersRoute
   '/households/$householdId/': typeof HouseholdsHouseholdIdIndexRoute
@@ -274,6 +284,7 @@ export interface FileRouteTypes {
     | '/households/$householdId'
     | '/auth/callback'
     | '/households/new'
+    | '/households/$householdId/budgets'
     | '/households/$householdId/categories'
     | '/households/$householdId/members'
     | '/households/$householdId/'
@@ -300,6 +311,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/auth/callback'
     | '/households/new'
+    | '/households/$householdId/budgets'
     | '/households/$householdId/categories'
     | '/households/$householdId/members'
     | '/households/$householdId'
@@ -326,6 +338,7 @@ export interface FileRouteTypes {
     | '/households/$householdId'
     | '/auth/callback'
     | '/households/new'
+    | '/households/$householdId/budgets'
     | '/households/$householdId/categories'
     | '/households/$householdId/members'
     | '/households/$householdId/'
@@ -405,6 +418,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/households/$householdId/'
       preLoaderRoute: typeof HouseholdsHouseholdIdIndexRouteImport
+      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+    }
+    '/households/$householdId/budgets': {
+      id: '/households/$householdId/budgets'
+      path: '/budgets'
+      fullPath: '/households/$householdId/budgets'
+      preLoaderRoute: typeof HouseholdsHouseholdIdBudgetsRouteImport
       parentRoute: typeof HouseholdsHouseholdIdRouteRoute
     }
     '/households/$householdId/categories': {
@@ -579,6 +599,7 @@ const HouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren =
   )
 
 interface HouseholdsHouseholdIdRouteRouteChildren {
+  HouseholdsHouseholdIdBudgetsRoute: typeof HouseholdsHouseholdIdBudgetsRoute
   HouseholdsHouseholdIdCategoriesRoute: typeof HouseholdsHouseholdIdCategoriesRoute
   HouseholdsHouseholdIdMembersRoute: typeof HouseholdsHouseholdIdMembersRoute
   HouseholdsHouseholdIdIndexRoute: typeof HouseholdsHouseholdIdIndexRoute
@@ -592,6 +613,7 @@ interface HouseholdsHouseholdIdRouteRouteChildren {
 
 const HouseholdsHouseholdIdRouteRouteChildren: HouseholdsHouseholdIdRouteRouteChildren =
   {
+    HouseholdsHouseholdIdBudgetsRoute: HouseholdsHouseholdIdBudgetsRoute,
     HouseholdsHouseholdIdCategoriesRoute: HouseholdsHouseholdIdCategoriesRoute,
     HouseholdsHouseholdIdMembersRoute: HouseholdsHouseholdIdMembersRoute,
     HouseholdsHouseholdIdIndexRoute: HouseholdsHouseholdIdIndexRoute,

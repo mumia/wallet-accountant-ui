@@ -11,6 +11,10 @@
     "tooManyPlaces_one": "{{currency}} amounts have at most {{count}} decimal place",
     "tooManyPlaces_other": "{{currency}} amounts have at most {{count}} decimal places"
   },
+  "monthInput": {
+    "month": "Month",
+    "year": "Year"
+  },
   "signIn": {
     "signingIn": "Signing in…",
     "failed": {

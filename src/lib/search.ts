@@ -1,7 +1,7 @@
 // Search parameters several screens share, validated where each route declares them.
 import { z } from "zod";
 
-import type { MonthChoice } from "./month";
+import type { Month, MonthChoice } from "./month";
 
 /**
  * `booking_month`: a month (`2026-03`) or `all`, kept when switching between To
@@ -83,3 +83,26 @@ export type NewRuleSearch = z.infer<typeof newRuleSearch>;
 export const ruleApplicationsSearch = z.object({
   rule_id: z.string().optional().catch(undefined),
 });
+
+/**
+ * The Budgets page (budgets spec, "The Budgets page and the Plans tab"): which
+ * tab, and the month or year it shows, so a view can be linked and survives a
+ * reload.
+ */
+export const budgetsSearch = z.object({
+  tab: z.enum(["month", "year", "plans"]).optional().catch(undefined),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    // The pattern is exactly a Month.
+    .transform((month) => month as Month)
+    .optional()
+    .catch(undefined),
+  year: z
+    .string()
+    .regex(/^\d{4}$/)
+    .optional()
+    .catch(undefined),
+});
+
+export type BudgetsSearch = z.infer<typeof budgetsSearch>;
