@@ -6,7 +6,8 @@
 //   never a JS number (ADR-0002);
 // - `format: binary` (an uploaded file) becomes `Blob`, what a multipart body
 //   carries, not openapi-typescript's `string`;
-// - `x-extensible-enum` becomes its known values plus any other string. The
+// - `x-extensible-enum` becomes its known values plus any other string (and
+//   null when it is nullable). The
 //   known values document the field; TypeScript folds them into the string, so
 //   code that names them keeps its own list, tested against the contract
 //   (src/test/contract.ts).
@@ -44,9 +45,13 @@ const ast = await openapiTS(source, {
     }
     const known: unknown = (schema as Record<string, unknown>)["x-extensible-enum"];
     if (isStringArray(known)) {
+      // A nullable one (BudgetRoot.period) keeps its null, which a transform
+      // otherwise drops.
+      const nullable = (schema as Record<string, unknown>)["nullable"] === true;
       return factory.createUnionTypeNode([
         ...known.map((value) => factory.createLiteralTypeNode(factory.createStringLiteral(value))),
         anyOtherString,
+        ...(nullable ? [factory.createLiteralTypeNode(factory.createNull())] : []),
       ]);
     }
     return undefined;

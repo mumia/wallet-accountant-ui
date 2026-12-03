@@ -523,6 +523,193 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/households/{household_id}/budgets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The Household's Budgets
+     * @description Lists every root Category that has a Budget in some month, past or
+     *     future, with its plan, sorted by the Category's name, paged with a
+     *     cursor. A Category that never had a Budget isn't listed; one whose
+     *     Budget was ended still is, since its plan keeps every change.
+     */
+    get: operations["listBudgets"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/budgets/{category_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A Category's Budget
+     * @description The Category's plan: its changes, sorted by month, and its month
+     *     overrides. A Category with no Budget, a sub-Category among them,
+     *     has an empty plan. A Category that isn't the Household's is 404.
+     *     When a root with a Budget is moved under another Category, its
+     *     Budget merges into its new root's across its whole history, shortly
+     *     after the move, and it is left with an empty plan (ADR-0028).
+     */
+    get: operations["getBudget"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/budgets/{category_id}/changes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set, change or end a Budget from a month on
+     * @description Sets the Category's recurring amount from `from_month` on, until
+     *     the next later change, which stays; leaving out `amount` ends the
+     *     Budget from that month. Any month is fine, past ones included:
+     *     Budgets are plans, and Month close doesn't lock them. The same
+     *     change again records nothing. Any member may change a Budget.
+     *
+     *     Only a root Income or Expense Category of the Household has a
+     *     Budget, in the Household's Base currency. A refused change gets 422:
+     *     `/problems/invalid-budget` with a `reason`, an Internal Category
+     *     `/problems/internal-category`, and a Category that isn't the
+     *     Household's `/problems/invalid-category`. A year is either monthly
+     *     or yearly: a `YEARLY` change, ending a yearly Budget, or switching
+     *     period must start in a January, and a change can't leave a later
+     *     one switching period outside a January (`NOT_FROM_JANUARY`). An
+     *     unknown `period` gets 400.
+     *
+     *     Month overrides survive a change to the recurring amount. A change
+     *     that leaves a month without a monthly Budget, a switch to yearly or
+     *     an end, drops that month's override: `dropped_overrides` lists them.
+     */
+    post: operations["changeBudget"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/budgets/{category_id}/overrides/{month}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set a monthly Budget's amount for one month
+     * @description Sets the Category's amount for the month, which wins over its
+     *     recurring amount. 0 is fine. The override survives later changes
+     *     to the recurring amount, and stays until cleared, unless a switch
+     *     to yearly or an end leaves its month without a monthly Budget,
+     *     which drops it. Any month is fine, past ones included. Setting the
+     *     same amount again records nothing. Any member may set an override.
+     *
+     *     The Category is checked as `changeBudget` checks it, and so is the
+     *     amount. The Category must have a monthly Budget in the month: a
+     *     month without a Budget, or in a yearly year, gets 422
+     *     `/problems/invalid-budget` with the reason `NOT_MONTHLY`.
+     */
+    put: operations["setBudgetOverride"];
+    post?: never;
+    /**
+     * Clear a month's override
+     * @description Clears the Category's override for the month, so the recurring
+     *     amount applies again. Clearing a month that has no override is
+     *     also 204. A Category that isn't the Household's gets 422
+     *     `/problems/invalid-category`.
+     */
+    delete: operations["clearBudgetOverride"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/budget-months/{month}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A month's Budgets against its actuals
+     * @description The month's Income and Expense roots: every root Category with a
+     *     Budget in force in the month or with activity in it, by name. Each
+     *     shows what was planned (monthly Budgets only; a yearly root shows
+     *     its actual alone), the actual and what remains, with the actuals of
+     *     its sub-Categories that had activity. Actuals count booked
+     *     Transactions by Transaction date, rolled up under the Category tree
+     *     as it stands now, so a moved Category's past actuals count under its
+     *     new root. Transfer legs and Opening balances never count, and a
+     *     reversal cancels its original. An Expense actual is money out, shown
+     *     as a positive amount; an Income actual is money in.
+     *
+     *     `uncategorised` is the month's money in and out still in
+     *     Uncategorised, in the Base currency: the actuals aren't final until
+     *     it is zero. `not_converted` is the money in and out, per currency,
+     *     left out because it was in another currency than the Base currency
+     *     (Income, Expense and Uncategorised rows).
+     */
+    get: operations["getBudgetMonth"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/budget-years/{year}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A year's Budgets against its actuals
+     * @description The year's Income and Expense roots, in the month view's shape:
+     *     every root Category with a Budget in force in some month of the
+     *     year or with activity in it, by name. `planned` is the yearly
+     *     amount for a yearly root and the sum of its twelve months for a
+     *     monthly one, so monthly and yearly roots add up alike, in the
+     *     totals and the nets too. `actual` covers the year so far. Actuals
+     *     count as in the month view.
+     *
+     *     `uncategorised` and `not_converted` are the year's, as in the month
+     *     view.
+     */
+    get: operations["getBudgetYear"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/households/{household_id}/accounts": {
     parameters: {
       query?: never;
@@ -3614,6 +3801,202 @@ export interface components {
        */
       skipped: number;
     };
+    /**
+     * @description How often a Budget's recurring amount applies: every month, or once
+     *     a year. A yearly Budget is never split into months.
+     * @example MONTHLY
+     */
+    BudgetPeriod: "MONTHLY" | "YEARLY" | `${string}`;
+    /**
+     * @description A month, written YYYY-MM
+     * @example 2027-01
+     */
+    MonthText: string;
+    /**
+     * @description A recurring amount from a month on, until the next later change; a
+     *     change without `amount` ends the Budget from that month
+     */
+    BudgetChange: {
+      from_month: components["schemas"]["MonthText"];
+      period: components["schemas"]["BudgetPeriod"];
+      amount?: components["schemas"]["Money"];
+    };
+    /** @description A monthly Budget's amount for one month, which wins over its recurring amount */
+    BudgetOverride: {
+      month: components["schemas"]["MonthText"];
+      amount: components["schemas"]["Money"];
+    };
+    /** @description A monthly Budget's amount for one month */
+    BudgetOverrideSetting: {
+      amount: components["schemas"]["Money"];
+    };
+    /**
+     * @description A root Category's plan: its changes, sorted by month, and its month
+     *     overrides. An empty plan is no Budget.
+     */
+    Budget: {
+      /**
+       * Format: uuid
+       * @description The root Category the Budget belongs to
+       */
+      category_id: string;
+      /** @description Every change, by month; each applies until the next */
+      changes: components["schemas"]["BudgetChange"][];
+      /** @description The month overrides, by month */
+      overrides: components["schemas"]["BudgetOverride"][];
+    };
+    /** @description A Budget as a change left it */
+    BudgetChanged: {
+      budget: components["schemas"]["Budget"];
+      /** @description The month overrides the change dropped, by month */
+      dropped_overrides: components["schemas"]["BudgetOverride"][];
+    };
+    /** @description A page of a Household's Budgets */
+    BudgetPage: {
+      /** @description The Budgets on this page */
+      items: components["schemas"]["Budget"][];
+      /** @description The cursor of the next page; absent on the last page */
+      next_cursor?: string;
+    };
+    /** @description A sub-Category in a view, with the actual of its whole sub-tree */
+    BudgetNode: {
+      /**
+       * Format: uuid
+       * @description The sub-Category
+       */
+      category_id: string;
+      /** @description Its name */
+      name: string;
+      actual: components["schemas"]["Money"];
+      /** @description Its sub-Categories that had activity, by name */
+      children: components["schemas"]["BudgetNode"][];
+    };
+    /**
+     * @description A root Category in a view: its Budget for the period, if any, and
+     *     the actual of its whole sub-tree
+     */
+    BudgetRoot: {
+      /**
+       * Format: uuid
+       * @description The root Category
+       */
+      category_id: string;
+      /** @description Its name */
+      name: string;
+      /**
+       * @description The period of its Budget in force, `MONTHLY` or `YEARLY`; null
+       *     without one
+       * @example MONTHLY
+       */
+      period: "MONTHLY" | "YEARLY" | `${string}` | null;
+      planned?: components["schemas"]["Money"];
+      /**
+       * @description Whether `planned` is a month override; in the year view, whether
+       *     some month's plan in the year is
+       */
+      overridden: boolean;
+      actual: components["schemas"]["Money"];
+      remaining?: components["schemas"]["Money"];
+      /** @description Its sub-Categories that had activity, by name */
+      children: components["schemas"]["BudgetNode"][];
+    };
+    /** @description The Income or the Expense half of a view */
+    BudgetSide: {
+      planned_total: components["schemas"]["Money"];
+      actual_total: components["schemas"]["Money"];
+      /** @description The roots with a Budget or activity in the period, by name */
+      categories: components["schemas"]["BudgetRoot"][];
+    };
+    /** @description Money in and money out, both as positive amounts */
+    MoneyFlow: {
+      money_in: components["schemas"]["Money"];
+      money_out: components["schemas"]["Money"];
+    };
+    /** @description Money in and out left out of a view because it was in this currency */
+    NotConverted: {
+      currency: components["schemas"]["CurrencyCode"];
+      money_in: components["schemas"]["Money"];
+      money_out: components["schemas"]["Money"];
+    };
+    /**
+     * @description A month's Budgets against its actuals, in the Base currency.
+     *     `planned_net` and `actual_net` are money in less money out, counting
+     *     monthly plans only: yearly roots are left out of both.
+     */
+    BudgetMonth: {
+      month: components["schemas"]["MonthText"];
+      currency: components["schemas"]["CurrencyCode"];
+      income: components["schemas"]["BudgetSide"];
+      expense: components["schemas"]["BudgetSide"];
+      planned_net: components["schemas"]["Money"];
+      actual_net: components["schemas"]["Money"];
+      uncategorised: components["schemas"]["MoneyFlow"];
+      /** @description Per currency, by code; only currencies with money in or out */
+      not_converted: components["schemas"]["NotConverted"][];
+    };
+    /**
+     * @description A year's Budgets against its actuals, in the Base currency.
+     *     `planned_net` and `actual_net` are money in less money out, monthly
+     *     and yearly roots alike.
+     */
+    BudgetYear: {
+      /**
+       * Format: int32
+       * @description The year
+       * @example 2027
+       */
+      year: number;
+      currency: components["schemas"]["CurrencyCode"];
+      income: components["schemas"]["BudgetSide"];
+      expense: components["schemas"]["BudgetSide"];
+      planned_net: components["schemas"]["Money"];
+      actual_net: components["schemas"]["Money"];
+      uncategorised: components["schemas"]["MoneyFlow"];
+      /** @description Per currency, by code; only currencies with money in or out */
+      not_converted: components["schemas"]["NotConverted"][];
+    };
+    /**
+     * @description Problem details (RFC 9457) of a Budget command that is refused. A
+     *     refused Budget (`/problems/invalid-budget`) says why in `reason`.
+     */
+    BudgetProblem: {
+      /**
+       * Format: uri-reference
+       * @description Identifies the problem type
+       * @example /problems/invalid-budget
+       */
+      type: string;
+      /**
+       * @description A short, human-readable summary of the problem type
+       * @example Invalid Budget
+       */
+      title: string;
+      /**
+       * Format: int32
+       * @description The HTTP status code
+       * @example 422
+       */
+      status: number;
+      /** @description A human-readable explanation of this occurrence */
+      detail?: string;
+      /**
+       * @description Why the Budget is refused. `NOT_A_ROOT_CATEGORY`: the Category
+       *     is a sub-Category. `NEGATIVE_AMOUNT`: an amount below zero.
+       *     `INVALID_AMOUNT`: an amount in another currency than the Base
+       *     currency, or with more than its decimal places.
+       *     `NOT_FROM_JANUARY`: a `YEARLY` change, or one switching period,
+       *     that doesn't start in a January. `NOT_MONTHLY`: an override for
+       *     a month whose Budget isn't monthly.
+       * @example NOT_A_ROOT_CATEGORY
+       */
+      reason?:
+        | "NOT_A_ROOT_CATEGORY"
+        | "NEGATIVE_AMOUNT"
+        | "INVALID_AMOUNT"
+        | "NOT_FROM_JANUARY"
+        | "NOT_MONTHLY"
+        | `${string}`;
+    };
   };
   responses: {
     /** @description The bearer token is missing or invalid */
@@ -3770,6 +4153,19 @@ export interface components {
         "application/problem+json": components["schemas"]["RuleConflictProblem"];
       };
     };
+    /**
+     * @description The Budget is refused (`/problems/invalid-budget`, with a
+     *     `reason`), or its Category (`/problems/internal-category`,
+     *     `/problems/invalid-category`)
+     */
+    BudgetRefused: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["BudgetProblem"];
+      };
+    };
     /** @description An error */
     Problem: {
       headers: {
@@ -3818,6 +4214,10 @@ export interface components {
     BookingMonth: string;
     /** @description The Booking month, written YYYY-MM */
     BookingMonthPath: string;
+    /** @description The month, written YYYY-MM */
+    BudgetMonth: string;
+    /** @description The year, written YYYY */
+    BudgetYear: string;
     /** @description Where the page starts, the `next_cursor` of the previous page; absent for the first page */
     Cursor: string;
     /** @description The most items a page holds */
@@ -4624,6 +5024,240 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listBudgets: {
+    parameters: {
+      query?: {
+        /** @description Where the page starts, the `next_cursor` of the previous page; absent for the first page */
+        cursor?: components["parameters"]["Cursor"];
+        /** @description The most items a page holds */
+        limit?: components["parameters"]["Limit"];
+      };
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of the Household's Budgets */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BudgetPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  getBudget: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Category's ID */
+        category_id: components["parameters"]["CategoryID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Category's Budget */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Budget"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  changeBudget: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Category's ID */
+        category_id: components["parameters"]["CategoryID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BudgetChange"];
+      };
+    };
+    responses: {
+      /** @description The Budget as changed, and the month overrides the change dropped */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BudgetChanged"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["BudgetRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  setBudgetOverride: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Category's ID */
+        category_id: components["parameters"]["CategoryID"];
+        /** @description The month, written YYYY-MM */
+        month: components["parameters"]["BudgetMonth"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BudgetOverrideSetting"];
+      };
+    };
+    responses: {
+      /** @description The Budget with the override */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Budget"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["BudgetRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  clearBudgetOverride: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Category's ID */
+        category_id: components["parameters"]["CategoryID"];
+        /** @description The month, written YYYY-MM */
+        month: components["parameters"]["BudgetMonth"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The month has no override */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["BudgetRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  getBudgetMonth: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The month, written YYYY-MM */
+        month: components["parameters"]["BudgetMonth"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The month view */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BudgetMonth"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  getBudgetYear: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The year, written YYYY */
+        year: components["parameters"]["BudgetYear"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The year view */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BudgetYear"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
       default: components["responses"]["Problem"];
     };
   };

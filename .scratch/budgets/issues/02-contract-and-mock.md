@@ -19,10 +19,18 @@ The prototype's `Planning` module (branch `prototype/budgets`) mirrors the rules
 
 ## Acceptance criteria
 
-- [ ] `src/api/CONTRACT_VERSION` is `v0.14.0`; `make contract-check` passes
-- [ ] Mock unit tests cover the hand-off's rules and examples (plan changes, January rules, overrides, dropped overrides, month and year views)
-- [ ] `make check` and `make e2e` pass unchanged
+- [x] `src/api/CONTRACT_VERSION` is `v0.14.0`; `make contract-check` passes
+- [x] Mock unit tests cover the hand-off's rules and examples (plan changes, January rules, overrides, dropped overrides, month and year views)
+- [x] `make check` and `make e2e` pass unchanged
 
 ## Spec
 
 [spec.md](../spec.md): "Contract and mocks (ticket 02)".
+
+## Comments
+
+- 2026-12-03: built on `build/budgets-02-contract-and-mock`.
+  - The rules are in `src/mocks/budgets.ts` (pure, after the backend's `domain/plan.go` and `app/view.go`), the handlers in `src/mocks/budget-handlers.ts`, with the backend's check order and problem details word for word.
+  - `scripts/generate-api.ts` now keeps `null` on a nullable `x-extensible-enum`, so `BudgetRoot.period` is typed `… | null`.
+  - Fixtures are in 2026, where the mock's Transactions are: Salary 3,200.00 a month; Food 1,000.00 from January, 1,100.00 from April, 1,500.00 for December 2026; Car insurance (a new root with a fixed ID, so the other generated IDs don't move) 1,200.00 a year, with no Transactions; Housing and Transport have activity and no Budget. November 2026 has Uncategorised money out (from the ledger) and USD 19.99 out (a `foreignActuals` fixture).
+  - A Transaction counts in its Transaction date's month; the contract's AccountTransaction always has one.
