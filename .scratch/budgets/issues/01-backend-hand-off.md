@@ -1,6 +1,6 @@
 # 01: Backend hand-off: Budgets
 
-Status: needs-triage
+Status: resolved
 Blocked by: —
 Waits on backend: no. `v0.14.0` is tagged.
 
@@ -369,3 +369,7 @@ Food's 13,300 is 3 × 1,000 + 8 × 1,100 + December's 1,500, and `overridden` sa
 - Converting foreign-currency Transactions (they're only reported in `not_converted`).
 - A view over a custom range (only one month or one year).
 - Scheduled transactions, Matching and Forecasts: Planning's second spec, not built yet.
+
+## Comments
+
+- 2026-12-03: resolved by [spec.md](../spec.md), from the grilling and the prototype on branch `prototype/budgets`. Tickets 02–07.
