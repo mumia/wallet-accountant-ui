@@ -2,6 +2,7 @@
 // keep it in memory; mock mode keeps it in sessionStorage, so a reload in the
 // tab keeps a redeemed Invitation and a new Household.
 import type { components } from "../api/schema.gen";
+import type { ForeignFlow, Plan } from "./budgets";
 
 type Household = components["schemas"]["Household"];
 type Account = components["schemas"]["Account"];
@@ -90,6 +91,13 @@ export interface MockState {
   rules?: Record<string, Rule[]>;
   /** Each Household's Rule applications, by Household ID, in the order recorded. */
   ruleApplications?: Record<string, RuleApplicationRecord[]>;
+  /** Each Household's Budgets, by Household ID, then by Category ID; an empty plan is none. */
+  budgets?: Record<string, Record<string, Plan>>;
+  /**
+   * Each Household's money in other currencies than its Base currency, by
+   * month, which the Budget views report as `not_converted` (src/mocks/budgets.ts).
+   */
+  foreignActuals?: Record<string, ForeignFlow[]>;
   /** Each Account's Month closes, by Account ID, then by month (`2026-03`). */
   monthCloses?: Record<string, Record<string, MonthClose>>;
   /**
@@ -344,8 +352,51 @@ function homeCategories(): Category[] {
     { category_id: id(), name: "Rent", kind: "EXPENSE", parent_id: housing },
     { category_id: id(), name: "Transport", kind: "EXPENSE" },
     { category_id: id(), name: "Salary", kind: "INCOME" },
+    // A fixed ID, so the IDs id() gives after it stay as they were.
+    { category_id: carInsuranceId, name: "Car insurance", kind: "EXPENSE" },
   ];
 }
+
+/** Car insurance: a root with a yearly Budget and no Transactions yet. */
+const carInsuranceId = "0190f5f2-7c00-7000-8000-000000000e01";
+
+/**
+ * Home's Budgets, naming `categories`' IDs: Salary 3,200.00 a month; Food
+ * 1,000.00 a month from January 2026, 1,100.00 from April, and 1,500.00 for
+ * December; Car insurance 1,200.00 a year. Housing and Transport have
+ * Transactions and no Budget.
+ */
+function homeBudgets(categories: Category[]): Record<string, Plan> {
+  const categoryId = (name: string) => {
+    const found = categories.find((category) => category.name === name);
+    if (found === undefined) {
+      throw new Error(`No Category ${name}`);
+    }
+    return found.category_id;
+  };
+  return {
+    [categoryId("Salary")]: {
+      changes: [{ from_month: "2026-01", period: "MONTHLY", amount: "3200.00" }],
+      overrides: [],
+    },
+    [categoryId("Food")]: {
+      changes: [
+        { from_month: "2026-01", period: "MONTHLY", amount: "1000.00" },
+        { from_month: "2026-04", period: "MONTHLY", amount: "1100.00" },
+      ],
+      overrides: [{ month: "2026-12", amount: "1500.00" }],
+    },
+    [categoryId("Car insurance")]: {
+      changes: [{ from_month: "2026-01", period: "YEARLY", amount: "1200.00" }],
+      overrides: [],
+    },
+  };
+}
+
+/** Home's money in USD, which the Budget views leave out: November's 19.99 out. */
+const homeForeignActuals: ForeignFlow[] = [
+  { month: "2026-11", currency: "USD", money_in: "0.00", money_out: "19.99" },
+];
 
 const descriptions = [
   ["Albert Heijn", "Groceries"],
@@ -1057,6 +1108,8 @@ const seededScenarios = {
       notifications: { [seededHousehold.household_id]: homeNotifications },
       rules: { [seededHousehold.household_id]: homeRules(home) },
       ruleApplications: { [seededHousehold.household_id]: homeRuleApplications(home) },
+      budgets: { [seededHousehold.household_id]: homeBudgets(home) },
+      foreignActuals: { [seededHousehold.household_id]: homeForeignActuals },
       categories: {
         [seededHousehold.household_id]: home,
         [secondHousehold.household_id]: internalCategories(),

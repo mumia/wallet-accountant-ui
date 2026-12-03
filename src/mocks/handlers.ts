@@ -14,6 +14,7 @@ import {
 import { badRequest, http, withExactAmounts } from "./http";
 import { withCounts } from "./months";
 import { accountHandlers, checkOpeningCount, openingBalanceTransaction } from "./account-handlers";
+import { budgetHandlers } from "./budget-handlers";
 import { connectionHandlers } from "./connection-handlers";
 import { importedTransactionHandlers } from "./imported-transaction-handlers";
 import { invitationByCode, invitationHandlers, withRedeemed } from "./invitation-handlers";
@@ -624,6 +625,7 @@ export function createHandlers(db: MockDb) {
     ...monthHandlers(db),
     ...accountHandlers(db),
     ...ruleHandlers(db),
+    ...budgetHandlers(db),
 
     http.patch(
       "/households/{household_id}/accounts/{account_id}",
