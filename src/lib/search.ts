@@ -98,11 +98,8 @@ export const budgetsSearch = z.object({
     .transform((month) => month as Month)
     .optional()
     .catch(undefined),
-  year: z
-    .string()
-    .regex(/^\d{4}$/)
-    .optional()
-    .catch(undefined),
+  // The router reads `?year=2026` as the number 2026.
+  year: z.coerce.number().int().min(1).max(9999).optional().catch(undefined),
 });
 
 export type BudgetsSearch = z.infer<typeof budgetsSearch>;

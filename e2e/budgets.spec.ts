@@ -8,6 +8,7 @@ import { expectAccessible } from "./axe";
 // insurance €1,200.00 a year from January 2026. Housing and Transport have none.
 const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
 const budgets = `${home}/budgets`;
+const plansTab = `${budgets}?tab=plans`;
 
 const navigation = (page: Page) => page.getByRole("navigation", { name: "Household" });
 const plans = (page: Page) => page.getByRole("list", { name: "Budgets" });
@@ -44,7 +45,10 @@ test("the nav leads to Budgets after Rules, whose Plans tab lists each Budget no
   await navigation(page).getByRole("link", { name: "Budgets" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Budgets" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Month" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Plans" }).click();
   await expect(page.getByRole("tab", { name: "Plans" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/tab=plans/);
   await expect(planRow(page, "Car insurance")).toContainText("Expense");
   await expect(planRow(page, "Car insurance")).toContainText("€1,200.00 a year");
   // The Recurring amount, not December's override.
@@ -62,7 +66,7 @@ test("the nav leads to Budgets after Rules, whose Plans tab lists each Budget no
 });
 
 test("adds a monthly Budget from Add a Budget", async ({ page }) => {
-  await page.goto(budgets);
+  await page.goto(plansTab);
 
   await page.getByRole("button", { name: "Add a Budget" }).click();
   await expect(page.getByRole("menuitem", { name: "Food has a Budget" })).toBeVisible();
@@ -92,7 +96,7 @@ test("adds a monthly Budget from Add a Budget", async ({ page }) => {
 });
 
 test("changes a Budget from a later month, and the earlier plan stays", async ({ page }) => {
-  await page.goto(budgets);
+  await page.goto(plansTab);
   await expand(page, "Food");
   await planRow(page, "Food").getByRole("button", { name: "Change Budget…" }).click();
 
@@ -112,7 +116,7 @@ test("changes a Budget from a later month, and the earlier plan stays", async ({
 });
 
 test("sets a month's amount and goes back to the Recurring amount", async ({ page }) => {
-  await page.goto(budgets);
+  await page.goto(plansTab);
   await expand(page, "Food");
   await planRow(page, "Food").getByRole("button", { name: "Set a month's amount…" }).click();
 
@@ -137,7 +141,7 @@ test("sets a month's amount and goes back to the Recurring amount", async ({ pag
 });
 
 test("a month's amount where the Budget is yearly shows NOT_MONTHLY on Month", async ({ page }) => {
-  await page.goto(budgets);
+  await page.goto(plansTab);
   await expand(page, "Car insurance");
   await planRow(page, "Car insurance")
     .getByRole("button", { name: "Set a month's amount…" })
@@ -160,7 +164,7 @@ test("a month's amount where the Budget is yearly shows NOT_MONTHLY on Month", a
 test("a switch to yearly that drops an override is previewed, confirmed and reported", async ({
   page,
 }) => {
-  await page.goto(budgets);
+  await page.goto(plansTab);
   await expand(page, "Food");
 
   // An override in 2027 for the switch to drop.
@@ -210,7 +214,7 @@ test("a switch to yearly that drops an override is previewed, confirmed and repo
 });
 
 test("a refused change shows NOT_FROM_JANUARY on From", async ({ page }) => {
-  await page.goto(budgets);
+  await page.goto(plansTab);
   await expand(page, "Food");
   await planRow(page, "Food").getByRole("button", { name: "Change Budget…" }).click();
 
@@ -230,7 +234,7 @@ test("a refused change shows NOT_FROM_JANUARY on From", async ({ page }) => {
 });
 
 test("ends a Budget from a month on, keeping its past", async ({ page }) => {
-  await page.goto(budgets);
+  await page.goto(plansTab);
   await expand(page, "Salary");
   await planRow(page, "Salary").getByRole("button", { name: "End Budget…" }).click();
 
@@ -253,7 +257,7 @@ test("ends a Budget from a month on, keeping its past", async ({ page }) => {
 });
 
 test("a Household with no Budgets says what a Budget is", async ({ page }) => {
-  await page.goto("/households/0190f5f2-7c00-7000-8000-000000000002/budgets");
+  await page.goto("/households/0190f5f2-7c00-7000-8000-000000000002/budgets?tab=plans");
 
   await expect(
     page.getByText(

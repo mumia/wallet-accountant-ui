@@ -4,16 +4,18 @@ import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
-import { monthOf } from "../../lib/month";
+import { monthOf, type Month } from "../../lib/month";
 import type { BudgetsSearch } from "../../lib/search";
 import { AddBudgetPicker } from "./add-budget-picker";
 import { BudgetDialogs, type BudgetDialog } from "./budget-dialogs";
+import { MonthTab } from "./month-tab";
 import { PlansTab } from "./plans-tab";
 
 /**
  * The Budgets page (budgets spec, "The Budgets page and the Plans tab"): its
- * tabs, kept in the search params, and the plan dialogs every tab opens. The
- * Month and Year tabs come with tickets 04 and 06; until then it opens on Plans.
+ * tabs, kept in the search params, and the plan dialogs every tab opens. It
+ * opens on the Month tab for the current month. The Year tab comes with ticket
+ * 06; until then `tab=year` shows the Month tab.
  */
 export function BudgetsPage({
   householdId,
@@ -32,9 +34,22 @@ export function BudgetsPage({
     { params: { path: { household_id: householdId } } },
   );
   const [dialog, setDialog] = useState<BudgetDialog | null>(null);
-  // Plans starts changes from the current month.
-  const month = monthOf(new Date());
-  const tab = "plans";
+  const currentMonth = monthOf(new Date());
+  const tab = search.tab === "plans" ? "plans" : "month";
+  // Changes start from the month being viewed; on Plans, from the current month.
+  const month = tab === "month" ? (search.month ?? currentMonth) : currentMonth;
+  const showMonth = (shown: Month | undefined) => {
+    void navigate({
+      to: "/households/$householdId/budgets",
+      params: { householdId },
+      // No month is the current one.
+      search: {
+        tab: "month",
+        ...(shown === undefined ? {} : { month: shown }),
+        ...(search.year === undefined ? {} : { year: search.year }),
+      },
+    });
+  };
   const addBudget = (
     <AddBudgetPicker
       householdId={householdId}
@@ -63,10 +78,22 @@ export function BudgetsPage({
         }}
       >
         <TabsList variant="line" aria-label={t("tabs.label")}>
+          <TabsTrigger value="month" className="min-h-11 px-3">
+            {t("tabs.month")}
+          </TabsTrigger>
           <TabsTrigger value="plans" className="min-h-11 px-3">
             {t("tabs.plans")}
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="month" className="pt-2">
+          <MonthTab
+            householdId={householdId}
+            month={month}
+            currentMonth={currentMonth}
+            onMonth={showMonth}
+            onDialog={setDialog}
+          />
+        </TabsContent>
         <TabsContent value="plans" className="pt-2">
           <PlansTab
             householdId={householdId}
