@@ -73,6 +73,15 @@
     "changeMonth": "Change {{month}}'s amount…",
     "backToRecurring": "Back to the Recurring amount ({{amount}})"
   },
+  "year": {
+    "previous": "Previous year",
+    "next": "Next year",
+    "picker": "Year shown",
+    "thisYear": "This year",
+    "empty": "Nothing planned or spent in {{year}}.",
+    "plannedToKeep": "Planned to keep",
+    "kept": "Kept"
+  },
   "plans": {
     "empty": "No Budgets yet. A Budget plans what a root Category should bring in or cost, per month or per year.",
     "list": "Budgets",
