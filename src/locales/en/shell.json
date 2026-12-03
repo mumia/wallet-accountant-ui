@@ -4,6 +4,7 @@
   "accounts": "Accounts",
   "categories": "Categories",
   "rules": "Rules",
+  "budgets": "Budgets",
   "members": "Members",
   "addAccount": "Add Account",
   "toReview_one": "{{count}} row To review",

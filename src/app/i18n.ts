@@ -6,6 +6,7 @@ import firstRun from "../locales/en/firstRun.json";
 import months from "../locales/en/months.json";
 import accounts from "../locales/en/accounts.json";
 import categories from "../locales/en/categories.json";
+import budgets from "../locales/en/budgets.json";
 import members from "../locales/en/members.json";
 import rules from "../locales/en/rules.json";
 import connections from "../locales/en/connections.json";
@@ -23,6 +24,7 @@ export const resources = {
     accounts,
     categories,
     rules,
+    budgets,
     members,
     connections,
     transactions,

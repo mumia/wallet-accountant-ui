@@ -1,0 +1,107 @@
+{
+  "title": "Budgets",
+  "tabs": {
+    "label": "Budgets views",
+    "month": "Month",
+    "year": "Year",
+    "plans": "Plans"
+  },
+  "kinds": {
+    "INCOME": "Income",
+    "EXPENSE": "Expense"
+  },
+  "perPeriod": {
+    "MONTHLY": "{{amount}} a month",
+    "YEARLY": "{{amount}} a year",
+    "other": "{{amount}} ({{period}})"
+  },
+  "addBudget": {
+    "button": "Add a Budget",
+    "hasBudget": "has a Budget",
+    "noRoots": "No Income or Expense Categories yet"
+  },
+  "plans": {
+    "empty": "No Budgets yet. A Budget plans what a root Category should bring in or cost, per month or per year.",
+    "list": "Budgets",
+    "now": {
+      "ended": "Ended from {{month}}",
+      "notStarted": "Not started yet"
+    },
+    "next": {
+      "amount": "{{plan}} from {{month}}",
+      "end": "ends from {{month}}"
+    },
+    "nowAndNext": "{{now}} · {{next}}",
+    "timeline": "Timeline of {{name}}",
+    "change": "From {{month}}: {{plan}}",
+    "end": "From {{month}}: no Budget",
+    "override": "{{month}}: {{amount}} instead of {{recurring}}",
+    "overrideAlone": "{{month}}: {{amount}}",
+    "overrideBadge": "Override",
+    "backToRecurring": "Back to the Recurring amount",
+    "changeBudget": "Change Budget…",
+    "setMonth": "Set a month's amount…",
+    "endBudget": "End Budget…"
+  },
+  "dialogs": {
+    "loading": "Loading the Budget…",
+    "currency": "Planned in {{currency}}, the Household's Base currency.",
+    "amountRequired": "Enter an amount",
+    "amountNegative": "An amount can't be negative",
+    "januaryNote": "A year is either monthly or yearly, so this starts in a January.",
+    "save": "Save",
+    "saving": "Saving…",
+    "back": "Back",
+    "change": {
+      "addTitle": "Add a Budget: {{category}}",
+      "changeTitle": "Change Budget: {{category}}",
+      "period": "Period",
+      "MONTHLY": "Monthly",
+      "YEARLY": "Yearly",
+      "from": "From",
+      "amount": {
+        "MONTHLY": "Amount a month",
+        "YEARLY": "Amount a year"
+      },
+      "untilNext": "Applies from {{month}} until the next later change ({{next}}, which stays).",
+      "fromOn": "Applies from {{month}} on.",
+      "nextPlan": "{{month}}: {{plan}}",
+      "nextEnd": "{{month}}: no Budget"
+    },
+    "end": {
+      "title": "End Budget: {{category}}",
+      "description": "Past months keep their plans.",
+      "from": "No Budget from",
+      "hint": "{{month}} and later plan nothing. Past months keep their plans.",
+      "submit": "End Budget",
+      "ending": "Ending…"
+    },
+    "dropped": {
+      "note_one": "This drops {{list}} override.",
+      "note_other": "This drops {{list}} overrides.",
+      "item": "{{month}}'s {{amount}}",
+      "confirm_one": "This drops a Month override, and it won't come back",
+      "confirm_other": "This drops these Month overrides, and they won't come back",
+      "confirmItem": "{{month}}: {{amount}}"
+    },
+    "override": {
+      "title": "Set a month's amount: {{category}}",
+      "fixedTitle": "Set {{month}}'s amount: {{category}}",
+      "description": "One month's amount instead of the Recurring amount.",
+      "month": "Month",
+      "amount": "Amount for the month",
+      "recurring": "The Recurring amount is {{amount}}. This month's amount stays even if that changes.",
+      "noMonthly": "{{month}} has no monthly Budget.",
+      "back": "Back to the Recurring amount"
+    }
+  },
+  "toasts": {
+    "changed": "{{category}}'s Budget changes from {{month}}.",
+    "ended": "{{category}}'s Budget ends from {{month}}.",
+    "dropped_one": "Dropped {{list}} override.",
+    "dropped_other": "Dropped {{list}} overrides.",
+    "overrideSet": "{{category}}: {{month}}'s amount is set.",
+    "overrideCleared": "{{category}}: {{month}} is back to the Recurring amount.",
+    "clearFailed": "{{month}} couldn't go back to the Recurring amount"
+  }
+}
