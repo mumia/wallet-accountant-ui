@@ -1,11 +1,25 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, InfoIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  EllipsisIcon,
+  InfoIcon,
+} from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
+import { errorText } from "../../components/error-text";
 import { MonthInput } from "../../components/month-input";
+import { useErrorToast, useInfoToast } from "../../components/toaster";
 import { Button } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -18,7 +32,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/too
 import { formatMoney, formatMoneyWithCode, type Money } from "../../lib/money";
 import { addMonths, formatMonth, type Month } from "../../lib/month";
 import { cn } from "cn";
-import type { BudgetCategory, BudgetDialog } from "./budget-dialogs";
+import { useClearOverride, type BudgetCategory, type BudgetDialog } from "./budget-dialogs";
 import {
   isEmpty,
   notes,
@@ -243,6 +257,9 @@ function SideTable({
               {t("month.columns.actual")}
             </TableHead>
             <TableHead className="text-right sm:w-40">{t("month.columns.remaining")}</TableHead>
+            <TableHead className="w-12">
+              <span className="sr-only">{t("month.columns.actions")}</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -255,6 +272,7 @@ function SideTable({
               month={month}
               expanded={open.has(root.category_id)}
               onToggle={toggle}
+              onDialog={onDialog}
             />
           ))}
           <TableRow className="font-medium hover:bg-transparent">
@@ -270,12 +288,13 @@ function SideTable({
             <TableCell className={cn(wideOnly, amountCell)}>{money(data.planned_total)}</TableCell>
             <TableCell className={cn(wideOnly, amountCell)}>{money(data.actual_total)}</TableCell>
             <TableCell />
+            <TableCell />
           </TableRow>
         </TableBody>
         {notBudgeted.length > 0 && (
           <TableBody>
             <TableRow className="hover:bg-transparent">
-              <TableHead colSpan={4} scope="colgroup" className="pt-4 text-muted-foreground">
+              <TableHead colSpan={5} scope="colgroup" className="pt-4 text-muted-foreground">
                 {t("month.notBudgeted")}
               </TableHead>
             </TableRow>
@@ -288,6 +307,7 @@ function SideTable({
                 month={month}
                 expanded={open.has(root.category_id)}
                 onToggle={toggle}
+                onDialog={onDialog}
                 action={
                   <Button
                     variant="outline"
@@ -328,6 +348,7 @@ function RootRows({
   month,
   expanded,
   onToggle,
+  onDialog,
   action,
 }: {
   householdId: string;
@@ -336,6 +357,7 @@ function RootRows({
   month: Month;
   expanded: boolean;
   onToggle: (categoryId: string) => void;
+  onDialog: (dialog: BudgetDialog) => void;
   /** In the Remaining column instead of the words: Add a Budget on a root without one. */
   action?: ReactNode;
 }) {
@@ -420,6 +442,17 @@ function RootRows({
               </span>
             ))}
         </TableCell>
+        <TableCell className="py-1 text-right">
+          {root.period !== null && (
+            <RowMenu
+              householdId={householdId}
+              root={root}
+              period={root.period}
+              month={month}
+              onDialog={onDialog}
+            />
+          )}
+        </TableCell>
       </TableRow>
       {expanded && <ChildRows nodes={root.children} depth={1} />}
     </>
@@ -459,6 +492,7 @@ function ChildRow({ node, depth }: { node: BudgetNode; depth: number }) {
         <TableCell className={wideOnly} />
         <TableCell className={cn(wideOnly, amountCell)}>{money}</TableCell>
         <TableCell />
+        <TableCell />
       </TableRow>
       <ChildRows nodes={node.children} depth={depth + 1} />
     </>
@@ -479,16 +513,9 @@ function OverrideMarker({
   month: Month;
 }) {
   const { t } = useTranslation("budgets");
-  const { api } = useApi();
   const descriptionId = useId();
   const [wanted, setWanted] = useState(false);
-  const budget = api.useQuery(
-    "get",
-    "/households/{household_id}/budgets/{category_id}",
-    { params: { path: { household_id: householdId, category_id: categoryId } } },
-    { enabled: wanted },
-  );
-  const recurring = budget.data === undefined ? undefined : recurringAt(budget.data, month)?.amount;
+  const { budget, recurring } = useRecurringAmount(householdId, categoryId, month, wanted);
   const text =
     recurring === undefined
       ? budget.isError
@@ -522,5 +549,139 @@ function OverrideMarker({
       </span>
       <TooltipContent>{text}</TooltipContent>
     </Tooltip>
+  );
+}
+
+/**
+ * The Recurring amount in force at a month, from the Category's Budget, read
+ * only once `wanted`: the Override marker's tooltip and the row menu share it.
+ */
+function useRecurringAmount(
+  householdId: string,
+  categoryId: string,
+  month: Month,
+  wanted: boolean,
+) {
+  const { api } = useApi();
+  const budget = api.useQuery(
+    "get",
+    "/households/{household_id}/budgets/{category_id}",
+    { params: { path: { household_id: householdId, category_id: categoryId } } },
+    { enabled: wanted },
+  );
+  const recurring = budget.data === undefined ? undefined : recurringAt(budget.data, month)?.amount;
+  return { budget, recurring };
+}
+
+/**
+ * A budgeted root's ⋯ menu (budgets spec, "Row actions in the Month tab"):
+ * ticket 03's dialogs for the month being viewed, and, on a monthly root, its
+ * month's amount.
+ */
+function RowMenu({
+  householdId,
+  root,
+  period,
+  month,
+  onDialog,
+}: {
+  householdId: string;
+  root: BudgetRoot;
+  period: string;
+  month: Month;
+  onDialog: (dialog: BudgetDialog) => void;
+}) {
+  const { t } = useTranslation("budgets");
+  const { t: tCommon } = useTranslation();
+  const [opened, setOpened] = useState(false);
+  const monthly = period === "MONTHLY";
+  // Its Back to the Recurring amount item names the amount.
+  const { recurring } = useRecurringAmount(
+    householdId,
+    root.category_id,
+    month,
+    opened && root.overridden,
+  );
+  const clear = useClearOverride(householdId);
+  const toast = useInfoToast();
+  const errorToast = useErrorToast();
+  const category = categoryOf(root);
+  const names = { category: root.name, month: formatMonth(month) };
+
+  const clearOverride = () => {
+    clear.mutate(
+      {
+        params: {
+          path: { household_id: householdId, category_id: root.category_id, month },
+        },
+      },
+      {
+        onSuccess: () => {
+          toast(t("toasts.overrideCleared", names));
+        },
+        onError: (error) => {
+          const failure = errorText(error, tCommon);
+          errorToast(
+            t("toasts.clearFailed", { month: names.month }),
+            failure.detail ?? failure.title,
+          );
+        },
+      },
+    );
+  };
+
+  return (
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open) {
+          setOpened(true);
+        }
+      }}
+    >
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11 sm:size-8"
+            aria-label={t("month.actions", { category: root.name })}
+          />
+        }
+      >
+        <EllipsisIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto">
+        <DropdownMenuItem
+          onClick={() => {
+            onDialog({ type: "change", category, month });
+          }}
+        >
+          {t("plans.changeBudget")}
+        </DropdownMenuItem>
+        {monthly && (
+          <DropdownMenuItem
+            onClick={() => {
+              onDialog({ type: "override", category, month, fixedMonth: true });
+            }}
+          >
+            {t(root.overridden ? "month.changeMonth" : "month.setMonth", names)}
+          </DropdownMenuItem>
+        )}
+        {monthly && root.overridden && (
+          <DropdownMenuItem disabled={clear.isPending} onClick={clearOverride}>
+            {recurring === undefined
+              ? t("plans.backToRecurring")
+              : t("month.backToRecurring", { amount: formatMoney(recurring) })}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          onClick={() => {
+            onDialog({ type: "end", category, month });
+          }}
+        >
+          {t("plans.endBudget")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -704,7 +704,13 @@ function OverrideForm({
       <DialogHeader>
         <DialogTitle>
           {fixedMonth
-            ? t("dialogs.override.fixedTitle", names)
+            ? t(
+                // From a Month tab row that has an override, it changes it.
+                overrideAt(budget, initialMonth) === undefined
+                  ? "dialogs.override.fixedTitle"
+                  : "dialogs.override.changeTitle",
+                names,
+              )
             : t("dialogs.override.title", names)}
         </DialogTitle>
         <DialogDescription>{t("dialogs.override.description")}</DialogDescription>

@@ -80,25 +80,32 @@ test("shows monthly and yearly roots with the remaining in words, the totals and
     "Planned",
     "Actual",
     "Remaining",
+    "Actions",
   ]);
   await expect(row(income, "Salary").getByRole("cell")).toHaveText([
     "€3,200.00",
     "€0.00",
     "€3,200.00 to come",
+    "",
   ]);
 
   const expense = side(page, "Expense");
   // Yearly: no monthly plan, and a badge to the year it's planned in.
   const car = row(expense, "Car insurance");
-  await expect(car.getByRole("cell")).toHaveText(["—Planned yearly", "€0.00", "—Planned yearly"]);
+  await expect(car.getByRole("cell")).toHaveText([
+    "—Planned yearly",
+    "€0.00",
+    "—Planned yearly",
+    "",
+  ]);
   await expect(car.getByRole("link", { name: "Yearly: see 2026" })).toHaveAttribute(
     "href",
     `${budgets}?tab=year&year=2026`,
   );
 
   const food = row(expense, "Food");
-  await expect(food.getByRole("cell")).toHaveText(["€1,500.00", "€0.00", "€1,500.00 left"]);
-  await expect(row(expense, "Total").getByRole("cell")).toHaveText(["€1,500.00", "€0.00", ""]);
+  await expect(food.getByRole("cell")).toHaveText(["€1,500.00", "€0.00", "€1,500.00 left", ""]);
+  await expect(row(expense, "Total").getByRole("cell")).toHaveText(["€1,500.00", "€0.00", "", ""]);
   // No net in the Month tab.
   await expect(page.getByText(/Planned to keep/)).toHaveCount(0);
 
@@ -161,6 +168,7 @@ test("November: the notes, roots without a Budget, and a root's sub-Categories",
     "",
     "€111.67",
     "Add a Budget",
+    "",
   ]);
   await expect(
     expense.getByText("Included in the total: €1,261.67 outside any Budget."),
