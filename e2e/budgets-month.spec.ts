@@ -100,7 +100,7 @@ test("shows monthly and yearly roots with the remaining in words, the totals and
   ]);
   await expect(car.getByRole("link", { name: "Yearly: see 2026" })).toHaveAttribute(
     "href",
-    `${budgets}?tab=year&year=2026`,
+    `${budgets}?tab=year&year=2026&month=2026-12`,
   );
 
   const food = row(expense, "Food");

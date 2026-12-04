@@ -10,12 +10,13 @@ import { AddBudgetPicker } from "./add-budget-picker";
 import { BudgetDialogs, type BudgetDialog } from "./budget-dialogs";
 import { MonthTab } from "./month-tab";
 import { PlansTab } from "./plans-tab";
+import { januaryOf, searchForTab, tabOf, type BudgetsTab } from "./view-search";
+import { YearTab } from "./year-tab";
 
 /**
  * The Budgets page (budgets spec, "The Budgets page and the Plans tab"): its
  * tabs, kept in the search params, and the plan dialogs every tab opens. It
- * opens on the Month tab for the current month. The Year tab comes with ticket
- * 06; until then `tab=year` shows the Month tab.
+ * opens on the Month tab for the current month.
  */
 export function BudgetsPage({
   householdId,
@@ -35,19 +36,34 @@ export function BudgetsPage({
   );
   const [dialog, setDialog] = useState<BudgetDialog | null>(null);
   const currentMonth = monthOf(new Date());
-  const tab = search.tab === "plans" ? "plans" : "month";
-  // Changes start from the month being viewed; on Plans, from the current month.
-  const month = tab === "month" ? (search.month ?? currentMonth) : currentMonth;
-  const showMonth = (shown: Month | undefined) => {
+  const currentYear = Number(currentMonth.slice(0, 4));
+  const tab = tabOf(search);
+  const viewedMonth = search.month ?? currentMonth;
+  const viewedYear = search.year ?? currentYear;
+  // Changes start from the month being viewed: the Year tab's January; on
+  // Plans, the current month.
+  const month =
+    tab === "month" ? viewedMonth : tab === "year" ? januaryOf(viewedYear) : currentMonth;
+  const show = (next: BudgetsSearch) => {
     void navigate({
       to: "/households/$householdId/budgets",
       params: { householdId },
-      // No month is the current one.
-      search: {
-        tab: "month",
-        ...(shown === undefined ? {} : { month: shown }),
-        ...(search.year === undefined ? {} : { year: search.year }),
-      },
+      search: next,
+    });
+  };
+  // No month or year is the current one.
+  const showMonth = (shown: Month | undefined) => {
+    show({
+      tab: "month",
+      ...(shown === undefined ? {} : { month: shown }),
+      ...(search.year === undefined ? {} : { year: search.year }),
+    });
+  };
+  const showYear = (shown: number | undefined) => {
+    show({
+      tab: "year",
+      ...(search.month === undefined ? {} : { month: search.month }),
+      ...(shown === undefined ? {} : { year: shown }),
     });
   };
   const addBudget = (
@@ -70,16 +86,15 @@ export function BudgetsPage({
       <Tabs
         value={tab}
         onValueChange={(next: string) => {
-          void navigate({
-            to: "/households/$householdId/budgets",
-            params: { householdId },
-            search: { ...search, tab: next as NonNullable<BudgetsSearch["tab"]> },
-          });
+          show(searchForTab(search, next as BudgetsTab, currentMonth));
         }}
       >
         <TabsList variant="line" aria-label={t("tabs.label")}>
           <TabsTrigger value="month" className="min-h-11 px-3">
             {t("tabs.month")}
+          </TabsTrigger>
+          <TabsTrigger value="year" className="min-h-11 px-3">
+            {t("tabs.year")}
           </TabsTrigger>
           <TabsTrigger value="plans" className="min-h-11 px-3">
             {t("tabs.plans")}
@@ -88,9 +103,18 @@ export function BudgetsPage({
         <TabsContent value="month" className="pt-2">
           <MonthTab
             householdId={householdId}
-            month={month}
+            month={viewedMonth}
             currentMonth={currentMonth}
             onMonth={showMonth}
+            onDialog={setDialog}
+          />
+        </TabsContent>
+        <TabsContent value="year" className="pt-2">
+          <YearTab
+            householdId={householdId}
+            year={viewedYear}
+            currentYear={currentYear}
+            onYear={showYear}
             onDialog={setDialog}
           />
         </TabsContent>
