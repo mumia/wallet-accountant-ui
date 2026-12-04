@@ -5,6 +5,8 @@ import type { Decimal } from "../api/schema.gen";
 import {
   exactUnits,
   inForce,
+  mergedOnMove,
+  mergePlans,
   overridden,
   overriddenInYear,
   periodIn,
@@ -20,6 +22,7 @@ import {
   type Plan,
   type PlanChange,
 } from "./budgets";
+import { scenarios, seededHousehold, type MockState } from "./db";
 
 const change = (from_month: string, period: Period, amount?: Decimal): PlanChange => ({
   from_month,
@@ -203,5 +206,87 @@ describe("exactUnits", () => {
     expect(exactUnits("12.500", 2)).toBe(1250n);
     expect(exactUnits("12.505", 2)).toBeUndefined();
     expect(exactUnits("12.5", 0)).toBeUndefined();
+  });
+});
+
+describe("mergePlans", () => {
+  const monthly = (amount: Decimal, from = "2027-01"): Plan => ({
+    changes: [change(from, "MONTHLY", amount)],
+    overrides: [],
+  });
+
+  it("adds a monthly plan into a monthly root, month by month, overrides included", () => {
+    expect(mergePlans(food, monthly("200.00"), 2, 2027)).toEqual({
+      changes: [change("2027-01", "MONTHLY", "1200.00"), change("2027-04", "MONTHLY", "1300.00")],
+      overrides: [{ month: "2027-12", amount: "1700.00" }],
+    });
+  });
+
+  it("divides a yearly plan by 12 into a monthly root, the remainder in December", () => {
+    const yearly: Plan = { changes: [change("2027-01", "YEARLY", "1000.00")], overrides: [] };
+    expect(mergePlans(monthly("100.00"), yearly, 2, 2027)).toEqual({
+      changes: [change("2027-01", "MONTHLY", "183.33")],
+      overrides: [{ month: "2027-12", amount: "183.37" }],
+    });
+    // Up to the year of the move, when that is later.
+    expect(mergePlans(monthly("100.00"), yearly, 2, 2028).overrides).toEqual([
+      { month: "2027-12", amount: "183.37" },
+      { month: "2028-12", amount: "183.37" },
+    ]);
+  });
+
+  it("adds up a monthly plan's twelve months into a yearly root", () => {
+    const yearly: Plan = { changes: [change("2027-01", "YEARLY", "1200.00")], overrides: [] };
+    expect(mergePlans(yearly, food, 2, 2027)).toEqual({
+      changes: [change("2027-01", "YEARLY", "14500.00"), change("2028-01", "YEARLY", "14400.00")],
+      overrides: [],
+    });
+  });
+
+  it("carries the plan over unchanged into a root with no Budget", () => {
+    expect(mergePlans({ changes: [], overrides: [] }, food, 2, 2027)).toEqual(food);
+  });
+
+  it("leaves a year neither plans without a Budget", () => {
+    const ends: Plan = {
+      changes: [change("2027-01", "MONTHLY", "100.00"), change("2027-03", "MONTHLY")],
+      overrides: [],
+    };
+    expect(mergePlans(ends, monthly("50.00", "2029-01"), 2, 2027)).toEqual({
+      changes: [
+        change("2027-01", "MONTHLY", "100.00"),
+        change("2027-03", "MONTHLY"),
+        change("2029-01", "MONTHLY", "50.00"),
+      ],
+      overrides: [],
+    });
+  });
+});
+
+describe("mergedOnMove", () => {
+  const home = seededHousehold.household_id;
+  const state = scenarios.household();
+  const id = (name: string) =>
+    (state.categories[home] ?? []).find((category) => category.name === name)?.category_id ?? "";
+  const plan = (merged: MockState, name: string) => merged.budgets?.[home]?.[id(name)];
+
+  it("merges into the root of the new parent and leaves the moved Category with no Budget", () => {
+    // Food: 1,000 a month, 1,100 from April, 1,500 in December 2026; Car insurance 1,200 a year.
+    const merged = mergedOnMove(state, home, id("Car insurance"), id("Groceries"), 2026);
+    expect(plan(merged, "Food")).toEqual({
+      changes: [change("2026-01", "MONTHLY", "1100.00"), change("2026-04", "MONTHLY", "1200.00")],
+      overrides: [{ month: "2026-12", amount: "1600.00" }],
+    });
+    expect(plan(merged, "Car insurance")).toEqual({ changes: [], overrides: [] });
+  });
+
+  it("moves the Budget to a root that has none", () => {
+    const merged = mergedOnMove(state, home, id("Car insurance"), id("Housing"), 2026);
+    expect(plan(merged, "Housing")).toEqual(plan(state, "Car insurance"));
+  });
+
+  it("merges nothing for an unbudgeted Category, or under its own sub-tree", () => {
+    expect(mergedOnMove(state, home, id("Transport"), id("Food"), 2026)).toBe(state);
+    expect(mergedOnMove(state, home, id("Food"), id("Groceries"), 2026)).toBe(state);
   });
 });

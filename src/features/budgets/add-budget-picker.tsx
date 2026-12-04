@@ -13,7 +13,7 @@ import {
 import type { CategoryNode } from "../../lib/categories";
 import type { Month } from "../../lib/month";
 import type { BudgetCategory } from "./budget-dialogs";
-import { useBudgets } from "./budget-query";
+import { useBudgets } from "../../lib/budget-query";
 import { periodAt } from "./plan";
 
 const kinds = ["INCOME", "EXPENSE"] as const;

@@ -37,7 +37,10 @@
       "description": "Moving {{category}}, with its sub-Categories.",
       "to": "Move to",
       "topLevel": "Top level",
-      "submit": "Move"
+      "submit": "Move",
+      "addedTo": "{{category}}'s Budget will be added to {{root}}'s. Moving it back won't undo this.",
+      "movesTo": "{{category}}'s Budget will move to {{root}}. Moving it back won't undo this.",
+      "merging": "{{category}} moved. Budgets are being merged."
     }
   }
 }

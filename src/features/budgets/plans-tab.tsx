@@ -9,7 +9,7 @@ import { errorText } from "../../components/error-text";
 import type { CategoryNode } from "../../lib/categories";
 import type { Month } from "../../lib/month";
 import { useClearOverride, type BudgetCategory, type BudgetDialog } from "./budget-dialogs";
-import { useBudgets } from "./budget-query";
+import { useBudgets } from "../../lib/budget-query";
 import { nowAndNext, timeline, type Budget, type TimelineEntry } from "./plan";
 import { useBaseCurrency, usePlanText } from "./plan-text";
 

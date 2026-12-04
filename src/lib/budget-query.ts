@@ -4,10 +4,12 @@
 // query holds them all.
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
-import type { Api } from "../../api/client";
-import { useApi } from "../../api/context";
-import { unwrap } from "../../api/unwrap";
-import type { Budget } from "./plan";
+import type { Api } from "../api/client";
+import { useApi } from "../api/context";
+import type { components } from "../api/schema.gen";
+import { unwrap } from "../api/unwrap";
+
+type Budget = components["schemas"]["Budget"];
 
 const path = "/households/{household_id}/budgets";
 const pageSize = 200;
@@ -43,12 +45,15 @@ export function useBudgets(householdId: string): Budget[] {
   return useSuspenseQuery(budgetsQuery(fetchClient, householdId)).data;
 }
 
-/** One Category's Budget; an empty plan when it has none. */
-export function useBudget(householdId: string, categoryId: string) {
+/** One Category's Budget; an empty plan when it has none. Not read while `enabled` is false. */
+export function useBudget(householdId: string, categoryId: string, enabled = true) {
   const { api } = useApi();
-  return api.useQuery("get", "/households/{household_id}/budgets/{category_id}", {
-    params: { path: { household_id: householdId, category_id: categoryId } },
-  });
+  return api.useQuery(
+    "get",
+    "/households/{household_id}/budgets/{category_id}",
+    { params: { path: { household_id: householdId, category_id: categoryId } } },
+    { enabled },
+  );
 }
 
 /**
