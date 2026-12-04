@@ -15,6 +15,7 @@ import { badRequest, http, withExactAmounts } from "./http";
 import { withCounts } from "./months";
 import { accountHandlers, checkOpeningCount, openingBalanceTransaction } from "./account-handlers";
 import { budgetHandlers } from "./budget-handlers";
+import { mergedOnMove } from "./budgets";
 import { connectionHandlers } from "./connection-handlers";
 import { importedTransactionHandlers } from "./imported-transaction-handlers";
 import { invitationByCode, invitationHandlers, withRedeemed } from "./invitation-handlers";
@@ -123,6 +124,9 @@ function categoryTree(categories: Category[], parentId?: string): CategoryNode[]
       return children.length === 0 ? category : { ...category, children };
     });
 }
+
+/** How long after a move the mock merges the moved root's Budget: the backend's is eventual. */
+export const budgetMergeDelay = 1000;
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -514,6 +518,23 @@ export function createHandlers(db: MockDb) {
             ),
           },
         });
+        // Planning merges a moved root's Budget later, never in the move (ADR-0028).
+        if (category.parent_id === undefined && parentId !== undefined) {
+          const through = new Date().getFullYear();
+          setTimeout(() => {
+            const now = db.read();
+            // Unlike the backend, nothing merges once the Category is a root
+            // again: so a merge never lands in a reset mock db.
+            const stillMoved = (now.categories[params.household_id] ?? []).some(
+              (c) => c.category_id === category.category_id && c.parent_id !== undefined,
+            );
+            if (stillMoved) {
+              db.write(
+                mergedOnMove(now, params.household_id, category.category_id, parentId, through),
+              );
+            }
+          }, budgetMergeDelay);
+        }
         return response(200).json(changed);
       },
     ),

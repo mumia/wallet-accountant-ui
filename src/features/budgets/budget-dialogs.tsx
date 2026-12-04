@@ -25,7 +25,7 @@ import { Label } from "../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { formatMoney, type Decimal } from "../../lib/money";
 import type { Month } from "../../lib/month";
-import { useBudget, useRefreshBudgets } from "./budget-query";
+import { useBudget, useRefreshBudgets } from "../../lib/budget-query";
 import {
   droppedBy,
   fromMonth,

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { budgetsQuery } from "../../../features/budgets/budget-query";
+import { budgetsQuery } from "../../../lib/budget-query";
 import { BudgetsPage } from "../../../features/budgets/budgets-page";
 import { monthOf } from "../../../lib/month";
 import { budgetsSearch } from "../../../lib/search";

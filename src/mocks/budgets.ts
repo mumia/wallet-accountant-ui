@@ -449,3 +449,193 @@ export function budgetYear(
 ): BudgetYear {
   return { year, ...view(state, householdId, base, yearSpan(year, currencyPlaces(base))) };
 }
+
+// ---- The merge on move (domain/merge.go, ADR-0028) ----
+
+const yearOf = (month: string) => Number(month.slice(0, 4));
+
+/** The last year the plan names in a change or an override. */
+function lastYear(plan: Plan): number {
+  const changes = plan.changes.map(({ from_month }) => yearOf(from_month));
+  const overrides = plan.overrides.map(({ month }) => yearOf(month));
+  return Math.max(...changes, ...overrides);
+}
+
+/** What one plan gives a period, in minor units; undefined when it plans nothing then. */
+interface Part {
+  recurring: bigint;
+  planned: bigint;
+}
+
+function addParts(a: Part | undefined, b: Part | undefined): Part | undefined {
+  if (a === undefined) {
+    return b;
+  }
+  if (b === undefined) {
+    return a;
+  }
+  return { recurring: a.recurring + b.recurring, planned: a.planned + b.planned };
+}
+
+/** The month's part of a plan monthly then. */
+function monthPart(plan: Plan, month: string, places: number): Part | undefined {
+  const change = inForce(plan, month);
+  const planned = plannedFor(plan, month);
+  if (change?.amount === undefined || planned === undefined) {
+    return undefined;
+  }
+  return { recurring: toUnits(change.amount, places), planned: toUnits(planned, places) };
+}
+
+/**
+ * Each month's part of the year in a monthly root: the plan's own month when
+ * it is monthly, or its yearly amount divided by 12, rounded down, with the
+ * remainder in December when `remainder`.
+ */
+function monthlyShare(
+  plan: Plan,
+  year: number,
+  places: number,
+  remainder: boolean,
+): (month: string) => Part | undefined {
+  const yearly = plannedForYear(plan, year, places);
+  if (periodInYear(plan, year) !== "YEARLY" || yearly === undefined) {
+    return (month) => monthPart(plan, month, places);
+  }
+  const units = toUnits(yearly, places);
+  const share = units / 12n;
+  const rest = units - share * 12n;
+  return (month) => ({
+    recurring: share,
+    planned: remainder && month.endsWith("-12") ? share + rest : share,
+  });
+}
+
+/**
+ * The plan of a root once the plan of a Category moved under it has merged
+ * into it (domain.Merge): year by year, the moved plan converted into the
+ * root's period for that year (monthly into yearly adds up its twelve
+ * months, overrides included; yearly into monthly divides by 12, rounded
+ * down to `places`, with the remainder in December as an override), then the
+ * two added up. A year neither budgets stays empty, and a root with no
+ * Budget takes the moved plan unchanged. December gets the remainder only up
+ * to the later of the last year either plan names and `through`, the year of
+ * the move.
+ */
+export function mergePlans(root: Plan, moved: Plan, places: number, through: number): Plan {
+  if (moved.changes.length === 0) {
+    return root;
+  }
+  if (root.changes.length === 0) {
+    return moved;
+  }
+  const first = Math.min(
+    yearOf(root.changes[0]?.from_month ?? ""),
+    yearOf(moved.changes[0]?.from_month ?? ""),
+  );
+  const last = Math.max(lastYear(root), lastYear(moved), through);
+
+  const plan = emptyPlan();
+  const decimal = (units: bigint) => fromUnits(units, places) as Decimal;
+  // A change only where the Budget in force changes (planBuilder.change).
+  const add = (change: PlanChange) => {
+    const before = plan.changes.at(-1);
+    if (before === undefined) {
+      if (change.amount !== undefined) {
+        plan.changes.push(change);
+      }
+      return;
+    }
+    const same =
+      before.amount === undefined || change.amount === undefined
+        ? before.amount === change.amount
+        : before.period === change.period &&
+          toUnits(before.amount, places) === toUnits(change.amount, places);
+    if (!same) {
+      plan.changes.push(change);
+    }
+  };
+  const none = (month: string) => {
+    add({ from_month: month, period: "MONTHLY" });
+  };
+
+  // Nothing changes in either plan after the last year, so the year after it
+  // plans as every later year does.
+  for (let year = first; year <= last + 1; year += 1) {
+    const months = monthsOf(year);
+    const period = periodInYear(root, year) ?? periodInYear(moved, year);
+    if (period === undefined) {
+      none(months[0] ?? "");
+    } else if (period === "YEARLY") {
+      const units = (p: Plan) => {
+        const planned = plannedForYear(p, year, places);
+        return planned === undefined ? 0n : toUnits(planned, places);
+      };
+      add({
+        from_month: months[0] ?? "",
+        period: "YEARLY",
+        amount: decimal(units(root) + units(moved)),
+      });
+    } else {
+      const share = monthlyShare(moved, year, places, year <= last);
+      for (const month of months) {
+        const part = addParts(monthPart(root, month, places), share(month));
+        if (part === undefined) {
+          none(month);
+          continue;
+        }
+        add({ from_month: month, period: "MONTHLY", amount: decimal(part.recurring) });
+        if (part.planned !== part.recurring) {
+          plan.overrides.push({ month, amount: decimal(part.planned) });
+        }
+      }
+    }
+  }
+  return plan;
+}
+
+/**
+ * The state once the moved Category's Budget has merged into the Budget of
+ * the root of the parent it was moved under, as the tree stands now
+ * (app.BudgetMerges.Moved): the moved Category is left with an empty plan.
+ * A Category with no Budget, or a parent whose root is now the moved
+ * Category itself (it was moved again since), merges nothing.
+ */
+export function mergedOnMove(
+  state: MockState,
+  householdId: string,
+  movedId: string,
+  parentId: string,
+  through: number,
+): MockState {
+  const plans = state.budgets?.[householdId] ?? {};
+  const moved = plans[movedId] ?? emptyPlan();
+  if (moved.changes.length === 0) {
+    return state;
+  }
+  const categories = state.categories[householdId] ?? [];
+  const parentOf = new Map(
+    categories.map(({ category_id, parent_id }) => [category_id, parent_id]),
+  );
+  let rootId = parentId;
+  for (let up = parentOf.get(rootId); up !== undefined; up = parentOf.get(rootId)) {
+    rootId = up;
+  }
+  const household = state.households.find(({ household_id }) => household_id === householdId);
+  if (rootId === movedId || !parentOf.has(rootId) || household === undefined) {
+    return state;
+  }
+  const places = currencyPlaces(household.base_currency);
+  const root = plans[rootId] ?? emptyPlan();
+  return {
+    ...state,
+    budgets: {
+      ...state.budgets,
+      [householdId]: {
+        ...plans,
+        [rootId]: mergePlans(root, moved, places, through),
+        [movedId]: emptyPlan(),
+      },
+    },
+  };
+}

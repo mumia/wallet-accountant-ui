@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { TriangleAlertIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -9,6 +10,8 @@ import { useApi } from "../../api/context";
 import { errorStatus, isProblem } from "../../api/problem";
 import { CategoryPicker, topLevel } from "../../components/category-picker";
 import { FormAlert } from "../../components/form-alert";
+import { useInfoToast } from "../../components/toaster";
+import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -20,6 +23,8 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from "../../components/ui/field";
 import { Input } from "../../components/ui/input";
 import { flattenCategories, selfAndDescendants, type CategoryNode } from "../../lib/categories";
+import { useBudget, useRefreshBudgets } from "../../lib/budget-query";
+import { moveWarning, rootOf } from "./move-warning";
 
 export type CategoryDialog =
   | { type: "create"; kind: "EXPENSE" | "INCOME" }
@@ -97,6 +102,9 @@ export function CategoryDialogs({
     </Dialog>
   );
 }
+
+/** When the Budgets are read again after a move, for the merge that follows it. */
+const budgetsRereadAfter = 2000;
 
 function useInvalidateCategories(householdId: string) {
   const queryClient = useQueryClient();
@@ -210,17 +218,39 @@ function MoveForm({
   const { api } = useApi();
   const pickerId = useId();
   const invalidate = useInvalidateCategories(householdId);
+  const refreshBudgets = useRefreshBudgets(householdId);
+  const toast = useInfoToast();
   const move = api.useMutation("patch", "/households/{household_id}/categories/{category_id}");
   const [target, setTarget] = useState<string | null>(category.parent_id ?? topLevel);
   const exclude = useMemo(() => selfAndDescendants(tree, category.category_id), [tree, category]);
   const kind = category.kind === "INCOME" ? "INCOME" : "EXPENSE";
+
+  // Only a root has a Budget, and only a move under a Category merges it.
+  const isRoot = category.parent_id === undefined;
+  const budget = useBudget(householdId, category.category_id, isRoot);
+  const budgeted = budget.data === undefined ? undefined : budget.data.changes.length > 0;
+  const root = target === null || target === topLevel ? undefined : rootOf(tree, target);
+  const rootBudget = useBudget(
+    householdId,
+    root?.category_id ?? "",
+    budgeted === true && root !== undefined,
+  );
+  const warning = moveWarning({
+    tree,
+    category,
+    target,
+    budgeted,
+    rootBudgeted: rootBudget.data === undefined ? undefined : rootBudget.data.changes.length > 0,
+  });
+  // Move waits for the warning, so it is never pressed before it shows.
+  const reading = budget.isLoading || rootBudget.isLoading;
 
   return (
     <form
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (target === null) {
+        if (target === null || reading) {
           return;
         }
         move.mutate(
@@ -231,6 +261,12 @@ function MoveForm({
           {
             onSuccess: () => {
               void invalidate();
+              // The merge is eventual (ADR-0028): read the Budgets now and once more later.
+              void refreshBudgets();
+              setTimeout(() => void refreshBudgets(), budgetsRereadAfter);
+              if (warning !== undefined) {
+                toast(t("dialogs.move.merging", { category: category.name }));
+              }
               onDone();
             },
           },
@@ -253,9 +289,23 @@ function MoveForm({
             includeUncategorised={false}
             exclude={exclude}
             topLevelLabel={t("dialogs.move.topLevel")}
+            aria-describedby={warning === undefined ? undefined : `${pickerId}-warning`}
           />
+          <div role="status">
+            {warning !== undefined && (
+              <Alert id={`${pickerId}-warning`} role="none">
+                <TriangleAlertIcon aria-hidden />
+                <AlertDescription>
+                  {t(`dialogs.move.${warning.kind}`, {
+                    category: warning.category,
+                    root: warning.root,
+                  })}
+                </AlertDescription>
+              </Alert>
+            )}
+          </div>
         </Field>
-        <Button type="submit" disabled={move.isPending || target === null}>
+        <Button type="submit" disabled={move.isPending || target === null || reading}>
           {t("dialogs.move.submit")}
         </Button>
       </FieldGroup>
