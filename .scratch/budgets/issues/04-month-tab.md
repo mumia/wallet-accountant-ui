@@ -1,6 +1,6 @@
 # 04: The Month tab
 
-Status: ready-for-agent
+Status: done
 Blocked by: 03
 Waits on backend: no. v0.14.0 is tagged.
 

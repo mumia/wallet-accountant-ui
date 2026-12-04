@@ -1,6 +1,6 @@
 # 06: The Year tab
 
-Status: ready-for-agent
+Status: done
 Blocked by: 04
 Waits on backend: no. v0.14.0 is tagged.
 

@@ -1,6 +1,6 @@
 # 02: Move the contract to v0.14.0 and mock Budgets
 
-Status: ready-for-agent
+Status: done
 Blocked by: —
 Waits on backend: no. v0.14.0 is tagged.
 

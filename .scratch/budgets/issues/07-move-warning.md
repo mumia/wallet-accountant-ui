@@ -1,6 +1,6 @@
 # 07: Warn before moving a budgeted Category
 
-Status: ready-for-agent
+Status: done
 Blocked by: 02
 Waits on backend: no. v0.14.0 is tagged.
 
@@ -15,12 +15,12 @@ In the Categories page's Move dialog (`MoveForm` in `src/features/categories/cat
 
 ## Acceptance criteria
 
-- [ ] Moving a budgeted root under a budgeted root shows the "added to" warning; under an unbudgeted one, the "will move to" warning
-- [ ] Unbudgeted roots, sub-Categories and moves to the top level show no warning
-- [ ] After the move, the new root's plan shows the merged amounts without a reload
-- [ ] Mock unit tests cover the merge cases
-- [ ] axe passes on the Move dialog with a warning
-- [ ] `make check` and `make e2e` pass
+- [x] Moving a budgeted root under a budgeted root shows the "added to" warning; under an unbudgeted one, the "will move to" warning
+- [x] Unbudgeted roots, sub-Categories and moves to the top level show no warning
+- [x] After the move, the new root's plan shows the merged amounts without a reload
+- [x] Mock unit tests cover the merge cases
+- [x] axe passes on the Move dialog with a warning
+- [x] `make check` and `make e2e` pass
 
 ## Spec
 
