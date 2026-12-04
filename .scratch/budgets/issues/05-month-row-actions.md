@@ -1,6 +1,6 @@
 # 05: Row actions in the Month tab
 
-Status: ready-for-agent
+Status: done
 Blocked by: 04
 Waits on backend: no. v0.14.0 is tagged.
 
