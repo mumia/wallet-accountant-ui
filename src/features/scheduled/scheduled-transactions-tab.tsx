@@ -124,9 +124,17 @@ export function ScheduledTransactionsTab({
                   return (
                     <TableRow key={scheduled.scheduled_transaction_id}>
                       <TableCell className="pl-4 font-medium whitespace-normal">
-                        {/* Ticket 04 links it to its page. */}
                         <span className="inline-flex flex-wrap items-center gap-2">
-                          {scheduled.name}
+                          <Link
+                            to="/households/$householdId/scheduled/$scheduledTransactionId"
+                            params={{
+                              householdId,
+                              scheduledTransactionId: scheduled.scheduled_transaction_id,
+                            }}
+                            className="underline-offset-4 hover:underline"
+                          >
+                            {scheduled.name}
+                          </Link>
                           {isEnded(scheduled, today) && (
                             <span className="rounded-md border px-1.5 text-xs font-normal text-muted-foreground">
                               {t("list.ended")}

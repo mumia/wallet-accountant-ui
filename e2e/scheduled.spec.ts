@@ -125,6 +125,11 @@ test("a Scheduled Transfer to Savings is added signed and named after it", async
   await page.getByRole("button", { name: "Add", exact: true }).click();
 
   await expect(page.getByText("To Savings is added.")).toBeVisible();
+  // Add opens its page.
+  await expect(page.getByRole("heading", { level: 1, name: "To Savings" })).toBeVisible();
+  await expect(page.getByText("Main · -€50.00 a month on the 15th → Savings")).toBeVisible();
+
+  await page.getByRole("link", { name: "Scheduled transactions" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Scheduled" })).toBeVisible();
   // Money out of Main: the fixture's -€200.00 on the 26th, and the new -€50.00 from today.
   await expect(rowOf(page, "To Savings")).toHaveCount(2);
