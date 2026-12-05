@@ -9,6 +9,7 @@ import type { MockDb, MockState, StoredTransaction } from "./db";
 import { http, withExactAmounts } from "./http";
 import { monthOf, monthWords } from "./months";
 import { currencyPlaces, fromUnits, toUnits } from "./statement-files";
+import { unmatchedOnReversal, withScheduledMatch } from "./scheduled";
 import { accountKindDetail, kindRefusedFor } from "./transfer-kinds";
 
 type Problem = components["schemas"]["Problem"];
@@ -206,6 +207,36 @@ function reverseWithCascade(
   return { state: next, reversal: ownReversal };
 }
 
+/** How long after a reversal the mock Unmatches its Occurrence: the backend's is eventual. */
+export const occurrenceUnmatchDelay = 1000;
+
+/**
+ * A moment after a reversal, Unmatches the Occurrences the Transactions it
+ * reversed were Matched to, as the backend's planning.occurrence-unmatch
+ * handler does. Only those still reversed then: so nothing lands in a reset
+ * mock db.
+ */
+function unmatchLater(db: MockDb, householdId: string, before: MockState, after: MockState) {
+  const reversedIn = (state: MockState) =>
+    Object.values(state.transactions)
+      .flat()
+      .filter(({ reversed_by_transaction_id }) => reversed_by_transaction_id !== undefined)
+      .map(({ transaction_id }) => transaction_id);
+  const already = new Set(reversedIn(before));
+  const reversed = reversedIn(after).filter((transactionId) => !already.has(transactionId));
+  setTimeout(() => {
+    const now = db.read();
+    const still = new Set(reversedIn(now));
+    db.write(
+      unmatchedOnReversal(
+        now,
+        householdId,
+        reversed.filter((transactionId) => still.has(transactionId)),
+      ),
+    );
+  }, occurrenceUnmatchDelay);
+}
+
 /** The Transaction with its Account, when the caller can see it. */
 function findTransaction(
   state: MockState,
@@ -389,7 +420,12 @@ export function transactionHandlers(db: MockDb) {
         const respond = async (transaction: StoredTransaction) =>
           response.untyped(
             await withExactAmounts(
-              response(201).json({ ...transaction, account_id: account.account_id }),
+              response(201).json(
+                withScheduledMatch(db.read(), params.household_id, {
+                  ...transaction,
+                  account_id: account.account_id,
+                }),
+              ),
             ),
           );
         // A replay with the same Idempotency-Key answers with what it recorded.
@@ -661,7 +697,12 @@ export function transactionHandlers(db: MockDb) {
         });
         return response.untyped(
           await withExactAmounts(
-            response(200).json({ ...changed, account_id: account.account_id }),
+            response(200).json(
+              withScheduledMatch(db.read(), params.household_id, {
+                ...changed,
+                account_id: account.account_id,
+              }),
+            ),
           ),
         );
       },
@@ -697,9 +738,15 @@ export function transactionHandlers(db: MockDb) {
           return response(409).json(reversed.problem);
         }
         db.write(reversed.state);
+        unmatchLater(db, params.household_id, state, reversed.state);
         return response.untyped(
           await withExactAmounts(
-            response(201).json({ ...reversed.reversal, account_id: account.account_id }),
+            response(201).json(
+              withScheduledMatch(reversed.state, params.household_id, {
+                ...reversed.reversal,
+                account_id: account.account_id,
+              }),
+            ),
           ),
         );
       },

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Decimal } from "../api/schema.gen";
+import { fixtureToday } from "../test/server";
 import {
   exactUnits,
   inForce,
@@ -265,7 +266,7 @@ describe("mergePlans", () => {
 
 describe("mergedOnMove", () => {
   const home = seededHousehold.household_id;
-  const state = scenarios.household();
+  const state = scenarios.household(fixtureToday);
   const id = (name: string) =>
     (state.categories[home] ?? []).find((category) => category.name === name)?.category_id ?? "";
   const plan = (merged: MockState, name: string) => merged.budgets?.[home]?.[id(name)];

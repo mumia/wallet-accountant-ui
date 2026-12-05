@@ -21,6 +21,8 @@ import { importedTransactionHandlers } from "./imported-transaction-handlers";
 import { invitationByCode, invitationHandlers, withRedeemed } from "./invitation-handlers";
 import { monthHandlers } from "./month-handlers";
 import { ruleHandlers } from "./rule-handlers";
+import { scheduledHandlers } from "./scheduled-handlers";
+import { withScheduledMatch } from "./scheduled";
 import { statementImportHandlers } from "./statement-import-handlers";
 import { transactionHandlers } from "./transaction-handlers";
 
@@ -563,10 +565,11 @@ export function createHandlers(db: MockDb) {
         const start = Number(query.get("cursor") ?? "0");
         const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
         // An AccountTransaction has no Other party: only the full Transaction does.
+        const state = db.read();
         const items = all.slice(start, start + limit).map((transaction) => {
           const listed = { ...transaction };
           delete listed.party;
-          return listed;
+          return withScheduledMatch(state, params.household_id, listed);
         });
         const next = start + limit < all.length ? String(start + limit) : undefined;
         return response.untyped(
@@ -647,6 +650,7 @@ export function createHandlers(db: MockDb) {
     ...accountHandlers(db),
     ...ruleHandlers(db),
     ...budgetHandlers(db),
+    ...scheduledHandlers(db),
 
     http.patch(
       "/households/{household_id}/accounts/{account_id}",

@@ -22,13 +22,21 @@ The prototype's `Planning` module (branch `prototype/scheduled-transactions`) mi
 
 ## Acceptance criteria
 
-- [ ] `src/api/CONTRACT_VERSION` is `v0.15.0`; `make contract-check` passes
-- [ ] Mock unit tests cover the hand-off's rules and examples: the two-term Rent, the refused change, the work list with a suggestion, Confirm all with one stale item, delete refused after Unmatch, the Forecast example's numbers (Overdue lands today, a suggested one left out, a Transfer moving both Accounts, a no-balance Account, `not_converted`)
-- [ ] The bell shows the `MISSING_PAYMENT` fixture without crashing (as an unknown kind until ticket 06)
-- [ ] `make check` and `make e2e` pass unchanged
+- [x] `src/api/CONTRACT_VERSION` is `v0.15.0`; `make contract-check` passes
+- [x] Mock unit tests cover the hand-off's rules and examples: the two-term Rent, the refused change, the work list with a suggestion, Confirm all with one stale item, delete refused after Unmatch, the Forecast example's numbers (Overdue lands today, a suggested one left out, a Transfer moving both Accounts, a no-balance Account, `not_converted`)
+- [x] The bell shows the `MISSING_PAYMENT` fixture without crashing (as an unknown kind until ticket 06)
+- [x] `make check` and `make e2e` pass (not quite unchanged: see Comments)
 
 ## Spec
 
 [spec.md](../spec.md): "Contract and mocks (ticket 02)".
 
 ## Comments
+
+- 2026-12-05: built on `build/scheduled-transactions-02-contract-and-mock`. Decided while building:
+  - **Rent reuses Main's Rent rows.** Its amount is −1,150.00, Main's monthly rent, and its Matched history points at Main's existing rows on the 1st; a month without one gets a generated `TRF LISBON LETTINGS` row. It starts 14 months back, but not before Main's start date (2026-01-01). On a clock in November 2026 nothing is added to Main but yesterday's Basic-Fit row.
+  - **Other fixture choices:** Salary is 3,000.00 on the 20th (Main's salary rows are 3,200.00, so it never gets a suggestion); Gym's bank row is Uncategorised and suggested by its Party; Gym's Category is a new Expense root, Sport; the ended one is "Freelance retainer", every Occurrence Skipped.
+  - **The test db seeds the fixtures on a fixed day** (`fixtureToday`, 2026-11-22, in `src/test/server.ts`), so unit tests don't drift with the calendar. A test that reads Occurrences or the Forecast pins `Date` to it, as `src/mocks/scheduled-handlers.test.ts` does.
+  - **Tests changed by the fixtures:** the bell's contract-drift test skips `MISSING_PAYMENT` until ticket 06; `e2e/notifications.spec.ts` pins its clock and counts the new unread row (shown as an unknown kind, not a button); the Budgets December numbers count December's Rent row (Month total €1,150.00, Year "Kept €19,448.24"); `e2e/transactions.spec.ts` counts yesterday's Basic-Fit row and pins the "all months" test's clock.
+  - **Reversal** Unmatches after `occurrenceUnmatchDelay` (1 s), only for Transactions still reversed by then.
+  - **The hand-off's work-list example** leaves out March's Upcoming Salary (25th, within `until=2027-03-31`); the mock lists it, as the backend would.
