@@ -20,16 +20,26 @@ Waits on backend: no. v0.15.0 is tagged.
 
 ## Acceptance criteria
 
-- [ ] Rent shows two terms after "Change from a date…" from the fixture's change month with a new amount; earlier Occurrences keep the old amount
-- [ ] A change from a settled date is refused under From; the From picker greys out settled dates
-- [ ] Ending Phone sets "Ends {date}" and it shows Ended once the date passes (pinned clock)
-- [ ] Deleting a Matched one offers End it instead; deleting Gym (never settled) returns to the list without it
-- [ ] Unmatch and Unskip return an Occurrence to its date-derived state
-- [ ] axe passes on the page and each dialog (including the delete refusal)
-- [ ] `make check` and `make e2e` pass
+- [x] Rent shows two terms after "Change from a date…" from the fixture's change month with a new amount; earlier Occurrences keep the old amount
+- [x] A change from a settled date is refused under From; the From picker greys out settled dates
+- [x] Ending Phone sets "Ends {date}" and it shows Ended once the date passes (pinned clock)
+- [x] Deleting a Matched one offers End it instead; deleting Gym (never settled) returns to the list without it
+- [x] Unmatch and Unskip return an Occurrence to its date-derived state
+- [x] axe passes on the page and each dialog (including the delete refusal)
+- [x] `make check` and `make e2e` pass
 
 ## Spec
 
 [spec.md](../spec.md): stories 8–12; "The Scheduled transaction's page (ticket 04)".
 
 ## Comments
+
+- 2026-12-05: built on `build/scheduled-transactions-04-detail-page`, stacked on ticket 03's branch (PR #99, not yet merged). Decided while building:
+  - **The Occurrence actions are built here, shared.** `occurrence-actions.tsx` holds `useOccurrenceWrites` (Match, Unmatch, Skip, Unskip; each toasts with Undo, refusals in the UI's words), `PickTransactionDialog` and `StateBadge`, for ticket 05 to reuse. Unmatch and Unskip offer Undo too (re-Match the same Transaction, Skip again).
+  - **"Matched to {date} · {description}"** reads the Account's Booking months around each Matched Occurrence (± window, and the month after), and the Counterpart Account's for a Scheduled Transfer. A Transaction not found there reads "Matched to a Transaction".
+  - **Pick's "Fits" ignores the Party**: `AccountTransaction` has none. It uses the sign, the amount ± tolerance, and the Category (or the Transfer's Counterpart Account), and never marks a reversed or already-Matched Transaction.
+  - **The term fields moved** from the create page to `scheduled-term-fields.tsx`, which the Change dialog reuses. The Change dialog refuses a From before the earliest allowed date before sending.
+  - **The month-of-Transactions query moved** to `src/lib/account-transactions.ts`: the boundaries lint rule forbids one feature importing from another.
+  - **Edit with nothing changed** sends nothing and toasts "Nothing changed.", as a no-op change does.
+  - `e2e/transactions.spec.ts:116` is flaky. It fails 2 runs in 6 on ticket 03's commit too, so this branch didn't cause it.
+

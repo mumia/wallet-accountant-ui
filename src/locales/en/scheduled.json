@@ -147,5 +147,132 @@
     "SAME_ACCOUNT": "Choose another Account than {{account}}.",
     "CURRENCY_MISMATCH": "Both Accounts must have the same currency.",
     "ACCOUNT_KIND_NOT_SUPPORTED": "Loans and crypto wallets can't take Transfers."
+  },
+  "detail": {
+    "back": "Scheduled transactions",
+    "gone": "This Scheduled transaction was deleted.",
+    "then": "then",
+    "thenFrom": "from {{date}}",
+    "ends": "Ends {{date}}",
+    "noEnd": "No end",
+    "window_one": "Matching window ±{{count}} day",
+    "window_other": "Matching window ±{{count}} days",
+    "settled": "Occurrences up to {{date}} are settled",
+    "actions": {
+      "change": "Change from a date…",
+      "edit": "Edit name, window and end…",
+      "end": "End…",
+      "delete": "Delete…"
+    },
+    "terms": "Terms",
+    "termFrom": "From {{date}}:",
+    "tolerance": "(± {{amount}})",
+    "party": "· Party {{party}}",
+    "occurrences": "Occurrences",
+    "range": "{{from}} – {{until}}",
+    "earlier": "Earlier months",
+    "later": "Later months",
+    "noOccurrences": "No Occurrences from {{from}} to {{until}}.",
+    "columns": {
+      "date": "Date",
+      "expected": "Expected",
+      "state": "State",
+      "details": "Details"
+    },
+    "matchedTo": "Matched to {{date}} · {{description}}",
+    "matchedUnknown": "Matched to a Transaction",
+    "cancel": "Cancel",
+    "change": {
+      "title": "Change {{name}} from a date",
+      "description": "What it expects from this date on.",
+      "from": "From",
+      "fromHint": "Replaces every term from this date on; earlier Occurrences keep theirs.",
+      "fromHintSettled": "Occurrences up to {{date}} are settled, so a change starts after that. Replaces every term from this date on; earlier Occurrences keep theirs.",
+      "filled": "Filled with the term in force on {{date}}.",
+      "submit": "Change",
+      "changed": "{{name}} is changed.",
+      "nothingChanged": "Nothing changed."
+    },
+    "edit": {
+      "title": "Edit {{name}}",
+      "description": "Its name, matching window and end apply to every Occurrence.",
+      "endDate": "Ends on",
+      "endHint": "The last date an Occurrence can fall on. Leave it blank for no end.",
+      "submit": "Save",
+      "saved": "{{name}} is saved."
+    },
+    "end": {
+      "title": "End {{name}}",
+      "description": "No Occurrence falls after this date.",
+      "date": "Last date an Occurrence can fall on",
+      "hint": "It stays listed, with its history.",
+      "submit": "End",
+      "ended": "{{name}} ends on {{date}}."
+    },
+    "delete": {
+      "title": "Delete {{name}}?",
+      "description": "Use this for a mistake. To stop it, End it instead.",
+      "refusedTitle": "{{name}} can't be deleted",
+      "refused": "{{name}} has Matched or Skipped Occurrences, so it can't be deleted. End it instead: it stops, and keeps its history.",
+      "endInstead": "End it instead",
+      "confirm": "Delete",
+      "deleting": "Deleting…",
+      "deleted": "{{name}} is deleted."
+    },
+    "problems": {
+      "settledFrom": "An Occurrence on or after this date is Matched or Skipped: choose a date after it.",
+      "settledEnd": "An Occurrence on or after this date is Matched or Skipped: choose a date after it.",
+      "beforeStart": "A change can't start before {{date}}, its start date."
+    }
+  },
+  "occurrences": {
+    "states": {
+      "OVERDUE": "Overdue",
+      "DUE": "Due",
+      "UPCOMING": "Upcoming",
+      "MATCHED": "Matched",
+      "SKIPPED": "Skipped"
+    },
+    "suggested": "Suggested: {{date}} · {{amount}} · {{description}}",
+    "confirm": "Confirm",
+    "pick": "Pick a Transaction…",
+    "skip": "Skip",
+    "unmatch": "Unmatch",
+    "unskip": "Unskip",
+    "undo": "Undo",
+    "done": {
+      "match": "{{name}} on {{date}} is Matched.",
+      "skip": "{{name}} on {{date}} is Skipped.",
+      "unmatch": "{{name}} on {{date}} is no longer Matched.",
+      "unskip": "{{name}} on {{date}} is expected again."
+    },
+    "failed": "{{name}} on {{date}} didn't change",
+    "problems": {
+      "NOT_A_CANDIDATE": "This Transaction doesn't fit the Occurrence any more.",
+      "NO_SUCH_OCCURRENCE": "This Occurrence no longer exists: its Scheduled transaction was changed.",
+      "OCCURRENCE_SETTLED": "This Occurrence was already Matched or Skipped.",
+      "TRANSACTION_ALREADY_MATCHED": "This Transaction was just Matched to another Occurrence.",
+      "NOT_FOUND": "Its Scheduled transaction was deleted."
+    }
+  },
+  "pick": {
+    "title": "Pick a Transaction for {{name}} on {{date}}",
+    "description_one": "Transactions on {{account}} dated within {{count}} day of {{date}}. The likely fits come first.",
+    "description_other": "Transactions on {{account}} dated within {{count}} days of {{date}}. The likely fits come first.",
+    "label": "Transactions",
+    "loading": "Reading Transactions…",
+    "empty_one": "No Transactions on {{account}} within {{count}} day of {{date}}.",
+    "empty_other": "No Transactions on {{account}} within {{count}} days of {{date}}.",
+    "columns": {
+      "date": "Date",
+      "description": "Description",
+      "amount": "Amount",
+      "action": "Match"
+    },
+    "fits": "Fits",
+    "match": "Match",
+    "matchRow": "Match {{description}} on {{date}}",
+    "refused": "It can't be Matched",
+    "cancel": "Cancel"
   }
 }

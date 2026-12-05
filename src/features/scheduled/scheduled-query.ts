@@ -9,6 +9,7 @@ import { unwrap } from "../../api/unwrap";
 
 export type ScheduledTransaction = components["schemas"]["ScheduledTransaction"];
 export type ScheduledTerm = components["schemas"]["ScheduledTerm"];
+export type Occurrence = components["schemas"]["Occurrence"];
 
 const path = "/households/{household_id}/scheduled-transactions";
 const pageSize = 200;
@@ -20,9 +21,60 @@ const pageSize = 200;
 export const scheduledKey = (householdId: string) =>
   ["get", path, { params: { path: { household_id: householdId } } }] as const;
 
-/** After a Scheduled transaction write: every list of them. */
+/** The paths whose reads a Scheduled transaction or Occurrence write changes. */
+const plannedPaths = new Set([
+  path,
+  `${path}/{scheduled_transaction_id}`,
+  `${path}/{scheduled_transaction_id}/occurrences`,
+  "/households/{household_id}/occurrences",
+  "/households/{household_id}/forecast",
+]);
+
+/** The Household a read's key (openapi-react-query's) is for, if any. */
+function householdOfKey(key: readonly unknown[]): string | undefined {
+  const init = key[2] as { params?: { path?: { household_id?: unknown } } } | undefined;
+  const id = init?.params?.path?.household_id;
+  return typeof id === "string" ? id : undefined;
+}
+
+/**
+ * After a Scheduled transaction or Occurrence write: the lists of them, each
+ * one's page and Occurrences, the Household's Occurrences and its Forecast.
+ */
 export const refreshAfterScheduledWrite = (queryClient: QueryClient, householdId: string) =>
-  queryClient.invalidateQueries({ queryKey: scheduledKey(householdId) });
+  queryClient.invalidateQueries({
+    predicate: ({ queryKey }) =>
+      queryKey[0] === "get" &&
+      typeof queryKey[1] === "string" &&
+      plannedPaths.has(queryKey[1]) &&
+      householdOfKey(queryKey) === householdId,
+  });
+
+/** One Scheduled transaction's read (`getScheduledTransaction`). */
+export const scheduledTransactionQuery = (
+  api: Api["api"],
+  householdId: string,
+  scheduledTransactionId: string,
+) =>
+  api.queryOptions("get", `${path}/{scheduled_transaction_id}`, {
+    params: {
+      path: { household_id: householdId, scheduled_transaction_id: scheduledTransactionId },
+    },
+  });
+
+/** Its Occurrences dated `from` to `until`, both included, in every state. */
+export const scheduledOccurrencesQuery = (
+  api: Api["api"],
+  householdId: string,
+  scheduledTransactionId: string,
+  range: { from: string; until: string },
+) =>
+  api.queryOptions("get", `${path}/{scheduled_transaction_id}/occurrences`, {
+    params: {
+      path: { household_id: householdId, scheduled_transaction_id: scheduledTransactionId },
+      query: range,
+    },
+  });
 
 /**
  * Every one of the Household's Scheduled transactions, by name, read page by

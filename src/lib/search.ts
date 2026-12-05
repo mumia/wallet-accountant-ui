@@ -120,3 +120,20 @@ export type ScheduledSearch = z.infer<typeof scheduledSearch>;
 export const newScheduledSearch = z.object({
   account: z.string().optional().catch(undefined),
 });
+
+/**
+ * A Scheduled transaction's page (scheduled-transactions spec, "The Scheduled
+ * transaction's page"): `from`, the first month of the 12 months of
+ * Occurrences it shows.
+ */
+export const scheduledTransactionSearch = z.object({
+  from: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    // The pattern is exactly a Month.
+    .transform((month) => month as Month)
+    .optional()
+    .catch(undefined),
+});
+
+export type ScheduledTransactionSearch = z.infer<typeof scheduledTransactionSearch>;

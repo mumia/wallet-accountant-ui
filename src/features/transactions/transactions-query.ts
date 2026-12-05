@@ -15,27 +15,17 @@ import type { components } from "../../api/schema.gen";
 import { errorText } from "../../components/error-text";
 import { useErrorToast, useInfoToast } from "../../components/toaster";
 import { refetchAccountReads, useRefetchAccountReads } from "../../lib/account-query";
+import {
+  monthTransactionsQuery,
+  readPage,
+  transactionsKey,
+  type AccountTransaction,
+} from "../../lib/account-transactions";
 import type { Month } from "../../lib/month";
 
-export type AccountTransaction = components["schemas"]["AccountTransaction"];
 type Page = components["schemas"]["AccountTransactionPage"];
 
-const path = "/households/{household_id}/accounts/{account_id}/transactions";
-const pageSize = 200;
-
-/**
- * Every Transactions read of the Account starts with this key, in the shape
- * openapi-react-query uses, so a write elsewhere can invalidate it by path.
- */
-export function transactionsKey(householdId: string, accountId: string) {
-  return ["get", path, { params: { path: { household_id: householdId, account_id: accountId } } }];
-}
-
-function monthKey(householdId: string, accountId: string, month: Month, inTransit: boolean) {
-  const pathParams = { household_id: householdId, account_id: accountId };
-  const query = inTransit ? { booking_month: month, in_transit: true } : { booking_month: month };
-  return ["get", path, { params: { path: pathParams, query } }, "all-pages"];
-}
+export { transactionsKey, type AccountTransaction };
 
 function allKey(householdId: string, accountId: string) {
   return [...transactionsKey(householdId, accountId), "infinite"];
@@ -43,50 +33,22 @@ function allKey(householdId: string, accountId: string) {
 
 function usePage() {
   const { fetchClient } = useApi();
-  return async (
+  return (
     householdId: string,
     accountId: string,
     query: { booking_month?: Month; in_transit?: true; cursor?: string },
-  ) => {
-    return unwrap(
-      await fetchClient.GET(path, {
-        params: {
-          path: { household_id: householdId, account_id: accountId },
-          query: { ...query, limit: pageSize },
-        },
-      }),
-    );
-  };
+  ) => readPage(fetchClient, householdId, accountId, query);
 }
 
-/**
- * One month, every page of it; with `inTransit`, only its Transfer legs In
- * transit, as the backend filters them (`in_transit=true`).
- */
+/** One month, every page of it (`monthTransactionsQuery`). */
 export function useMonthTransactions(
   householdId: string,
   accountId: string,
   month: Month,
   inTransit = false,
 ) {
-  const page = usePage();
-  return useQuery({
-    queryKey: monthKey(householdId, accountId, month, inTransit),
-    queryFn: async () => {
-      const items: AccountTransaction[] = [];
-      let cursor: string | undefined;
-      do {
-        const next: Page = await page(householdId, accountId, {
-          booking_month: month,
-          ...(inTransit ? { in_transit: true as const } : {}),
-          ...(cursor === undefined ? {} : { cursor }),
-        });
-        items.push(...next.items);
-        cursor = next.next_cursor;
-      } while (cursor !== undefined);
-      return items;
-    },
-  });
+  const { fetchClient } = useApi();
+  return useQuery(monthTransactionsQuery(fetchClient, householdId, accountId, month, inTransit));
 }
 
 /** All months, oldest first, a page at a time. */
