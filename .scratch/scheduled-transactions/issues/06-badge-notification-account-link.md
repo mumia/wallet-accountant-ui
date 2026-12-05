@@ -26,3 +26,5 @@ Waits on backend: no. v0.15.0 is tagged.
 [spec.md](../spec.md): stories 19, 23; "The Match badge, reversals, the Notification and the Account link (ticket 06)".
 
 ## Comments
+
+- 2026-12-05 (from ticket 02): `src/features/shell/notifications-bell.test.ts` skips `MISSING_PAYMENT` in its contract-drift test (`notYetShown`); drop that once the bell words it. `e2e/notifications.spec.ts` asserts it as an unknown kind: change that too.

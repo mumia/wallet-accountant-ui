@@ -710,6 +710,312 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/households/{household_id}/scheduled-transactions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The Household's Scheduled transactions
+     * @description Lists the Household's Scheduled transactions, sorted by name
+     *     (ignoring case), then ID, paged with a cursor. With `account_id`,
+     *     only those on that Account, or with it as their Counterpart
+     *     Account. Deleted Scheduled transactions aren't listed.
+     */
+    get: operations["listScheduledTransactions"];
+    put?: never;
+    /**
+     * Create a Scheduled transaction
+     * @description Records money expected on known dates on one Account: a signed
+     *     `amount` (positive is money in), within an optional `tolerance`
+     *     (exact by default), for a Category, or, with
+     *     `counterpart_account_id`, as a Scheduled Transfer to or from
+     *     another Account. It repeats by `recurrence` from `start_date`,
+     *     until `end_date`, or for a number of `occurrences`, which is turned
+     *     into an end date when recorded, or for ever. Occurrences are worked
+     *     out when read; only Matching or Skipping one is ever stored. Any
+     *     member may create one. Names don't have to be unique.
+     *
+     *     A refused Scheduled transaction gets 422:
+     *     `/problems/invalid-scheduled-transaction` with a `reason`; an
+     *     Account that isn't the Household's `/problems/invalid-account`; a
+     *     Category that isn't the Household's `/problems/invalid-category`,
+     *     and an Internal one `/problems/internal-category`. The Category's
+     *     kind must agree with the amount's sign (ADR-0004).
+     */
+    post: operations["createScheduledTransaction"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A Scheduled transaction
+     * @description The Scheduled transaction: its terms, by `from_date`, its end date
+     *     and the date of its next Occurrence. A deleted one is 404.
+     */
+    get: operations["getScheduledTransaction"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete a Scheduled transaction
+     * @description Deletes a Scheduled transaction created by mistake: it is no longer
+     *     listed and reads as 404. Once any of its Occurrences was ever
+     *     Matched or Skipped, even if that was later undone, it can't be
+     *     deleted (409 `/problems/scheduled-transaction-settled`): set its
+     *     end date instead.
+     */
+    delete: operations["deleteScheduledTransaction"];
+    options?: never;
+    head?: never;
+    /**
+     * Rename a Scheduled transaction, or change its matching window or its end
+     * @description Changes what is given and keeps the rest. None of these is dated:
+     *     each applies to the whole Scheduled transaction. `end_date: null`
+     *     removes the end. Ending a Scheduled transaction means setting its
+     *     end date. The same values again record nothing.
+     *
+     *     A blank name, an end date before the start date
+     *     (`END_BEFORE_START`), or one on or before the latest Matched or
+     *     Skipped Occurrence (`SETTLED_OCCURRENCE`) gets 422
+     *     `/problems/invalid-scheduled-transaction`.
+     */
+    patch: operations["updateScheduledTransaction"];
+    trace?: never;
+  };
+  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change a Scheduled transaction from a date onward
+     * @description Gives the Scheduled transaction a whole new term from `from_date`:
+     *     the amount, tolerance, Category or Counterpart Account, Party and
+     *     recurrence, which is anchored at `from_date`. It replaces every
+     *     term from that date on, and keeps the Occurrences before it.
+     *     Changing nothing records nothing. A single Occurrence can't be
+     *     changed, only Skipped.
+     *
+     *     The term is checked as on create (422). `from_date` can't be
+     *     before the start date (`INVALID_RECURRENCE`), nor on or before the
+     *     latest Matched or Skipped Occurrence (`SETTLED_OCCURRENCE`), so a
+     *     settled Occurrence never moves or changes amount.
+     */
+    post: operations["changeScheduledTransaction"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A Scheduled transaction's Occurrences
+     * @description Every Occurrence of the Scheduled transaction dated from `from` to
+     *     `until`, both included, in every state, sorted by date: at most 24
+     *     months (400 otherwise). States are worked out when read, today
+     *     being the UTC date: `MATCHED` or `SKIPPED` when that is stored for
+     *     it; otherwise `UPCOMING` after today, `DUE` from today back to
+     *     `matching_window_days` days ago, and `OVERDUE` before that. A
+     *     `MATCHED` one names its `transaction_id`, and an unsettled one its
+     *     `suggestion`, worked out as in `listOccurrences`.
+     */
+    get: operations["listScheduledTransactionOccurrences"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Match an Occurrence to a Transaction
+     * @description Confirms that the Transaction is the money the Occurrence expected.
+     *     The Transaction must still be a candidate: booked on the
+     *     Scheduled transaction's Account (or, for a Scheduled Transfer, a
+     *     leg naming the Counterpart Account, or the opposite leg on the
+     *     Counterpart Account), neither reversed nor a reversal, dated
+     *     within `matching_window_days` of the Occurrence, of the expected
+     *     amount's sign and within its tolerance, and in the same Category
+     *     or with the same Party. Any candidate can be Matched, not only the
+     *     suggested one, and a closed month doesn't matter. Matching it again
+     *     to the same Transaction changes nothing.
+     *
+     *     `/problems/invalid-occurrence-match` says why it is refused in
+     *     `reason`: 422 for `NOT_A_CANDIDATE` and `NO_SUCH_OCCURRENCE` (the
+     *     Scheduled transaction produces no Occurrence on that date); 409
+     *     for `OCCURRENCE_SETTLED` (already Matched to another Transaction,
+     *     or Skipped) and `TRANSACTION_ALREADY_MATCHED` (Matched to another
+     *     Occurrence, even by a confirm that raced this one).
+     */
+    put: operations["matchOccurrence"];
+    post?: never;
+    /**
+     * Unmatch an Occurrence
+     * @description Removes the Occurrence's Match, so it goes back to its date-derived
+     *     state and its Transaction can be Matched again. An Occurrence that
+     *     isn't Matched is left as it is. A date the Scheduled transaction
+     *     produces no Occurrence on gets 422
+     *     `/problems/invalid-occurrence-match` (`NO_SUCH_OCCURRENCE`).
+     */
+    delete: operations["unmatchOccurrence"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Skip an Occurrence
+     * @description Records that the Occurrence won't happen, so it is no longer due,
+     *     overdue or forecast. Skipping it again changes nothing. A Matched
+     *     Occurrence gets 409 `/problems/invalid-occurrence-match`
+     *     (`OCCURRENCE_SETTLED`): Unmatch it first. A date the Scheduled
+     *     transaction produces no Occurrence on gets 422
+     *     (`NO_SUCH_OCCURRENCE`). Once any Occurrence was Skipped, the
+     *     Scheduled transaction can no longer be deleted, even after an
+     *     Unskip.
+     */
+    put: operations["skipOccurrence"];
+    post?: never;
+    /**
+     * Unskip an Occurrence
+     * @description Undoes a Skip made by mistake, so the Occurrence is expected again.
+     *     An Occurrence that isn't Skipped is left as it is. A date the
+     *     Scheduled transaction produces no Occurrence on gets 422
+     *     `/problems/invalid-occurrence-match` (`NO_SUCH_OCCURRENCE`).
+     */
+    delete: operations["unskipOccurrence"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/occurrence-matches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirm several Matches at once
+     * @description Confirms each Match the member saw, usually the suggestions in the
+     *     Occurrences list, as `matchOccurrence` does. Each one is confirmed
+     *     in its own database transaction, so one stale suggestion doesn't
+     *     block the rest, and the response reports each one's `outcome`, in
+     *     the order given. At most 100 at once.
+     */
+    post: operations["confirmOccurrenceMatches"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/occurrences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The Household's Occurrences to work through
+     * @description Every `OVERDUE` and `DUE` Occurrence of the Household's Scheduled
+     *     transactions, and the `UPCOMING` ones up to `until`, sorted by
+     *     date, then name. Each has its `suggestion`: the booked Transaction
+     *     suggested as its Match, when there is one. Suggestions are worked
+     *     out when read: every pair of an unsettled Occurrence and a
+     *     candidate is ranked by date distance, then amount distance, then
+     *     Transaction ID, and taken greedily, so no Transaction is suggested
+     *     twice. A suggested Match already takes the Occurrence out of the
+     *     Forecast.
+     */
+    get: operations["listOccurrences"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/households/{household_id}/forecast": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The Household's 12-month Forecast
+     * @description Each Account's balance at the end of every day from today (UTC) to
+     *     the same day 12 months later, worked out when read. It starts from
+     *     the Account's booked `balance` today, and every unsettled Occurrence
+     *     with no suggested Match adds its expected amount on its date: an
+     *     `OVERDUE` or `DUE` one today. A Scheduled Transfer subtracts it on
+     *     its Account and adds it on its Counterpart Account. The tolerance
+     *     never widens it, and Matched, Skipped and suggested Occurrences
+     *     don't count: their money is already in the booked balance, or never
+     *     comes.
+     *
+     *     An Account awaiting its first Statement import has no `balance`, an
+     *     empty `series` and no `lowest`. `total` adds up, day by day, the
+     *     series of every Account in the Base currency, whatever its kind;
+     *     `not_converted` names the Accounts in other currencies, left out of
+     *     it. `lowest` is the first day with the lowest balance. `pending`
+     *     is the note on what the Forecast leaves out: the Account's pending
+     *     Imported transactions, not yet booked.
+     */
+    get: operations["getForecast"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/households/{household_id}/accounts": {
     parameters: {
       query?: never;
@@ -2442,12 +2748,17 @@ export interface components {
      *     carries `statement_import_id`, `connection_id`, `account_id` and
      *     `suspected_duplicates`. A `MEMBER_JOINED`, `MEMBER_LEFT` or
      *     `MEMBER_REMOVED` one carries `member`, and a `MEMBER_REMOVED` one
-     *     also `removed_by`. Fields of other kinds are absent.
+     *     also `removed_by`. A `MISSING_PAYMENT` one is about an Overdue
+     *     Occurrence with no suggested Match, and carries
+     *     `scheduled_transaction_id`, `account_id`, `occurrence_date`,
+     *     `expected_amount` and `name`. Fields of other kinds are absent.
      */
     Notification: {
       /**
        * Format: uuid
-       * @description The Notification's ID (UUIDv7)
+       * @description The Notification's ID: a UUIDv7, except for a `MISSING_PAYMENT`
+       *     one, whose ID is name-based (UUIDv5) on its Occurrence, so an
+       *     Occurrence raises one at most
        */
       notification_id: string;
       /**
@@ -2459,6 +2770,7 @@ export interface components {
         | "MEMBER_JOINED"
         | "MEMBER_LEFT"
         | "MEMBER_REMOVED"
+        | "MISSING_PAYMENT"
         | `${string}`;
       /**
        * Format: uuid
@@ -2472,7 +2784,7 @@ export interface components {
       connection_id?: string;
       /**
        * Format: uuid
-       * @description The Account of the Statement import
+       * @description The Account of the Statement import, or of the Overdue Occurrence
        */
       account_id?: string;
       /**
@@ -2483,6 +2795,23 @@ export interface components {
       suspected_duplicates?: number;
       member?: components["schemas"]["UserRef"];
       removed_by?: components["schemas"]["UserRef"];
+      /**
+       * Format: uuid
+       * @description The Scheduled transaction whose Occurrence is Overdue
+       */
+      scheduled_transaction_id?: string;
+      /**
+       * Format: date
+       * @description The Overdue Occurrence's date
+       * @example 2027-02-25
+       */
+      occurrence_date?: string;
+      expected_amount?: components["schemas"]["Money"];
+      /**
+       * @description The Scheduled transaction's name when the Notification was raised
+       * @example Salary
+       */
+      name?: string;
       /**
        * Format: date-time
        * @description When the Notification was raised
@@ -2652,6 +2981,7 @@ export interface components {
       match_id?: string;
       /** @description Whether an Accept as Transfer recorded this cash leg automatically */
       created_by_transfer?: boolean;
+      scheduled_match?: components["schemas"]["ScheduledMatch"];
     };
     /**
      * @description A Transaction as seen from its Account: its signed amount there
@@ -2734,6 +3064,7 @@ export interface components {
       match_id?: string;
       /** @description Whether an Accept as Transfer recorded this cash leg automatically */
       created_by_transfer?: boolean;
+      scheduled_match?: components["schemas"]["ScheduledMatch"];
     };
     /**
      * @description A Transaction on a cash Account. Its other side is `category_id`, or
@@ -3997,6 +4328,524 @@ export interface components {
         | "NOT_MONTHLY"
         | `${string}`;
     };
+    /**
+     * @description How often a Scheduled transaction repeats: `ONCE`, on its date;
+     *     `WEEKLY`, every `interval` weeks on its date's weekday; `MONTHLY`,
+     *     every `interval` months on `day_of_month`, falling back to a
+     *     shorter month's last day, the first being the first such day on or
+     *     after its date; `YEARLY`, every year on its date's month and day,
+     *     29 February falling on 28 February in other years. There's no
+     *     shifting to business days.
+     * @example MONTHLY
+     */
+    RecurrenceKind: "ONCE" | "WEEKLY" | "MONTHLY" | "YEARLY" | `${string}`;
+    /**
+     * @description How a term repeats from its `from_date`. `interval` (1–99, default
+     *     1) is only for `WEEKLY` and `MONTHLY`, and `day_of_month` (1–31,
+     *     default the date's day) only for `MONTHLY`; anything else is
+     *     refused (`INVALID_RECURRENCE`). Read back, both are filled in for
+     *     the kinds that take them.
+     */
+    Recurrence: {
+      kind: components["schemas"]["RecurrenceKind"];
+      /**
+       * Format: int32
+       * @description Every how many weeks or months
+       * @example 1
+       */
+      interval?: number;
+      /**
+       * Format: int32
+       * @description The day of the month a `MONTHLY` term falls on
+       * @example 25
+       */
+      day_of_month?: number;
+    };
+    /**
+     * @description The Scheduled transaction's name, trimmed; names don't have to be unique
+     * @example Salary
+     */
+    ScheduledTransactionName: string;
+    /**
+     * @description The Party a Category Scheduled transaction expects, trimmed: a
+     *     Transaction with the same Party (ignoring case) is a candidate for
+     *     Matching even under another Category
+     * @example ACME Ltd
+     */
+    ScheduledParty: string;
+    /**
+     * Format: int32
+     * @description N: an Occurrence is `DUE` from its date until N days after it, then
+     *     `OVERDUE`, and Matching looks for Transactions dated within ±N
+     *     days of it
+     * @example 5
+     */
+    MatchingWindowDays: number;
+    /**
+     * @description A Scheduled transaction to create: exactly one of `category_id`
+     *     and `counterpart_account_id`, and at most one of `end_date` and
+     *     `occurrences`
+     */
+    ScheduledTransactionCreation: {
+      name: components["schemas"]["ScheduledTransactionName"];
+      /**
+       * Format: uuid
+       * @description The Account the money is expected on
+       */
+      account_id: string;
+      /**
+       * Format: uuid
+       * @description The Income or Expense Category expected; its kind must agree with the amount's sign
+       */
+      category_id?: string;
+      /**
+       * Format: uuid
+       * @description The other Account of a Scheduled Transfer
+       */
+      counterpart_account_id?: string;
+      party?: components["schemas"]["ScheduledParty"];
+      amount: components["schemas"]["Money"];
+      tolerance?: components["schemas"]["Money"];
+      recurrence: components["schemas"]["Recurrence"];
+      /**
+       * Format: date
+       * @description The date the first term starts from, which anchors its recurrence; past dates are fine
+       * @example 2027-01-25
+       */
+      start_date: string;
+      /**
+       * Format: date
+       * @description The last date an Occurrence can fall on, included
+       * @example 2027-12-31
+       */
+      end_date?: string;
+      /**
+       * Format: int32
+       * @description How many Occurrences there are, turned into an end date when recorded
+       * @example 12
+       */
+      occurrences?: number;
+      matching_window_days?: components["schemas"]["MatchingWindowDays"];
+    };
+    /** @description A whole new term from a date, replacing every term from that date on */
+    ScheduledTransactionChange: {
+      /**
+       * Format: date
+       * @description The date the term starts from, which anchors its recurrence
+       * @example 2027-06-25
+       */
+      from_date: string;
+      /**
+       * Format: uuid
+       * @description The Income or Expense Category expected
+       */
+      category_id?: string;
+      /**
+       * Format: uuid
+       * @description The other Account of a Scheduled Transfer
+       */
+      counterpart_account_id?: string;
+      party?: components["schemas"]["ScheduledParty"];
+      amount: components["schemas"]["Money"];
+      tolerance?: components["schemas"]["Money"];
+      recurrence: components["schemas"]["Recurrence"];
+    };
+    /** @description What to change on a Scheduled transaction; what is left out is kept */
+    ScheduledTransactionUpdate: {
+      name?: components["schemas"]["ScheduledTransactionName"];
+      matching_window_days?: components["schemas"]["MatchingWindowDays"];
+      /**
+       * Format: date
+       * @description The last date an Occurrence can fall on, included; `null` removes the end
+       * @example 2027-12-31
+       */
+      end_date?: string | null;
+    };
+    /**
+     * @description What a Scheduled transaction expects from `from_date` until the
+     *     next term's: a Category or a Counterpart Account, an amount within
+     *     a tolerance, and a recurrence anchored at `from_date`
+     */
+    ScheduledTerm: {
+      /**
+       * Format: date
+       * @description The date the term starts from
+       * @example 2027-01-25
+       */
+      from_date: string;
+      /**
+       * Format: uuid
+       * @description The Income or Expense Category expected
+       */
+      category_id?: string;
+      /**
+       * Format: uuid
+       * @description The other Account of a Scheduled Transfer
+       */
+      counterpart_account_id?: string;
+      party?: components["schemas"]["ScheduledParty"];
+      amount: components["schemas"]["Money"];
+      tolerance: components["schemas"]["Money"];
+      recurrence: components["schemas"]["Recurrence"];
+    };
+    /**
+     * @description Money expected on known dates on one Account. Its Occurrences are
+     *     worked out from its terms when read. The first term's `from_date`
+     *     is its start date.
+     */
+    ScheduledTransaction: {
+      /**
+       * Format: uuid
+       * @description The Scheduled transaction's ID (UUIDv7)
+       */
+      scheduled_transaction_id: string;
+      name: components["schemas"]["ScheduledTransactionName"];
+      /**
+       * Format: uuid
+       * @description The Account the money is expected on
+       */
+      account_id: string;
+      matching_window_days: components["schemas"]["MatchingWindowDays"];
+      /**
+       * Format: date
+       * @description The last date an Occurrence can fall on, included; absent when it has no end
+       * @example 2027-12-25
+       */
+      end_date?: string;
+      /** @description Every term, by `from_date`; each applies until the next */
+      terms: components["schemas"]["ScheduledTerm"][];
+      /**
+       * Format: date
+       * @description The date of its first Occurrence on or after today (UTC), whatever its state; absent when there's none
+       * @example 2027-02-25
+       */
+      next_occurrence?: string;
+    };
+    /** @description A page of a Household's Scheduled transactions */
+    ScheduledTransactionPage: {
+      /** @description The Scheduled transactions on this page */
+      items: components["schemas"]["ScheduledTransaction"][];
+      /** @description The cursor of the next page; absent on the last page */
+      next_cursor?: string;
+    };
+    /**
+     * @description Where an Occurrence stands, worked out when read, today being the
+     *     UTC date: `MATCHED` to a Transaction or `SKIPPED` when that is
+     *     stored for it; otherwise `UPCOMING` after today, `DUE` from today
+     *     back to `matching_window_days` days ago, `OVERDUE` before that
+     * @example DUE
+     */
+    OccurrenceState: "UPCOMING" | "DUE" | "OVERDUE" | "MATCHED" | "SKIPPED" | `${string}`;
+    /**
+     * @description One date a Scheduled transaction expects money on, identified by
+     *     the Scheduled transaction and the date
+     */
+    Occurrence: {
+      /**
+       * Format: uuid
+       * @description The Scheduled transaction it belongs to
+       */
+      scheduled_transaction_id: string;
+      name: components["schemas"]["ScheduledTransactionName"];
+      /**
+       * Format: uuid
+       * @description The Account the money is expected on
+       */
+      account_id: string;
+      /**
+       * Format: uuid
+       * @description For an Occurrence of a Scheduled Transfer, the Counterpart
+       *     Account the money moves to or from
+       */
+      counterpart_account_id?: string;
+      /**
+       * Format: date
+       * @description The date the money is expected on
+       * @example 2027-02-25
+       */
+      date: string;
+      expected_amount: components["schemas"]["Money"];
+      tolerance: components["schemas"]["Money"];
+      state: components["schemas"]["OccurrenceState"];
+      /**
+       * Format: uuid
+       * @description The Transaction a `MATCHED` Occurrence is Matched to
+       */
+      transaction_id?: string;
+      suggestion?: components["schemas"]["Transaction"];
+    };
+    /** @description Occurrences, by date */
+    OccurrenceList: {
+      /** @description The Occurrences */
+      items: components["schemas"]["Occurrence"][];
+    };
+    /** @description The Occurrence of a Scheduled transaction a Transaction is Matched to */
+    ScheduledMatch: {
+      /**
+       * Format: uuid
+       * @description The Scheduled transaction
+       */
+      scheduled_transaction_id: string;
+      name: components["schemas"]["ScheduledTransactionName"];
+      /**
+       * Format: date
+       * @description The Occurrence's date
+       * @example 2027-02-25
+       */
+      occurrence_date: string;
+    };
+    /** @description The Transaction to Match an Occurrence to */
+    OccurrenceMatchRequest: {
+      /**
+       * Format: uuid
+       * @description A booked Transaction that is a candidate for the Occurrence
+       */
+      transaction_id: string;
+    };
+    /** @description One Match to confirm */
+    OccurrenceMatchItem: {
+      /**
+       * Format: uuid
+       * @description The Occurrence's Scheduled transaction
+       */
+      scheduled_transaction_id: string;
+      /**
+       * Format: date
+       * @description The Occurrence's date
+       * @example 2027-02-25
+       */
+      date: string;
+      /**
+       * Format: uuid
+       * @description The Transaction to Match it to
+       */
+      transaction_id: string;
+    };
+    /** @description The Matches to confirm, as the member saw them */
+    OccurrenceMatchConfirmation: {
+      /** @description The Matches, at most 100 */
+      items: components["schemas"]["OccurrenceMatchItem"][];
+    };
+    /**
+     * @description What came of confirming one Match: `MATCHED`, also when it was
+     *     already Matched to that Transaction; `NOT_FOUND`, the Scheduled
+     *     transaction isn't the Household's or was deleted; otherwise the
+     *     `reason` `matchOccurrence` would refuse it with
+     * @example MATCHED
+     */
+    OccurrenceMatchOutcome:
+      | "MATCHED"
+      | "NOT_FOUND"
+      | "NOT_A_CANDIDATE"
+      | "TRANSACTION_ALREADY_MATCHED"
+      | "OCCURRENCE_SETTLED"
+      | "NO_SUCH_OCCURRENCE"
+      | `${string}`;
+    /** @description One confirmed Match and its outcome */
+    OccurrenceMatchResult: {
+      /**
+       * Format: uuid
+       * @description The Occurrence's Scheduled transaction
+       */
+      scheduled_transaction_id: string;
+      /**
+       * Format: date
+       * @description The Occurrence's date
+       * @example 2027-02-25
+       */
+      date: string;
+      /**
+       * Format: uuid
+       * @description The Transaction
+       */
+      transaction_id: string;
+      outcome: components["schemas"]["OccurrenceMatchOutcome"];
+    };
+    /** @description Each confirmed Match's outcome, in the order given */
+    OccurrenceMatchResultList: {
+      /** @description The outcomes */
+      items: components["schemas"]["OccurrenceMatchResult"][];
+    };
+    /**
+     * @description The Household's Forecast from `from` to `until`, both included:
+     *     each Account's, and the total over the Base-currency Accounts
+     */
+    Forecast: {
+      /**
+       * Format: date
+       * @description The first day, today (UTC)
+       * @example 2027-01-15
+       */
+      from: string;
+      /**
+       * Format: date
+       * @description The last day, the same day 12 months later
+       * @example 2028-01-15
+       */
+      until: string;
+      currency: components["schemas"]["CurrencyCode"];
+      total: components["schemas"]["ForecastTotal"];
+      /** @description Every Account of the Household, in the order they were added */
+      accounts: components["schemas"]["AccountForecast"][];
+      /** @description The Accounts in another currency than the Base currency, left out of `total` */
+      not_converted: string[];
+    };
+    /** @description The Base-currency Accounts' balances added up day by day, in the Base currency */
+    ForecastTotal: {
+      /** @description One point per day, from `from` to `until` */
+      series: components["schemas"]["ForecastPoint"][];
+      lowest: components["schemas"]["ForecastPoint"];
+    };
+    /**
+     * @description One Account's Forecast, in its Account currency. An Account awaiting
+     *     its first Statement import has no `balance`, an empty `series` and no
+     *     `lowest`.
+     */
+    AccountForecast: {
+      /**
+       * Format: uuid
+       * @description The Account
+       */
+      account_id: string;
+      currency: components["schemas"]["CurrencyCode"];
+      balance?: components["schemas"]["Money"];
+      /** @description One point per day, from `from` to `until` */
+      series: components["schemas"]["ForecastPoint"][];
+      lowest?: components["schemas"]["ForecastPoint"];
+      pending: components["schemas"]["ForecastPending"];
+    };
+    /** @description A balance at the end of a day */
+    ForecastPoint: {
+      /**
+       * Format: date
+       * @description The day
+       * @example 2027-02-01
+       */
+      date: string;
+      balance: components["schemas"]["Money"];
+    };
+    /**
+     * @description The Account's pending Imported transactions, which the Forecast
+     *     leaves out until they are booked: how many, and their money in and
+     *     money out, both as positive amounts
+     */
+    ForecastPending: {
+      /**
+       * Format: int32
+       * @description How many
+       * @example 3
+       */
+      count: number;
+      money_in: components["schemas"]["Money"];
+      money_out: components["schemas"]["Money"];
+    };
+    /**
+     * @description Problem details (RFC 9457) of an Occurrence command that is refused
+     *     (`/problems/invalid-occurrence-match`), with why in `reason`
+     */
+    OccurrenceMatchProblem: {
+      /**
+       * Format: uri-reference
+       * @description Identifies the problem type
+       * @example /problems/invalid-occurrence-match
+       */
+      type: string;
+      /**
+       * @description A short, human-readable summary of the problem type
+       * @example Invalid Occurrence match
+       */
+      title: string;
+      /**
+       * Format: int32
+       * @description The HTTP status code
+       * @example 422
+       */
+      status: number;
+      /** @description A human-readable explanation of this occurrence */
+      detail?: string;
+      /**
+       * @description Why it is refused. `NOT_A_CANDIDATE` (422): the Transaction
+       *     isn't a candidate for the Occurrence. `NO_SUCH_OCCURRENCE`
+       *     (422): the Scheduled transaction produces no Occurrence on that
+       *     date. `OCCURRENCE_SETTLED` (409): the Occurrence is already
+       *     Matched to another Transaction, or Skipped.
+       *     `TRANSACTION_ALREADY_MATCHED` (409): the Transaction is
+       *     Matched to another Occurrence.
+       * @example NOT_A_CANDIDATE
+       */
+      reason?:
+        | "NOT_A_CANDIDATE"
+        | "NO_SUCH_OCCURRENCE"
+        | "OCCURRENCE_SETTLED"
+        | "TRANSACTION_ALREADY_MATCHED"
+        | `${string}`;
+    };
+    /**
+     * @description Problem details (RFC 9457) of a Scheduled transaction command that
+     *     is refused. A refused Scheduled transaction
+     *     (`/problems/invalid-scheduled-transaction`) says why in `reason`.
+     */
+    ScheduledTransactionProblem: {
+      /**
+       * Format: uri-reference
+       * @description Identifies the problem type
+       * @example /problems/invalid-scheduled-transaction
+       */
+      type: string;
+      /**
+       * @description A short, human-readable summary of the problem type
+       * @example Invalid Scheduled transaction
+       */
+      title: string;
+      /**
+       * Format: int32
+       * @description The HTTP status code
+       * @example 422
+       */
+      status: number;
+      /** @description A human-readable explanation of this occurrence */
+      detail?: string;
+      /**
+       * @description Why the Scheduled transaction is refused. `BLANK_NAME`: the
+       *     name is blank once trimmed. `ZERO_AMOUNT`: an amount of zero.
+       *     `INVALID_AMOUNT`: an amount in another currency than the
+       *     Account's, or with more than its decimal places.
+       *     `INVALID_TOLERANCE`: a tolerance below zero, or not in the
+       *     Account's currency with its decimal places.
+       *     `NO_CATEGORY_OR_TRANSFER`: neither `category_id` nor
+       *     `counterpart_account_id`. `CATEGORY_AND_TRANSFER`: both.
+       *     `DIRECTION_MISMATCH`: an Income Category with money out, or an
+       *     Expense Category with money in. `INVALID_RECURRENCE`: an
+       *     unknown kind, an interval or a day out of range, or a change
+       *     from before the start date. `END_BEFORE_START`: an end date
+       *     before the start date. `END_AND_COUNT`: both `end_date` and
+       *     `occurrences`. `SETTLED_OCCURRENCE`: a change, or an end date,
+       *     on or before the latest Matched or Skipped Occurrence. For a
+       *     Scheduled Transfer, as for Transfers: `UNKNOWN_ACCOUNT`, the
+       *     Counterpart Account isn't the Household's; `SAME_ACCOUNT`, it is
+       *     the Account itself; `CURRENCY_MISMATCH`, their currencies
+       *     differ; `ACCOUNT_KIND_NOT_SUPPORTED`, either is a loan or a
+       *     crypto wallet.
+       * @example DIRECTION_MISMATCH
+       */
+      reason?:
+        | "BLANK_NAME"
+        | "ZERO_AMOUNT"
+        | "INVALID_AMOUNT"
+        | "INVALID_TOLERANCE"
+        | "NO_CATEGORY_OR_TRANSFER"
+        | "CATEGORY_AND_TRANSFER"
+        | "DIRECTION_MISMATCH"
+        | "INVALID_RECURRENCE"
+        | "END_BEFORE_START"
+        | "END_AND_COUNT"
+        | "SETTLED_OCCURRENCE"
+        | "UNKNOWN_ACCOUNT"
+        | "SAME_ACCOUNT"
+        | "CURRENCY_MISMATCH"
+        | "ACCOUNT_KIND_NOT_SUPPORTED"
+        | `${string}`;
+    };
   };
   responses: {
     /** @description The bearer token is missing or invalid */
@@ -4166,6 +5015,44 @@ export interface components {
         "application/problem+json": components["schemas"]["BudgetProblem"];
       };
     };
+    /**
+     * @description The Occurrence command is refused
+     *     (`/problems/invalid-occurrence-match`, with a `reason`)
+     */
+    OccurrenceMatchRefused: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["OccurrenceMatchProblem"];
+      };
+    };
+    /**
+     * @description The Occurrence or the Transaction is already settled
+     *     (`/problems/invalid-occurrence-match`, with a `reason`)
+     */
+    OccurrenceMatchConflict: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["OccurrenceMatchProblem"];
+      };
+    };
+    /**
+     * @description The Scheduled transaction is refused
+     *     (`/problems/invalid-scheduled-transaction`, with a `reason`), or its
+     *     Account (`/problems/invalid-account`) or Category
+     *     (`/problems/invalid-category`, `/problems/internal-category`)
+     */
+    ScheduledTransactionRefused: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["ScheduledTransactionProblem"];
+      };
+    };
     /** @description An error */
     Problem: {
       headers: {
@@ -4194,6 +5081,10 @@ export interface components {
     CategoryID: string;
     /** @description The Account's ID */
     AccountID: string;
+    /** @description The Occurrence's date, which identifies it with its Scheduled transaction */
+    OccurrenceDate: string;
+    /** @description The Scheduled transaction's ID */
+    ScheduledTransactionID: string;
     /** @description The Connection's ID */
     ConnectionID: string;
     /** @description The Statement import's ID */
@@ -5256,6 +6147,522 @@ export interface operations {
         };
       };
       400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listScheduledTransactions: {
+    parameters: {
+      query?: {
+        /** @description Only the Scheduled transactions on this Account, or with it as their Counterpart Account */
+        account_id?: string;
+        /** @description Where the page starts, the `next_cursor` of the previous page; absent for the first page */
+        cursor?: components["parameters"]["Cursor"];
+        /** @description The most items a page holds */
+        limit?: components["parameters"]["Limit"];
+      };
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of the Household's Scheduled transactions */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ScheduledTransactionPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  createScheduledTransaction: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ScheduledTransactionCreation"];
+      };
+    };
+    responses: {
+      /** @description The new Scheduled transaction */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ScheduledTransaction"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["ScheduledTransactionRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  getScheduledTransaction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Scheduled transaction's ID */
+        scheduled_transaction_id: components["parameters"]["ScheduledTransactionID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Scheduled transaction */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ScheduledTransaction"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  deleteScheduledTransaction: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Scheduled transaction's ID */
+        scheduled_transaction_id: components["parameters"]["ScheduledTransactionID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Scheduled transaction was deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  updateScheduledTransaction: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Scheduled transaction's ID */
+        scheduled_transaction_id: components["parameters"]["ScheduledTransactionID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ScheduledTransactionUpdate"];
+      };
+    };
+    responses: {
+      /** @description The Scheduled transaction as updated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ScheduledTransaction"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["ScheduledTransactionRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  changeScheduledTransaction: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Scheduled transaction's ID */
+        scheduled_transaction_id: components["parameters"]["ScheduledTransactionID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ScheduledTransactionChange"];
+      };
+    };
+    responses: {
+      /** @description The Scheduled transaction as changed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ScheduledTransaction"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["ScheduledTransactionRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listScheduledTransactionOccurrences: {
+    parameters: {
+      query: {
+        /** @description The first date, included */
+        from: string;
+        /** @description The last date, included; at most 24 months after `from` */
+        until: string;
+      };
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Scheduled transaction's ID */
+        scheduled_transaction_id: components["parameters"]["ScheduledTransactionID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Occurrences, by date */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OccurrenceList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  matchOccurrence: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Scheduled transaction's ID */
+        scheduled_transaction_id: components["parameters"]["ScheduledTransactionID"];
+        /** @description The Occurrence's date, which identifies it with its Scheduled transaction */
+        date: components["parameters"]["OccurrenceDate"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OccurrenceMatchRequest"];
+      };
+    };
+    responses: {
+      /** @description The Occurrence, `MATCHED` */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Occurrence"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["OccurrenceMatchConflict"];
+      422: components["responses"]["OccurrenceMatchRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  unmatchOccurrence: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Scheduled transaction's ID */
+        scheduled_transaction_id: components["parameters"]["ScheduledTransactionID"];
+        /** @description The Occurrence's date, which identifies it with its Scheduled transaction */
+        date: components["parameters"]["OccurrenceDate"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Occurrence isn't Matched */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["OccurrenceMatchRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  skipOccurrence: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Scheduled transaction's ID */
+        scheduled_transaction_id: components["parameters"]["ScheduledTransactionID"];
+        /** @description The Occurrence's date, which identifies it with its Scheduled transaction */
+        date: components["parameters"]["OccurrenceDate"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Occurrence, `SKIPPED` */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Occurrence"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["OccurrenceMatchConflict"];
+      422: components["responses"]["OccurrenceMatchRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  unskipOccurrence: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Scheduled transaction's ID */
+        scheduled_transaction_id: components["parameters"]["ScheduledTransactionID"];
+        /** @description The Occurrence's date, which identifies it with its Scheduled transaction */
+        date: components["parameters"]["OccurrenceDate"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Occurrence isn't Skipped */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["OccurrenceMatchRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  confirmOccurrenceMatches: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OccurrenceMatchConfirmation"];
+      };
+    };
+    responses: {
+      /** @description Each Match's outcome */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OccurrenceMatchResultList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listOccurrences: {
+    parameters: {
+      query?: {
+        /**
+         * @description The last date `UPCOMING` Occurrences are listed up to,
+         *     included: today (UTC) + 30 days when absent, not before today
+         *     and at most 12 months ahead (400 otherwise)
+         */
+        until?: string;
+      };
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Occurrences, by date, then name */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OccurrenceList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  getForecast: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Forecast */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Forecast"];
+        };
+      };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
       default: components["responses"]["Problem"];

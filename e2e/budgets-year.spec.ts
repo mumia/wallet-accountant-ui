@@ -96,7 +96,8 @@ test("plans monthly and yearly roots alike, with the net, and without bars or me
   await expect(food.getByRole("button", { name: "Override" })).toHaveCount(0);
   await expect(row(expense, "Total").getByRole("cell").first()).toHaveText("€14,500.00");
 
-  await expect(page.getByText("Planned to keep €23,900.00 · Kept €20,598.24")).toBeVisible();
+  // Kept counts December's Rent bank row, from the Scheduled transaction fixtures.
+  await expect(page.getByText("Planned to keep €23,900.00 · Kept €19,448.24")).toBeVisible();
 
   // Add a Budget from the Not budgeted group starts in the year's January.
   await row(expense, "Transport")
