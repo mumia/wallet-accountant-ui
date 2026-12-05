@@ -124,7 +124,9 @@ test("an Accepted row's change says Rules won't change it, unless to Uncategoris
   await pick(page, albertHeijn, "Transport");
   const manual = toast(page, "Category changed");
   await expect(manual).toContainText("Category changed. Rules won't change it again.");
-  // Closed at once: it goes by itself after 8 s.
+  // Closed at once: it goes by itself after 8 s. Base UI hides Close from the
+  // accessibility tree until the toasts are hovered or focused, so hover first.
+  await manual.hover();
   await manual.getByRole("button", { name: "Close" }).click();
   await expect(manual).toBeHidden();
 

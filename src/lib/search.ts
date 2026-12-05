@@ -117,13 +117,15 @@ export const occurrencePeriods = ["30-days", "3-months", "12-months"] as const;
  * Occurrences tab lists (Next 30 days when absent); `occurrence`
  * (`{scheduled_transaction_id}:{date}`) to highlight one Occurrence there; and
  * `account` to list only that Account's Scheduled transactions (and the
- * Scheduled Transfers into it).
+ * Scheduled Transfers into it); and `forecast_account`, the Account the
+ * Forecast tab shows (the Household total when absent).
  */
 export const scheduledSearch = z.object({
   tab: z.enum(["occurrences", "scheduled-transactions", "forecast"]).optional().catch(undefined),
   until: z.enum(occurrencePeriods).optional().catch(undefined),
   occurrence: z.string().optional().catch(undefined),
   account: z.string().optional().catch(undefined),
+  forecast_account: z.string().optional().catch(undefined),
 });
 
 export type ScheduledSearch = z.infer<typeof scheduledSearch>;

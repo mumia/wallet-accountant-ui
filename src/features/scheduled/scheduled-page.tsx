@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { buttonVariants } from "../../components/ui/button";
@@ -9,8 +10,8 @@ import { defaultPeriod } from "./occurrences-model";
 import { OccurrencesTab } from "./occurrences-tab";
 import { ScheduledTransactionsTab } from "./scheduled-transactions-tab";
 
-/** The tabs this build shows, the first the default. Forecast (ticket 07) joins them. */
-const shownTabs = ["occurrences", "scheduled-transactions"] as const;
+/** The page's tabs, the first the default. */
+const shownTabs = ["occurrences", "scheduled-transactions", "forecast"] as const;
 type ShownTab = (typeof shownTabs)[number];
 
 export const tabOf = (search: Pick<ScheduledSearch, "tab">): ShownTab =>
@@ -18,14 +19,17 @@ export const tabOf = (search: Pick<ScheduledSearch, "tab">): ShownTab =>
 
 /**
  * The Scheduled page (spec, "The Scheduled page, its list and the create
- * page"): its tabs, kept in the search params.
+ * page"): its tabs, kept in the search params. The Forecast tab is another
+ * feature's, so the route hands it in.
  */
 export function ScheduledPage({
   householdId,
   search,
+  forecast,
 }: {
   householdId: string;
   search: ScheduledSearch;
+  forecast: ReactNode;
 }) {
   const { t } = useTranslation("scheduled");
   const navigate = useNavigate();
@@ -65,6 +69,9 @@ export function ScheduledPage({
           <TabsTrigger value="scheduled-transactions" className="min-h-11 px-3">
             {t("tabs.scheduledTransactions")}
           </TabsTrigger>
+          <TabsTrigger value="forecast" className="min-h-11 px-3">
+            {t("tabs.forecast")}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="occurrences" className="pt-2">
           <OccurrencesTab
@@ -85,9 +92,15 @@ export function ScheduledPage({
                 tab: "scheduled-transactions",
                 ...(search.until === undefined ? {} : { until: search.until }),
                 ...(account === undefined ? {} : { account }),
+                ...(search.forecast_account === undefined
+                  ? {}
+                  : { forecast_account: search.forecast_account }),
               });
             }}
           />
+        </TabsContent>
+        <TabsContent value="forecast" className="pt-2">
+          {forecast}
         </TabsContent>
       </Tabs>
     </div>
