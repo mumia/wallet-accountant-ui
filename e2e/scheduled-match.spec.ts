@@ -90,3 +90,46 @@ test("the Account menu opens its Scheduled transactions", async ({ page }) => {
   ).toHaveText("Main");
   await expect(page.getByRole("link", { name: "Rent", exact: true })).toBeVisible();
 });
+
+const savingsId = "0190f5f2-7c00-7000-8000-000000000103";
+const accountFilter = (page: Page) =>
+  page.getByRole("combobox", { name: "Account" }).locator("option:checked");
+const nameColumn = (page: Page, section: RegExp) =>
+  page.getByRole("table", { name: section }).getByRole("row").locator("td:nth-child(2) a");
+
+test("an Account's header counts its Overdue and Due Occurrences and opens them filtered", async ({
+  page,
+}) => {
+  await page.goto(`${main}/transactions`);
+  const link = page.getByRole("link", { name: "Occurrences: 2 Overdue · 1 Due" });
+  await expect(link).toBeVisible();
+  await expectAccessible(page);
+
+  await link.click();
+  await expect(page).toHaveURL(`${scheduled}?tab=occurrences&account=${mainId}`);
+  await expect(accountFilter(page)).toHaveText("Main");
+  await expect(nameColumn(page, /^Overdue$/)).toHaveText(["Salary", "Rent"]);
+  await expect(nameColumn(page, /^Upcoming/)).toContainText(["To Savings"]);
+  await expect(page.getByRole("button", { name: /^Confirm all/ })).toBeVisible();
+  await expectAccessible(page);
+
+  // Savings only has the Scheduled Transfer into it.
+  await page.getByRole("combobox", { name: "Account" }).selectOption("Savings");
+  await expect(page).toHaveURL(new RegExp(`account=${savingsId}`));
+  await expect(page.getByRole("table", { name: /^Overdue$/ })).toHaveCount(0);
+  await expect(nameColumn(page, /^Upcoming/)).toHaveText(["To Savings"]);
+  await expect(page.getByRole("button", { name: /^Confirm all/ })).toHaveCount(0);
+});
+
+test("an Account with nothing Overdue or Due has no count; its menu opens its Occurrences", async ({
+  page,
+}) => {
+  await page.goto(`${home}/accounts/${savingsId}/transactions`);
+  await expect(page.getByRole("heading", { level: 1, name: "Savings" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Occurrences:/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "More Account actions" }).click();
+  await page.getByRole("menuitem", { name: "Occurrences" }).click();
+  await expect(page).toHaveURL(`${scheduled}?tab=occurrences&account=${savingsId}`);
+  await expect(accountFilter(page)).toHaveText("Savings");
+});

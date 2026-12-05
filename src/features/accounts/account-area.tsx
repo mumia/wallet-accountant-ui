@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { canCorrectOpeningCount, isCash } from "../../lib/account-query";
+import { AccountOccurrencesLink } from "./account-occurrences-link";
 import { CorrectOpeningCountDialog } from "./correct-opening-count-dialog";
 import { RenameAccountDialog } from "./rename-account-dialog";
 
@@ -33,7 +34,9 @@ const tabClass =
  * date's month is open.
  *
  * The menu's Scheduled transactions opens the Scheduled transactions list
- * filtered by the Account (scheduled-transactions spec, ticket 06).
+ * filtered by the Account (scheduled-transactions spec, ticket 06), and its
+ * Occurrences the Occurrences tab filtered likewise. Under the header, a link
+ * there counts the Account's Overdue and Due Occurrences, when it has any.
  */
 export function AccountArea({
   householdId,
@@ -72,6 +75,7 @@ export function AccountArea({
             {labels.kind(account.kind)} · {account.currency} ·{" "}
             <span className="tabular-nums">{labels.balance(account)}</span>
           </p>
+          <AccountOccurrencesLink householdId={householdId} accountId={accountId} />
         </div>
         <div className="flex items-center gap-2">
           {statements && (
@@ -127,6 +131,17 @@ export function AccountArea({
                 }}
               >
                 {t("area.scheduled")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  void navigate({
+                    to: "/households/$householdId/scheduled",
+                    params: { householdId },
+                    search: { tab: "occurrences", account: accountId },
+                  });
+                }}
+              >
+                {t("area.occurrencesMenu")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

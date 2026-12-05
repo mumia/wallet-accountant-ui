@@ -284,6 +284,7 @@
       "actions": "Actions"
     },
     "empty": "Nothing Overdue, Due or Upcoming until {{date}}.",
+    "emptyFiltered": "Nothing Overdue, Due or Upcoming on {{account}} until {{date}}.",
     "notListed": "{{name}} on {{date}} isn't in this list: it's Matched or Skipped.",
     "notListedLink": "See {{name}}",
     "openScheduled": "Open {{name}}"
