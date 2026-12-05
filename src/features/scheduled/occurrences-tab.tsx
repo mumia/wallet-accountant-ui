@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../components/ui/table";
+import { onAccount } from "../../lib/account-occurrences";
 import { transactionsKey } from "../../lib/account-transactions";
 import { formatDateShort, todayUtc, type IsoDate } from "../../lib/date";
 import { formatMoney, formatSignedMoney, signForDisplay } from "../../lib/money";
@@ -52,18 +53,25 @@ import {
  * The Occurrences tab (spec, "The Occurrences tab"): what is Overdue, Due and
  * coming up until the period's end, each with the Transaction suggested to
  * Match it, and Confirm, Pick a Transaction…, Skip, and Confirm all.
+ * Filtered by an Account, it lists that Account's Occurrences, Scheduled
+ * Transfers into or out of it included, and Confirm all sends only theirs.
  */
 export function OccurrencesTab({
   householdId,
   period,
   highlight,
   onPeriod,
+  accountId,
+  onAccount: onAccountChange,
 }: {
   householdId: string;
   period: Period;
   /** The `occurrence` search param: the Occurrence to scroll to and highlight. */
   highlight: string | undefined;
   onPeriod: (period: Period) => void;
+  /** The `account` search param: the Account filter. */
+  accountId: string | undefined;
+  onAccount: (accountId: string | undefined) => void;
 }) {
   const { t } = useTranslation("scheduled");
   const { t: tCommon } = useTranslation();
@@ -72,6 +80,7 @@ export function OccurrencesTab({
   const infoToast = useInfoToast();
   const errorToast = useErrorToast();
   const periodId = useId();
+  const accountFilterId = useId();
   const today = todayUtc();
   const currentYear = Number(today.slice(0, 4));
   const short = (date: string) => formatDateShort(date as IsoDate, currentYear);
@@ -100,7 +109,8 @@ export function OccurrencesTab({
   );
   const accountName = (id: string) => accountNames.get(id) ?? t("list.deletedAccount");
 
-  const occurrences = list.items;
+  const occurrences = onAccount(list.items, accountId);
+  const filtered = accountId === undefined ? undefined : accountName(accountId);
   const sections = sectionsOf(occurrences);
   const toConfirm = confirmAllItems(occurrences);
 
@@ -211,6 +221,28 @@ export function OccurrencesTab({
             ))}
           </NativeSelect>
         </div>
+        <div className="grid w-full max-w-xs gap-2">
+          <label htmlFor={accountFilterId} className="text-sm font-medium">
+            {t("list.filter")}
+          </label>
+          <NativeSelect
+            id={accountFilterId}
+            className="w-full text-foreground"
+            value={accountId ?? ""}
+            onChange={(event) => {
+              const next = event.target.value;
+              onAccountChange(next === "" ? undefined : next);
+            }}
+          >
+            <NativeSelectOption value="">{t("list.allAccounts")}</NativeSelectOption>
+            {accounts.items.map((account) => (
+              <NativeSelectOption key={account.account_id} value={account.account_id}>
+                {account.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="flex-1" />
         {toConfirm.length > 0 && (
           <Button
             aria-label={t("occurrences.confirmAllLabel", { count: toConfirm.length })}
@@ -252,7 +284,11 @@ export function OccurrencesTab({
           </CardContent>
         </Card>
       ) : sections.length === 0 ? (
-        <p className="text-muted-foreground">{t("occurrences.empty", { date: short(until) })}</p>
+        <p className="text-muted-foreground">
+          {filtered === undefined
+            ? t("occurrences.empty", { date: short(until) })
+            : t("occurrences.emptyFiltered", { account: filtered, date: short(until) })}
+        </p>
       ) : (
         sections.map(({ state, items }) => {
           const headingId = `${periodId}-${state}`;

@@ -292,7 +292,11 @@ test("a statement Account has no Correct opening count…", async ({ page }) => 
   await page.goto(`${main}/transactions`);
   await page.getByRole("button", { name: "More Account actions" }).click();
 
-  await expect(page.getByRole("menuitem")).toHaveText(["Rename…", "Scheduled transactions"]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Rename…",
+    "Scheduled transactions",
+    "Occurrences",
+  ]);
 });
 
 test("once the start month closes, the Opening count is locked and the item is gone", async ({
@@ -334,7 +338,11 @@ test("once the start month closes, the Opening count is locked and the item is g
 
   await page.reload();
   await page.getByRole("button", { name: "More Account actions" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Rename…", "Scheduled transactions"]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Rename…",
+    "Scheduled transactions",
+    "Occurrences",
+  ]);
   await expect(page.getByText("Cash · EUR · €40.00")).toBeVisible();
 });
 

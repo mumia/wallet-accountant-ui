@@ -81,6 +81,10 @@ export function ScheduledPage({
             onPeriod={(until) => {
               show({ ...search, until, occurrence: undefined });
             }}
+            accountId={search.account}
+            onAccount={(account) => {
+              show({ ...search, account, occurrence: undefined });
+            }}
           />
         </TabsContent>
         <TabsContent value="scheduled-transactions" className="pt-2">

@@ -46,6 +46,12 @@
     "rename": "Rename…",
     "correctOpeningCount": "Correct opening count…",
     "scheduled": "Scheduled transactions",
+    "occurrencesMenu": "Occurrences",
+    "occurrences": {
+      "summary": "Occurrences: {{parts}}",
+      "overdue": "{{count}} Overdue",
+      "due": "{{count}} Due"
+    },
     "tabs": "Account",
     "toReview": "To review",
     "transactions": "Transactions",
