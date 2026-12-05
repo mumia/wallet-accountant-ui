@@ -22,6 +22,7 @@ import {
   type AccountTransaction,
 } from "../../lib/account-transactions";
 import type { Month } from "../../lib/month";
+import { refreshOccurrencesAfterReversal } from "../../lib/scheduled-reads";
 
 type Page = components["schemas"]["AccountTransactionPage"];
 
@@ -149,7 +150,9 @@ export function useChangeCategory(householdId: string, accountId: string) {
  * list, the months, the Account and To review are read again, since an
  * Accepted row's Imported transaction goes back to pending; for a Transfer
  * leg, the Counterpart Account's too, whose leg is reversed or unmatched
- * (cash-accounts-and-transfers spec, "Reversing legs").
+ * (cash-accounts-and-transfers spec, "Reversing legs"). The Household's
+ * Occurrence reads too, at once and about 3 s later, when the backend has
+ * Unmatched the Occurrence it paid (scheduled-transactions spec, ticket 06).
  */
 export function useReverse(householdId: string, accountId: string) {
   const { fetchClient } = useApi();
@@ -166,9 +169,14 @@ export function useReverse(householdId: string, accountId: string) {
       ),
     onSettled: (_reversal, _error, transaction) => {
       const counterpart = transaction.counterpart_account_id;
+      const transactions = () =>
+        queryClient.invalidateQueries({ queryKey: transactionsKey(householdId, accountId) });
       return Promise.all([
-        queryClient.invalidateQueries({ queryKey: transactionsKey(householdId, accountId) }),
+        transactions(),
         refetchAccount(),
+        // The Occurrence it paid goes back to the work list, and its badge
+        // goes, once the backend Unmatches it.
+        refreshOccurrencesAfterReversal(queryClient, householdId, transactions),
         ...(counterpart === undefined
           ? []
           : [

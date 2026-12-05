@@ -5,7 +5,7 @@ import type { TFunction } from "i18next";
 
 import type { components } from "../../api/schema.gen";
 import { addDays, addMonths } from "../../lib/recurrence";
-import { occurrencePeriods } from "../../lib/search";
+import { occurrenceKey, occurrencePeriods } from "../../lib/search";
 import type { Occurrence } from "./scheduled-query";
 
 type MatchItem = components["schemas"]["OccurrenceMatchItem"];
@@ -57,11 +57,7 @@ export const overdueCount = (occurrences: readonly Occurrence[]) =>
 /** The most Matches one `confirmOccurrenceMatches` takes. */
 export const confirmLimit = 100;
 
-/** An Occurrence's key on screen and in the `occurrence` search param. */
-export const occurrenceKey = ({
-  scheduled_transaction_id,
-  date,
-}: Pick<Occurrence, "scheduled_transaction_id" | "date">) => `${scheduled_transaction_id}:${date}`;
+export { occurrenceKey };
 
 /** Confirm all: exactly the suggestions on screen, in their order, up to 100. */
 export function confirmAllItems(occurrences: readonly Occurrence[]): MatchItem[] {

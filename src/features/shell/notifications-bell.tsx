@@ -13,7 +13,10 @@ import { useErrorToast } from "../../components/toaster";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "../../components/ui/popover";
 import { useSidebar } from "../../components/ui/sidebar";
+import { formatDateShort, type IsoDate } from "../../lib/date";
+import { formatSignedMoney } from "../../lib/money";
 import { notificationsInterval, notificationsKey } from "../../lib/notifications";
+import { occurrenceKey } from "../../lib/search";
 
 type Notification = components["schemas"]["Notification"];
 type NotificationList = components["schemas"]["NotificationList"];
@@ -25,8 +28,10 @@ export const notificationKinds = [
   "MEMBER_JOINED",
   "MEMBER_LEFT",
   "MEMBER_REMOVED",
+  "MISSING_PAYMENT",
 ] as const;
-const [suspectedDuplicatesFound, memberJoined, memberLeft, memberRemoved] = notificationKinds;
+const [suspectedDuplicatesFound, memberJoined, memberLeft, memberRemoved, missingPaymentKind] =
+  notificationKinds;
 
 /**
  * What a Suspected duplicates Notification points at. Its fields are present
@@ -37,6 +42,45 @@ function suspectedDuplicates(notification: Notification) {
   return kind === suspectedDuplicatesFound && accountId !== undefined && count !== undefined
     ? { accountId, count }
     : undefined;
+}
+
+/**
+ * What a Missing payment Notification says and where it goes (scheduled-transactions
+ * spec, "The Match badge, reversals, the Notification and the Account link"):
+ * "Salary (+3,000.00) expected on 25 Feb hasn't arrived", from the
+ * Notification's own `name`, and the Occurrence's key for the Occurrences tab.
+ * Undefined for any other kind, or one missing its fields, which is then shown
+ * as sent.
+ */
+export function missingPayment(
+  notification: Notification,
+  t: TFunction<"shell">,
+  currentYear: number = new Date().getFullYear(),
+): { text: string; occurrence: string } | undefined {
+  const {
+    kind,
+    name,
+    expected_amount: expected,
+    occurrence_date: date,
+    scheduled_transaction_id: scheduledTransactionId,
+  } = notification;
+  if (
+    kind !== missingPaymentKind ||
+    name === undefined ||
+    expected === undefined ||
+    date === undefined ||
+    scheduledTransactionId === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    text: t("notifications.missingPayment", {
+      name,
+      amount: formatSignedMoney(expected),
+      date: formatDateShort(date as IsoDate, currentYear),
+    }),
+    occurrence: occurrenceKey({ scheduled_transaction_id: scheduledTransactionId, date }),
+  };
 }
 
 /**
@@ -81,7 +125,10 @@ export function memberNotificationText(
 }
 
 /** Where following a Notification goes. */
-type Destination = { to: "suspected-duplicates"; accountId: string } | { to: "members" };
+type Destination =
+  | { to: "suspected-duplicates"; accountId: string }
+  | { to: "members" }
+  | { to: "occurrence"; occurrence: string };
 
 const when = (dateTime: string) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
@@ -92,7 +139,8 @@ const when = (dateTime: string) =>
  * The Notifications bell (spec, "Notifications"): an unread count worked out
  * from the list, and a panel listing them. A Suspected duplicates one marks
  * itself read and opens that Account's Suspected duplicates; a member one marks
- * itself read and opens Members.
+ * itself read and opens Members; a Missing payment one marks itself read and
+ * highlights its Occurrence in the Occurrences tab.
  */
 export function NotificationsBell({ householdId }: { householdId: string }) {
   const { t } = useTranslation("shell");
@@ -159,6 +207,12 @@ export function NotificationsBell({ householdId }: { householdId: string }) {
     }
     if (destination.to === "members") {
       void navigate({ to: "/households/$householdId/members", params: { householdId } });
+    } else if (destination.to === "occurrence") {
+      void navigate({
+        to: "/households/$householdId/scheduled",
+        params: { householdId },
+        search: { tab: "occurrences", occurrence: destination.occurrence },
+      });
     } else {
       void navigate({
         to: "/households/$householdId/accounts/$accountId/to-review",
@@ -235,18 +289,21 @@ function Item({
   const { t } = useTranslation("shell");
   const suspected = suspectedDuplicates(notification);
   const memberText = memberNotificationText(notification, myUserId, t);
+  const missing = missingPayment(notification, t);
   const [text, destination]: [string, Destination | undefined] =
-    suspected !== undefined
-      ? [
-          t("notifications.suspected", {
-            count: suspected.count,
-            account: accountName(suspected.accountId),
-          }),
-          { to: "suspected-duplicates", accountId: suspected.accountId },
-        ]
-      : memberText !== undefined
-        ? [memberText, { to: "members" }]
-        : [notification.kind, undefined];
+    missing !== undefined
+      ? [missing.text, { to: "occurrence", occurrence: missing.occurrence }]
+      : suspected !== undefined
+        ? [
+            t("notifications.suspected", {
+              count: suspected.count,
+              account: accountName(suspected.accountId),
+            }),
+            { to: "suspected-duplicates", accountId: suspected.accountId },
+          ]
+        : memberText !== undefined
+          ? [memberText, { to: "members" }]
+          : [notification.kind, undefined];
   const body = (
     <>
       <span

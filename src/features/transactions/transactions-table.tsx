@@ -32,6 +32,7 @@ import {
   type CategoryNode,
   type FlatCategory,
 } from "../../lib/categories";
+import { formatDateShort, type IsoDate } from "../../lib/date";
 import { formatMonth, monthOf, type Month } from "../../lib/month";
 import { formatMoney } from "../../lib/money";
 import { isInTransit, isTransferLeg, transferWay } from "../../lib/transfers";
@@ -66,11 +67,15 @@ function isOpeningBalance(
 
 const rowId = (transactionId: string) => `transaction-${transactionId}`;
 
+const linkClass = "text-xs font-medium underline-offset-4 hover:underline";
+const badgeClass = cn(linkClass, "rounded-full border px-2 py-0.5");
+
 /**
  * The Transaction list (spec, "Transactions"): Booking date (with the
  * Transaction date under it when different), Description, signed Amount, a
  * Category picker that saves on pick, and a row menu with Reverse where it
- * applies. Rows before the Account's open month are in a closed month: locked,
+ * applies. A Transaction Matched to an Occurrence has a badge ("Rent · 1 Mar")
+ * linking to its Scheduled transaction (scheduled-transactions spec, ticket 06). Rows before the Account's open month are in a closed month: locked,
  * and their picker never offers Uncategorised. `highlighted` is brought into
  * view and focused. `virtual` renders only the rows near the viewport, for all
  * months.
@@ -128,6 +133,7 @@ export function TransactionsTable({
           cell: ({ row: { original }, table: current }) => {
             const reversedBy = original.reversed_by_transaction_id;
             const reversalOf = original.reversal_of_transaction_id;
+            const scheduled = original.scheduled_match;
             const originalRow =
               reversalOf === undefined
                 ? undefined
@@ -155,6 +161,24 @@ export function TransactionsTable({
                       ? t("reversalOfUnknown")
                       : t("reversalOf", { row: rowLabel(originalRow) })}
                   </TransactionLink>
+                )}
+                {scheduled !== undefined && (
+                  <Link
+                    to="/households/$householdId/scheduled/$scheduledTransactionId"
+                    params={{
+                      householdId,
+                      scheduledTransactionId: scheduled.scheduled_transaction_id,
+                    }}
+                    className={badgeClass}
+                  >
+                    {t("scheduledMatch", {
+                      name: scheduled.name,
+                      date: formatDateShort(
+                        scheduled.occurrence_date as IsoDate,
+                        new Date().getFullYear(),
+                      ),
+                    })}
+                  </Link>
                 )}
               </div>
             );
@@ -387,10 +411,7 @@ function TransactionLink({
       to="/households/$householdId/accounts/$accountId/transactions"
       params={{ householdId, accountId }}
       search={(previous) => ({ ...previous, transaction_id: transactionId })}
-      className={cn(
-        "text-xs font-medium underline-offset-4 hover:underline",
-        badge ? "rounded-full border px-2 py-0.5" : "underline",
-      )}
+      className={badge ? badgeClass : cn(linkClass, "underline")}
     >
       {children}
     </Link>

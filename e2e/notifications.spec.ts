@@ -3,9 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./axe";
 
 // Home in the default mock scenario (src/mocks/db.ts) has seven Notifications,
-// newest first: on the pinned clock, Salary's MISSING_PAYMENT, a kind this
-// build doesn't show yet (unread; src/mocks/scheduled-fixtures.ts dates it
-// relative to today), then the mock User removed Ana (unread), a member with no name left
+// newest first: on the pinned clock, Salary's Missing payment (unread;
+// src/mocks/scheduled-fixtures.ts dates it relative to today), then the mock User removed Ana (unread), a member with no name left
 // (unread), Ana joined (read), Main's import found 1 Suspected duplicate
 // (unread), a kind this build doesn't know, BALANCE_CHECK_FAILED (unread), and
 // an older Suspected duplicates one (read).
@@ -28,7 +27,7 @@ test("the bell counts unread Notifications, and one opens its Suspected duplicat
 
   await bell(page).click();
   await expect(panel(page).getByRole("listitem")).toHaveText([
-    /^Unread: MISSING_PAYMENTNov 26, 2026/,
+    /^Unread: Salary \(\+€3,000\.00\) expected on Nov 20 hasn't arrivedNov 26, 2026/,
     /^Unread: You removed AnaNov 24, 2026/,
     /^Unread: A member left the HouseholdNov 23, 2026/,
     /^Ana joined the HouseholdNov 22, 2026/,
@@ -38,7 +37,6 @@ test("the bell counts unread Notifications, and one opens its Suspected duplicat
   ]);
   // An unknown kind is shown as sent, with nowhere to go.
   await expect(panel(page).getByRole("button", { name: /BALANCE_CHECK_FAILED/ })).toHaveCount(0);
-  await expect(panel(page).getByRole("button", { name: /MISSING_PAYMENT/ })).toHaveCount(0);
   await expectAccessible(page);
 
   await panel(page)
@@ -55,6 +53,27 @@ test("the bell counts unread Notifications, and one opens its Suspected duplicat
   await expect(panel(page).getByRole("listitem").nth(4)).toHaveText(
     /^1 Suspected duplicate to review in Main/,
   );
+});
+
+test("a Missing payment Notification highlights its Occurrence and is read from then on", async ({
+  page,
+}) => {
+  await page.goto(home);
+  await bell(page).click();
+  await panel(page)
+    .getByRole("button", { name: /^Unread: Salary \(\+€3,000\.00\) expected on Nov 20/ })
+    .click();
+  await expect(page).toHaveURL(
+    /\/scheduled\?tab=occurrences&occurrence=.+000000000f02.+2026-11-20$/,
+  );
+  await expect(panel(page)).toBeHidden();
+  await expect(
+    page
+      .getByRole("table", { name: "Overdue", exact: true })
+      .getByRole("row")
+      .filter({ has: page.getByRole("link", { name: "Salary", exact: true }) }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(bell(page)).toHaveAccessibleName("Notifications, 4 unread");
 });
 
 test("a member Notification opens Members and is read from then on", async ({ page }) => {

@@ -120,6 +120,15 @@ export const occurrencePeriods = ["30-days", "3-months", "12-months"] as const;
  * Scheduled Transfers into it); and `forecast_account`, the Account the
  * Forecast tab shows (the Household total when absent).
  */
+/** An Occurrence's key on screen and in the `occurrence` search param. */
+export const occurrenceKey = ({
+  scheduled_transaction_id,
+  date,
+}: {
+  scheduled_transaction_id: string;
+  date: string;
+}) => `${scheduled_transaction_id}:${date}`;
+
 export const scheduledSearch = z.object({
   tab: z.enum(["occurrences", "scheduled-transactions", "forecast"]).optional().catch(undefined),
   until: z.enum(occurrencePeriods).optional().catch(undefined),
