@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { forecastQuery } from "../../../../features/forecast/forecast-query";
+import { ForecastTab } from "../../../../features/forecast/forecast-tab";
 import { defaultPeriod, untilParam } from "../../../../features/scheduled/occurrences-model";
 import { ScheduledPage, tabOf } from "../../../../features/scheduled/scheduled-page";
 import {
@@ -18,6 +20,9 @@ export const Route = createFileRoute("/households/$householdId/scheduled/")({
     deps: { tab, until, account },
   }) =>
     Promise.all([
+      ...(tabOf({ tab }) === "forecast"
+        ? [queryClient.query(forecastQuery(api, householdId))]
+        : []),
       ...(tabOf({ tab }) === "occurrences"
         ? [
             queryClient.query(
@@ -30,7 +35,9 @@ export const Route = createFileRoute("/households/$householdId/scheduled/")({
             // Each Occurrence's window and terms, for Pick a Transaction.
             queryClient.query(scheduledTransactionsQuery(fetchClient, householdId)),
           ]
-        : [queryClient.query(scheduledTransactionsQuery(fetchClient, householdId, account))]),
+        : tabOf({ tab }) === "scheduled-transactions"
+          ? [queryClient.query(scheduledTransactionsQuery(fetchClient, householdId, account))]
+          : []),
       // The list names each term's Category.
       queryClient.query(
         api.queryOptions("get", "/households/{household_id}/categories", {
@@ -41,6 +48,27 @@ export const Route = createFileRoute("/households/$householdId/scheduled/")({
   component: function Scheduled() {
     const { householdId } = Route.useParams();
     const search = Route.useSearch();
-    return <ScheduledPage householdId={householdId} search={search} />;
+    const navigate = Route.useNavigate();
+    return (
+      <ScheduledPage
+        householdId={householdId}
+        search={search}
+        forecast={
+          <ForecastTab
+            householdId={householdId}
+            accountId={search.forecast_account}
+            onAccount={(forecastAccount) => {
+              void navigate({
+                search: (previous) => ({
+                  ...previous,
+                  tab: "forecast",
+                  forecast_account: forecastAccount,
+                }),
+              });
+            }}
+          />
+        }
+      />
+    );
   },
 });

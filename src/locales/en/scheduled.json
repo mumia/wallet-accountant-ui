@@ -307,5 +307,39 @@
     "matchRow": "Match {{description}} on {{date}}",
     "refused": "It can't be Matched",
     "cancel": "Cancel"
+  },
+  "forecast": {
+    "showing": "Showing",
+    "total": "Household total ({{currency}})",
+    "headline": {
+      "lowest": "Lowest: {{amount}} on {{date}}",
+      "belowZero": "Goes below zero on {{date}} (lowest {{amount}} on {{lowestDate}})"
+    },
+    "noBalance": "No balance yet. Import a Statement to see its Forecast.",
+    "chartLabel": "Forecast of {{name}}, {{from}} to {{until}}",
+    "chartHint": "Use the left and right arrow keys to move a day, Page Up and Page Down to move a month.",
+    "crosshair": "{{date}} · {{amount}}",
+    "tableCaption": "Forecast of {{name}}: the first of each month and the lowest point",
+    "tableDate": "Date",
+    "tableBalance": "Balance",
+    "tableLowest": "{{date}} (lowest)",
+    "table": {
+      "label": "Forecast by Account",
+      "account": "Account",
+      "today": "Today",
+      "lowest": "Lowest",
+      "in12Months": "In 12 months",
+      "notes": "Notes",
+      "total": "Household total"
+    },
+    "notes": {
+      "pending_one": "{{count}} pending row ({{amounts}}) isn't in this Forecast",
+      "pending_other": "{{count}} pending rows ({{amounts}}) aren't in this Forecast",
+      "pendingNoAmount_one": "{{count}} pending row isn't in this Forecast",
+      "pendingNoAmount_other": "{{count}} pending rows aren't in this Forecast",
+      "notConverted": "Not in the total: {{currency}}",
+      "noBalance": "No balance yet"
+    },
+    "footnote": "The Forecast counts every Occurrence that isn't Matched, Skipped or suggested a Match, at its expected amount. Due and Overdue ones count today."
   }
 }
