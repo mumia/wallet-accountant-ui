@@ -77,6 +77,23 @@ export const scheduledOccurrencesQuery = (
   });
 
 /**
+ * The Household's Occurrences to work through (`listOccurrences`): every
+ * Overdue and Due one, and the Upcoming ones up to `until` (today + 30 days
+ * when absent). Without `until` it is the read the nav's Overdue count shares.
+ */
+export const householdOccurrencesQuery = (
+  api: Api["api"],
+  householdId: string,
+  until: string | undefined,
+) =>
+  api.queryOptions("get", "/households/{household_id}/occurrences", {
+    params: {
+      path: { household_id: householdId },
+      ...(until === undefined ? {} : { query: { until } }),
+    },
+  });
+
+/**
  * Every one of the Household's Scheduled transactions, by name, read page by
  * page; with `accountId`, those on that Account or with it as their
  * Counterpart Account.

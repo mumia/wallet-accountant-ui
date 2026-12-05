@@ -29,22 +29,25 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-15T10:00:00Z"));
 });
 
-test("the nav leads to Scheduled after Budgets, which lists every Scheduled transaction by name", async ({
+test("the nav leads to Scheduled after Budgets, whose second tab lists every Scheduled transaction by name", async ({
   page,
 }) => {
   await page.goto(home);
   const links = navigation(page).getByRole("link");
-  await expect(links.filter({ hasText: /^(Budgets|Scheduled)$/ })).toHaveText([
+  // Scheduled carries its Overdue count (e2e/scheduled-occurrences.spec.ts).
+  await expect(links.filter({ hasText: /^(Budgets|Scheduled)/ })).toHaveText([
     "Budgets",
-    "Scheduled",
+    /^Scheduled/,
   ]);
   await navigation(page).getByRole("link", { name: "Scheduled" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Scheduled" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Scheduled transactions" })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "Occurrences" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
+  await page.getByRole("tab", { name: "Scheduled transactions" }).click();
+  await expect(page).toHaveURL(/tab=scheduled-transactions/);
   await expect(list(page).getByRole("row").locator("td:first-child")).toHaveText([
     "Car insurance",
     "Freelance retainerEnded",
@@ -66,7 +69,7 @@ test("the nav leads to Scheduled after Budgets, which lists every Scheduled tran
 test("filtering by Savings lists the Scheduled Transfer into it, and Add starts on Savings", async ({
   page,
 }) => {
-  await page.goto(scheduled);
+  await page.goto(`${scheduled}?tab=scheduled-transactions`);
   await page.getByRole("combobox", { name: "Account" }).selectOption({ label: "Savings" });
 
   await expect(page).toHaveURL(/account=/);

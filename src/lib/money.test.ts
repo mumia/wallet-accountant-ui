@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   absoluteForDisplay,
   differenceForDisplay,
+  formatAxisAmount,
   formatDecimal,
   formatMoney,
   formatMoneyWithCode,
   parseAmountInput,
+  plotValueForDisplay,
   shareForDisplay,
   signForDisplay,
   sumForDisplay,
@@ -161,5 +163,27 @@ describe("shareForDisplay", () => {
     ["0.00", "0.00", 0],
   ] as const)("%s of %s is %d", (part, whole, share) => {
     expect(shareForDisplay(part, whole)).toBe(share);
+  });
+});
+
+describe("plotValueForDisplay", () => {
+  it.each([
+    ["1234.50", 1234.5],
+    ["-310.00", -310],
+    ["1.000000000000000001", 1],
+  ] as const)("places %s at %d", (amount, value) => {
+    expect(plotValueForDisplay(amount)).toBe(value);
+  });
+});
+
+describe("formatAxisAmount", () => {
+  it.each([
+    [1000, "EUR", 0, "€1,000"],
+    [-500, "EUR", 0, "-€500"],
+    [2.5, "EUR", 1, "€2.5"],
+    [-0, "EUR", 0, "€0"],
+    [10, "USDT", 0, "10 USDT"],
+  ] as const)("labels %d %s as %s", (value, currency, digits, text) => {
+    expect(formatAxisAmount(value, currency, digits, "en-US")).toBe(text);
   });
 });

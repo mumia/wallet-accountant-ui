@@ -6,6 +6,8 @@
   "rules": "Rules",
   "budgets": "Budgets",
   "scheduled": "Scheduled",
+  "overdue_one": "{{count}} Overdue Occurrence",
+  "overdue_other": "{{count}} Overdue Occurrences",
   "members": "Members",
   "addAccount": "Add Account",
   "toReview_one": "{{count}} row To review",

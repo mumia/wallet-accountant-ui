@@ -105,13 +105,27 @@ export const budgetsSearch = z.object({
 export type BudgetsSearch = z.infer<typeof budgetsSearch>;
 
 /**
+ * How far ahead the Occurrences tab lists, in one place (its span is in
+ * src/features/scheduled/occurrences-model.ts): a longer one is one more entry
+ * once the backend's 12-month cap on `until` is raised.
+ */
+export const occurrencePeriods = ["30-days", "3-months", "12-months"] as const;
+
+/**
  * The Scheduled page (scheduled-transactions spec, "The Scheduled page, its
- * list and the create page"): which tab, and `account` to list only that
- * Account's Scheduled transactions (and the Scheduled Transfers into it).
+ * list and the create page"): which tab; `until`, how far ahead the
+ * Occurrences tab lists (Next 30 days when absent); `occurrence`
+ * (`{scheduled_transaction_id}:{date}`) to highlight one Occurrence there; and
+ * `account` to list only that Account's Scheduled transactions (and the
+ * Scheduled Transfers into it); and `forecast_account`, the Account the
+ * Forecast tab shows (the Household total when absent).
  */
 export const scheduledSearch = z.object({
   tab: z.enum(["occurrences", "scheduled-transactions", "forecast"]).optional().catch(undefined),
+  until: z.enum(occurrencePeriods).optional().catch(undefined),
+  occurrence: z.string().optional().catch(undefined),
   account: z.string().optional().catch(undefined),
+  forecast_account: z.string().optional().catch(undefined),
 });
 
 export type ScheduledSearch = z.infer<typeof scheduledSearch>;

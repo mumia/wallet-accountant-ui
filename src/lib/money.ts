@@ -216,3 +216,30 @@ export function shareForDisplay(part: Decimal, whole: Decimal): number {
   }
   return Number(amount.div(of).toFixed(4));
 }
+
+/**
+ * An amount as a JS number, for a chart's positions only (ADR-0002): close
+ * enough to place a point, never shown as an amount and never sent.
+ */
+export function plotValueForDisplay(amount: Decimal): number {
+  return Number(new Big(amount).toFixed(6));
+}
+
+/**
+ * A chart's axis label: "€1,000", "-€500", "€2.5", a round number in a
+ * currency with the `fractionDigits` its step needs, for display only.
+ */
+export function formatAxisAmount(
+  value: number,
+  currency: string,
+  fractionDigits: number,
+  locale?: string,
+): string {
+  const places = { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits };
+  // -0 would print as "-€0".
+  const shown = value === 0 ? 0 : value;
+  if (intlCurrency.test(currency)) {
+    return formatter(locale, { style: "currency", currency, ...places }).format(shown);
+  }
+  return `${formatter(locale, places).format(shown)} ${currency}`;
+}

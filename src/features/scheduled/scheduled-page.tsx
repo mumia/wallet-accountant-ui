@@ -1,32 +1,35 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { buttonVariants } from "../../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import type { ScheduledSearch } from "../../lib/search";
+import { defaultPeriod } from "./occurrences-model";
+import { OccurrencesTab } from "./occurrences-tab";
 import { ScheduledTransactionsTab } from "./scheduled-transactions-tab";
 
-/**
- * The tabs this build shows. Occurrences (ticket 05) and Forecast (ticket 07)
- * join them, and the page then opens on Occurrences.
- */
-const shownTabs = ["scheduled-transactions"] as const;
+/** The page's tabs, the first the default. */
+const shownTabs = ["occurrences", "scheduled-transactions", "forecast"] as const;
 type ShownTab = (typeof shownTabs)[number];
 
-const tabOf = (search: ScheduledSearch): ShownTab =>
-  shownTabs.find((tab) => tab === search.tab) ?? "scheduled-transactions";
+export const tabOf = (search: Pick<ScheduledSearch, "tab">): ShownTab =>
+  shownTabs.find((tab) => tab === search.tab) ?? shownTabs[0];
 
 /**
  * The Scheduled page (spec, "The Scheduled page, its list and the create
- * page"): its tabs, kept in the search params.
+ * page"): its tabs, kept in the search params. The Forecast tab is another
+ * feature's, so the route hands it in.
  */
 export function ScheduledPage({
   householdId,
   search,
+  forecast,
 }: {
   householdId: string;
   search: ScheduledSearch;
+  forecast: ReactNode;
 }) {
   const { t } = useTranslation("scheduled");
   const navigate = useNavigate();
@@ -56,25 +59,48 @@ export function ScheduledPage({
       <Tabs
         value={tab}
         onValueChange={(next: string) => {
-          show({ ...search, tab: next as ShownTab });
+          show({ ...search, tab: next as ShownTab, occurrence: undefined });
         }}
       >
         <TabsList variant="line" aria-label={t("tabs.label")}>
+          <TabsTrigger value="occurrences" className="min-h-11 px-3">
+            {t("tabs.occurrences")}
+          </TabsTrigger>
           <TabsTrigger value="scheduled-transactions" className="min-h-11 px-3">
             {t("tabs.scheduledTransactions")}
           </TabsTrigger>
+          <TabsTrigger value="forecast" className="min-h-11 px-3">
+            {t("tabs.forecast")}
+          </TabsTrigger>
         </TabsList>
+        <TabsContent value="occurrences" className="pt-2">
+          <OccurrencesTab
+            householdId={householdId}
+            period={search.until ?? defaultPeriod}
+            highlight={search.occurrence}
+            onPeriod={(until) => {
+              show({ ...search, until, occurrence: undefined });
+            }}
+          />
+        </TabsContent>
         <TabsContent value="scheduled-transactions" className="pt-2">
           <ScheduledTransactionsTab
             householdId={householdId}
             accountId={search.account}
             onAccount={(account) => {
               show({
-                ...(search.tab === undefined ? {} : { tab: search.tab }),
+                tab: "scheduled-transactions",
+                ...(search.until === undefined ? {} : { until: search.until }),
                 ...(account === undefined ? {} : { account }),
+                ...(search.forecast_account === undefined
+                  ? {}
+                  : { forecast_account: search.forecast_account }),
               });
             }}
           />
+        </TabsContent>
+        <TabsContent value="forecast" className="pt-2">
+          {forecast}
         </TabsContent>
       </Tabs>
     </div>

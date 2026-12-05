@@ -33,6 +33,7 @@ import {
 } from "../../components/ui/sidebar";
 import { toReviewCount } from "../../lib/account-months";
 import { saveLastHousehold } from "../../lib/last-household";
+import { notificationsInterval } from "../../lib/notifications";
 import { HouseholdSwitcher } from "./household-switcher";
 import { NotAMemberError } from "./not-a-member";
 import { NotificationsBell } from "./notifications-bell";
@@ -130,6 +131,7 @@ export function HouseholdShell({
                     householdId={householdId}
                     icon={<CalendarClockIcon aria-hidden="true" />}
                     fuzzy
+                    badge={<OverdueCount householdId={householdId} />}
                   >
                     {t("scheduled")}
                   </NavLink>
@@ -177,6 +179,7 @@ function NavLink({
   householdId,
   icon,
   fuzzy = false,
+  badge,
   children,
 }: {
   to:
@@ -190,6 +193,8 @@ function NavLink({
   icon: ReactNode;
   /** Whether the pages under `to` mark it current too. */
   fuzzy?: boolean;
+  /** A count at the end of the link. */
+  badge?: ReactNode;
   children: ReactNode;
 }) {
   const matchRoute = useMatchRoute();
@@ -210,7 +215,35 @@ function NavLink({
     >
       {icon}
       <span>{children}</span>
+      {badge}
     </SidebarMenuButton>
+  );
+}
+
+/**
+ * The Household's Overdue Occurrences (scheduled-transactions spec, "The nav
+ * badge"), none at zero. Due ones don't count. It shares the Occurrences tab's
+ * default read, so a write there refreshes it, and polls with the
+ * Notifications.
+ */
+function OverdueCount({ householdId }: { householdId: string }) {
+  const { t } = useTranslation("shell");
+  const { api } = useApi();
+  const { data } = api.useQuery(
+    "get",
+    "/households/{household_id}/occurrences",
+    { params: { path: { household_id: householdId } } },
+    { refetchInterval: notificationsInterval },
+  );
+  const count = data?.items.filter(({ state }) => state === "OVERDUE").length ?? 0;
+  if (count === 0) {
+    return null;
+  }
+  return (
+    <span className="ml-auto rounded-md bg-sidebar-accent px-1.5 text-xs font-medium tabular-nums">
+      <span aria-hidden="true">{count}</span>
+      <span className="sr-only">{t("overdue", { count })}</span>
+    </span>
   );
 }
 
