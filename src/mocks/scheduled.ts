@@ -8,11 +8,19 @@ import type { components, Decimal } from "../api/schema.gen";
 import type { MockState, StoredTransaction } from "./db";
 import { exactUnits } from "./budgets";
 import { currencyPlaces, fromUnits, toUnits } from "./statement-files";
+import {
+  addDays,
+  addMonths,
+  daysBetween,
+  isDate,
+  normalisedRecurrence,
+  recurrenceDates,
+  type RecordedRecurrence,
+} from "../lib/recurrence";
 
 type Account = components["schemas"]["Account"];
 type Category = components["schemas"]["Category"];
 type Money = components["schemas"]["Money"];
-type Recurrence = components["schemas"]["Recurrence"];
 type ScheduledTransaction = components["schemas"]["ScheduledTransaction"];
 type ScheduledTerm = components["schemas"]["ScheduledTerm"];
 type ScheduledTransactionCreation = components["schemas"]["ScheduledTransactionCreation"];
@@ -30,7 +38,6 @@ export type ScheduledReason = NonNullable<
   components["schemas"]["ScheduledTransactionProblem"]["reason"]
 >;
 export type MatchReason = NonNullable<components["schemas"]["OccurrenceMatchProblem"]["reason"]>;
-type RecurrenceKind = "ONCE" | "WEEKLY" | "MONTHLY" | "YEARLY";
 
 /** A term as recorded: amounts in the Account currency's places, the recurrence filled in. */
 export interface StoredTerm {
@@ -40,7 +47,7 @@ export interface StoredTerm {
   category_id?: string;
   counterpart_account_id?: string;
   party?: string;
-  recurrence: { kind: RecurrenceKind; interval?: number; day_of_month?: number };
+  recurrence: RecordedRecurrence;
 }
 
 /** What is stored for one settled Occurrence. */
@@ -97,125 +104,12 @@ const refusedMatch = (reason: MatchReason): Refusal => ({
 });
 const notFound: Refusal = { problem: "not-found" };
 
-// ---- Dates: ISO "YYYY-MM-DD" text, which compares as text ----
+// ---- Dates and recurrences (domain/recurrence.go): shared with the UI, in src/lib/recurrence.ts ----
 
-const dayMs = 24 * 60 * 60 * 1000;
-const parseDate = (date: string) =>
-  Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
-const isoOf = (time: number) => new Date(time).toISOString().slice(0, 10);
-const pad = (n: number) => String(n).padStart(2, "0");
-const dateOf = (year: number, month: number, day: number) =>
-  `${String(year).padStart(4, "0")}-${pad(month)}-${pad(day)}`;
+export { addDays, addMonths, isDate, normalisedRecurrence, recurrenceDates };
 
 /** The UTC date of `now`: the backend's "today". */
 export const todayUtc = (now: Date = new Date()) => now.toISOString().slice(0, 10);
-
-export const addDays = (date: string, days: number) => isoOf(parseDate(date) + days * dayMs);
-
-/** Go's `AddDate(0, months, 0)`: a day past the month's end spills into the next. */
-export const addMonths = (date: string, months: number) =>
-  isoOf(
-    Date.UTC(
-      Number(date.slice(0, 4)),
-      Number(date.slice(5, 7)) - 1 + months,
-      Number(date.slice(8, 10)),
-    ),
-  );
-
-const daysBetween = (a: string, b: string) =>
-  Math.abs(Math.round((parseDate(a) - parseDate(b)) / dayMs));
-
-const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
-
-/** Day `day` of the month counted from year 0, or that month's last day when it is shorter. */
-function dayIn(monthIndex: number, day: number): string {
-  const year = Math.floor(monthIndex / 12);
-  const month = (monthIndex % 12) + 1;
-  return dateOf(year, month, Math.min(day, daysIn(year, month)));
-}
-
-/** A date written YYYY-MM-DD that exists. */
-export const isDate = (text: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(text) && isoOf(parseDate(text)) === text;
-
-// ---- Recurrences (domain/recurrence.go) ----
-
-/**
- * The recurrence as recorded from its anchor: `0` or absent is "not given",
- * an interval of 1 and a MONTHLY day of the anchor's by default; undefined
- * for one that is invalid (Recurrence.Normalised).
- */
-export function normalisedRecurrence(
-  recurrence: Recurrence,
-  anchor: string,
-): StoredTerm["recurrence"] | undefined {
-  const interval = recurrence.interval ?? 0;
-  let day = recurrence.day_of_month ?? 0;
-  switch (recurrence.kind) {
-    case "ONCE":
-    case "YEARLY":
-      return interval === 0 && day === 0 ? { kind: recurrence.kind } : undefined;
-    case "WEEKLY":
-      if (day !== 0) {
-        return undefined;
-      }
-      break;
-    case "MONTHLY":
-      if (day === 0) {
-        day = Number(anchor.slice(8, 10));
-      }
-      if (day < 1 || day > 31) {
-        return undefined;
-      }
-      break;
-    default:
-      return undefined;
-  }
-  const every = interval === 0 ? 1 : interval;
-  if (every < 1 || every > 99) {
-    return undefined;
-  }
-  return recurrence.kind === "WEEKLY"
-    ? { kind: "WEEKLY", interval: every }
-    : { kind: "MONTHLY", interval: every, day_of_month: day };
-}
-
-/**
- * The dates a recorded recurrence produces from its anchor, in order; all but
- * ONCE go on for ever, so the caller stops (Recurrence.Dates).
- */
-export function* recurrenceDates(
-  recurrence: StoredTerm["recurrence"],
-  anchor: string,
-): Generator<string> {
-  const year = Number(anchor.slice(0, 4));
-  const month = Number(anchor.slice(5, 7));
-  const day = Number(anchor.slice(8, 10));
-  const interval = recurrence.interval ?? 1;
-  switch (recurrence.kind) {
-    case "ONCE":
-      yield anchor;
-      return;
-    case "WEEKLY":
-      for (let date = anchor; ; date = addDays(date, 7 * interval)) {
-        yield date;
-      }
-    case "MONTHLY": {
-      const dayOfMonth = recurrence.day_of_month ?? day;
-      let index = year * 12 + month - 1;
-      if (dayIn(index, dayOfMonth) < anchor) {
-        index += 1;
-      }
-      for (; ; index += interval) {
-        yield dayIn(index, dayOfMonth);
-      }
-    }
-    case "YEARLY":
-      for (let y = year; ; y += 1) {
-        yield dateOf(y, month, Math.min(day, daysIn(y, month)));
-      }
-  }
-}
 
 // ---- Schedules (domain/schedule.go) ----
 

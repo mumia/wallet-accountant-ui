@@ -5,6 +5,7 @@
   "categories": "Categories",
   "rules": "Rules",
   "budgets": "Budgets",
+  "scheduled": "Scheduled",
   "members": "Members",
   "addAccount": "Add Account",
   "toReview_one": "{{count}} row To review",

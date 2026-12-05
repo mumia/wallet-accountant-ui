@@ -86,3 +86,21 @@ export function formatDateLong(date: IsoDate, locale?: string): string {
 export function todayUtc(now: Date = new Date()): IsoDate {
   return now.toISOString().slice(0, 10) as IsoDate;
 }
+
+/**
+ * A date in a list: "Mar 1" in en-US, with the year ("Mar 3, 2027") when it
+ * isn't `currentYear`'s.
+ */
+export function formatDateShort(date: IsoDate, currentYear?: number, locale?: string): string {
+  const withYear = currentYear === undefined || Number(date.slice(0, 4)) !== currentYear;
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    ...(withYear ? { year: "numeric" } : {}),
+  }).format(fromIsoDate(date));
+}
+
+/** A date's weekday: "Friday". */
+export function formatWeekday(date: IsoDate, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: "long" }).format(fromIsoDate(date));
+}
