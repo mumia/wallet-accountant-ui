@@ -1,7 +1,7 @@
 // The Household's Scheduled transactions, every page in one query (spec, "The
 // Scheduled transactions tab"): a Household has few, so the list reads them
 // all, by name.
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 
 import type { Api } from "../../api/client";
 import type { components } from "../../api/schema.gen";
@@ -21,34 +21,7 @@ const pageSize = 200;
 export const scheduledKey = (householdId: string) =>
   ["get", path, { params: { path: { household_id: householdId } } }] as const;
 
-/** The paths whose reads a Scheduled transaction or Occurrence write changes. */
-const plannedPaths = new Set([
-  path,
-  `${path}/{scheduled_transaction_id}`,
-  `${path}/{scheduled_transaction_id}/occurrences`,
-  "/households/{household_id}/occurrences",
-  "/households/{household_id}/forecast",
-]);
-
-/** The Household a read's key (openapi-react-query's) is for, if any. */
-function householdOfKey(key: readonly unknown[]): string | undefined {
-  const init = key[2] as { params?: { path?: { household_id?: unknown } } } | undefined;
-  const id = init?.params?.path?.household_id;
-  return typeof id === "string" ? id : undefined;
-}
-
-/**
- * After a Scheduled transaction or Occurrence write: the lists of them, each
- * one's page and Occurrences, the Household's Occurrences and its Forecast.
- */
-export const refreshAfterScheduledWrite = (queryClient: QueryClient, householdId: string) =>
-  queryClient.invalidateQueries({
-    predicate: ({ queryKey }) =>
-      queryKey[0] === "get" &&
-      typeof queryKey[1] === "string" &&
-      plannedPaths.has(queryKey[1]) &&
-      householdOfKey(queryKey) === householdId,
-  });
+export { refreshAfterScheduledWrite } from "../../lib/scheduled-reads";
 
 /** One Scheduled transaction's read (`getScheduledTransaction`). */
 export const scheduledTransactionQuery = (

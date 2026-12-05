@@ -10,6 +10,7 @@
   },
   "transactionDate": "Transaction date: {{date}}",
   "reversed": "Reversed",
+  "scheduledMatch": "{{name}} · {{date}}",
   "categoryFor": "Category for {{row}}",
   "categoryFailed": "The Category of {{row}} wasn't changed",
   "categoryManual": "Category changed. Rules won't change it again.",

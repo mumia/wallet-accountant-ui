@@ -1,4 +1,4 @@
-import { Link, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { EllipsisIcon, PlusIcon, UploadIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,6 +31,9 @@ const tabClass =
  * Its header has Record a Transaction instead, which opens the sheet the
  * route provides, and its menu adds Correct opening count… while the start
  * date's month is open.
+ *
+ * The menu's Scheduled transactions opens the Scheduled transactions list
+ * filtered by the Account (scheduled-transactions spec, ticket 06).
  */
 export function AccountArea({
   householdId,
@@ -58,6 +61,7 @@ export function AccountArea({
   const [recounting, setRecounting] = useState(false);
   const statements = !isCash(account);
   const record = useRecordTransaction();
+  const navigate = useNavigate();
 
   return (
     <div className="mx-auto grid max-w-5xl gap-4">
@@ -113,6 +117,17 @@ export function AccountArea({
                   {t("area.correctOpeningCount")}
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem
+                onClick={() => {
+                  void navigate({
+                    to: "/households/$householdId/scheduled",
+                    params: { householdId },
+                    search: { tab: "scheduled-transactions", account: accountId },
+                  });
+                }}
+              >
+                {t("area.scheduled")}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

@@ -40,6 +40,7 @@
     "memberJoined": "{{member}} joined the Household",
     "memberLeft": "{{member}} left the Household",
     "memberRemoved": "{{removedBy}} removed {{member}}",
+    "missingPayment": "{{name}} ({{amount}}) expected on {{date}} hasn't arrived",
     "names": {
       "you": "You",
       "youObject": "you",
