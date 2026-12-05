@@ -1,5 +1,6 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import {
+  CalendarClockIcon,
   FolderTreeIcon,
   LayoutListIcon,
   ListChecksIcon,
@@ -122,6 +123,17 @@ export function HouseholdShell({
                     {t("budgets")}
                   </NavLink>
                 </SidebarMenuItem>
+                <SidebarMenuItem>
+                  {/* Adding one is under Scheduled too. */}
+                  <NavLink
+                    to="/households/$householdId/scheduled"
+                    householdId={householdId}
+                    icon={<CalendarClockIcon aria-hidden="true" />}
+                    fuzzy
+                  >
+                    {t("scheduled")}
+                  </NavLink>
+                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroup>
             <SidebarGroup>
@@ -172,6 +184,7 @@ function NavLink({
     | "/households/$householdId/categories"
     | "/households/$householdId/rules"
     | "/households/$householdId/budgets"
+    | "/households/$householdId/scheduled"
     | "/households/$householdId/members";
   householdId: string;
   icon: ReactNode;

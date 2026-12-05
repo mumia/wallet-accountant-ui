@@ -3,6 +3,8 @@
 // tab keeps a redeemed Invitation and a new Household.
 import type { components } from "../api/schema.gen";
 import type { ForeignFlow, Plan } from "./budgets";
+import { todayUtc, type ScheduledRecord } from "./scheduled";
+import { withHomeScheduled } from "./scheduled-fixtures";
 
 type Household = components["schemas"]["Household"];
 type Account = components["schemas"]["Account"];
@@ -98,6 +100,11 @@ export interface MockState {
    * month, which the Budget views report as `not_converted` (src/mocks/budgets.ts).
    */
   foreignActuals?: Record<string, ForeignFlow[]>;
+  /**
+   * Each Household's live Scheduled transactions, by Household ID, in the
+   * order created (src/mocks/scheduled.ts); a deleted one is gone.
+   */
+  scheduled?: Record<string, ScheduledRecord[]>;
   /** Each Account's Month closes, by Account ID, then by month (`2026-03`). */
   monthCloses?: Record<string, Record<string, MonthClose>>;
   /**
@@ -999,7 +1006,8 @@ function mainCloses(ledger: AccountTransaction[]): Record<string, MonthClose> {
 }
 
 /**
- * Home's Notifications, newest first: the mock User removed Ana (unread), a
+ * Home's Notifications, newest first (src/mocks/scheduled-fixtures.ts adds a
+ * `MISSING_PAYMENT` one, dated relative to today): the mock User removed Ana (unread), a
  * member with no name left (unread), Ana joined (read), Main's latest import
  * found a Suspected duplicate (unread), a kind this build doesn't know
  * (unread), and an older Suspected duplicates one already read.
@@ -1062,7 +1070,8 @@ export const homeNotifications: Notification[] = [
 /**
  * Where a session starts: `new-user` has signed in but not redeemed an
  * Invitation, `registered` has no Household yet, `household` (the default) has
- * "Home" with two Accounts and "Cabin" with none, and `unnamed` is `household`
+ * "Home" with two Accounts and "Cabin" with none (its Scheduled transactions
+ * dated relative to `today`), and `unnamed` is `household`
  * for a User who registered before display names (v0.4.0) and has none.
  */
 const seededScenarios = {
@@ -1083,11 +1092,11 @@ const seededScenarios = {
     categories: {},
     transactions: {},
   }),
-  household: () => {
+  household: (today: string = todayUtc()) => {
     const home = homeCategories();
     const main = mainTransactions(home);
     const savings = savingsData(home);
-    return {
+    const state: MockState = {
       registered: true,
       displayName: mockDisplayName,
       households: [seededHousehold, secondHousehold],
@@ -1117,17 +1126,18 @@ const seededScenarios = {
       transactions: { [mainAccountId]: main, [savingsAccountId]: savings.ledger },
       monthCloses: { [mainAccountId]: mainCloses(main), [savingsAccountId]: savings.closes },
     };
+    return withHomeScheduled(state, seededHousehold.household_id, today);
   },
-} satisfies Record<string, () => MockState>;
+} satisfies Record<string, (today?: string) => MockState>;
 
 export const scenarios = {
   ...seededScenarios,
-  unnamed: () => {
-    const state: MockState = seededScenarios.household();
+  unnamed: (today: string = todayUtc()) => {
+    const state: MockState = seededScenarios.household(today);
     delete state.displayName;
     return state;
   },
-} satisfies Record<string, () => MockState>;
+} satisfies Record<string, (today?: string) => MockState>;
 
 export type Scenario = keyof typeof scenarios;
 
@@ -1143,13 +1153,17 @@ export interface MockDb {
 
 const storageKey = "mock-api.db";
 
-/** A mock db, kept in `storage` across reloads when one is given. */
-export function createMockDb(storage?: Storage): MockDb {
+/**
+ * A mock db, kept in `storage` across reloads when one is given. Its
+ * fixtures dated relative to today are seeded on `today()`: the UTC date,
+ * unless tests pin it.
+ */
+export function createMockDb(storage?: Storage, today: () => string = () => todayUtc()): MockDb {
   const load = (): MockState | undefined => {
     const saved = storage?.getItem(storageKey);
     return saved === null || saved === undefined ? undefined : (JSON.parse(saved) as MockState);
   };
-  let state: MockState = load() ?? scenarios.household();
+  let state: MockState = load() ?? scenarios.household(today());
   const write = (next: MockState) => {
     state = next;
     storage?.setItem(storageKey, JSON.stringify(next));
@@ -1158,7 +1172,7 @@ export function createMockDb(storage?: Storage): MockDb {
     read: () => state,
     write,
     reset: (scenario = "household") => {
-      write(scenarios[scenario]());
+      write(scenarios[scenario](today()));
     },
   };
 }

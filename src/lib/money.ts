@@ -47,6 +47,15 @@ export function formatMoney(money: Money, locale?: string): string {
 }
 
 /**
+ * "+€3,000.00", "-€850.00": as `formatMoney`, with a plus on money in, for
+ * amounts whose sign says whether money comes in or goes out.
+ */
+export function formatSignedMoney(money: Money, locale?: string): string {
+  const text = formatMoney(money, locale);
+  return signForDisplay(money.amount) === 1 ? `+${text}` : text;
+}
+
+/**
  * "USD 19.99": the currency's code instead of its symbol, for money in a
  * currency the reader must not mistake for another ("$" is many dollars).
  */

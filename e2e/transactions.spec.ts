@@ -36,7 +36,8 @@ test("the tab opens on the open month, offering every month", async ({ page }) =
   await page.goto(main);
 
   await expect(page.getByRole("combobox", { name: /^Month/ })).toContainText("November 2026");
-  await expect(bodyRows(page)).toHaveCount(26);
+  // With yesterday's Basic-Fit row, from the Scheduled transaction fixtures.
+  await expect(bodyRows(page)).toHaveCount(27);
   await expect(page.getByRole("button", { name: "Next month" })).toBeDisabled();
   await expectAccessible(page);
   await page.getByRole("combobox", { name: /^Month/ }).click();
@@ -47,6 +48,8 @@ test("the tab opens on the open month, offering every month", async ({ page }) =
 });
 
 test("all months load page by page; a chosen month loads in full", async ({ page }) => {
+  // The Scheduled transaction fixtures add rows relative to today: one on this clock.
+  await page.clock.setFixedTime(new Date("2026-11-22T10:00:00Z"));
   await page.goto(`${main}?booking_month=all`);
 
   await expect(page.getByRole("combobox", { name: /^Month/ })).toContainText("All months");
@@ -69,7 +72,7 @@ test("all months load page by page; a chosen month loads in full", async ({ page
   await page.keyboard.press("End");
   await expect(async () => {
     await page.mouse.wheel(0, 20_000);
-    await expect(page.getByRole("status")).toHaveText("274 Transactions", { timeout: 1000 });
+    await expect(page.getByRole("status")).toHaveText("275 Transactions", { timeout: 1000 });
   }).toPass();
   await expect(async () => {
     await page.mouse.wheel(0, 20_000);

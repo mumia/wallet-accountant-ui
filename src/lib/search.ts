@@ -103,3 +103,20 @@ export const budgetsSearch = z.object({
 });
 
 export type BudgetsSearch = z.infer<typeof budgetsSearch>;
+
+/**
+ * The Scheduled page (scheduled-transactions spec, "The Scheduled page, its
+ * list and the create page"): which tab, and `account` to list only that
+ * Account's Scheduled transactions (and the Scheduled Transfers into it).
+ */
+export const scheduledSearch = z.object({
+  tab: z.enum(["occurrences", "scheduled-transactions", "forecast"]).optional().catch(undefined),
+  account: z.string().optional().catch(undefined),
+});
+
+export type ScheduledSearch = z.infer<typeof scheduledSearch>;
+
+/** A new Scheduled transaction: `account` pre-fills its Account. */
+export const newScheduledSearch = z.object({
+  account: z.string().optional().catch(undefined),
+});
