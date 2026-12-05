@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
+import type { components } from "../../api/schema.gen";
 import { unwrap } from "../../api/unwrap";
 import { errorText } from "../../components/error-text";
 import { FormAlert } from "../../components/form-alert";
@@ -34,6 +35,8 @@ import { formatSignedMoney } from "../../lib/money";
 import { monthTransactionsQuery, transactionsKey } from "../../lib/account-transactions";
 import { occurrenceProblemText, pickCandidates, windowMonths } from "./scheduled-detail-model";
 import { refreshAfterScheduledWrite, type Occurrence } from "./scheduled-query";
+
+type Transaction = components["schemas"]["Transaction"];
 
 type Write = "match" | "unmatch" | "skip" | "unskip";
 
@@ -67,6 +70,28 @@ export function StateBadge({ state }: { state: Occurrence["state"] }) {
     <span className={`rounded-md border px-1.5 text-xs whitespace-nowrap ${tone}`}>
       {t(`occurrences.states.${state}`, { defaultValue: state })}
     </span>
+  );
+}
+
+/**
+ * "Suggested: 2 Mar · -€850.00 · TRF LISBON LETTINGS MAR · Lisbon Lettings ·
+ * Housing": the Transaction suggested as its Match, "Transfer" in place of the
+ * Category for a Transfer leg.
+ */
+export function SuggestionLine({ suggestion }: { suggestion: Transaction }) {
+  const { t } = useTranslation("scheduled");
+  const currentYear = Number(todayUtc().slice(0, 4));
+  const parts = [
+    formatDateShort(suggestion.transaction_date as IsoDate, currentYear),
+    formatSignedMoney(suggestion.amount),
+    suggestion.description,
+    ...(suggestion.party === undefined ? [] : [suggestion.party]),
+    suggestion.counterpart_account_id === undefined
+      ? suggestion.category_name
+      : t("occurrences.transfer"),
+  ];
+  return (
+    <span className="text-sm">{t("occurrences.suggested", { parts: parts.join(" · ") })}</span>
   );
 }
 

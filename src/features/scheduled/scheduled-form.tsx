@@ -174,6 +174,7 @@ export function ScheduledForm({
         <Link
           to="/households/$householdId/scheduled"
           params={{ householdId }}
+          search={{ tab: "scheduled-transactions" }}
           className={buttonVariants({ variant: "link", className: "justify-self-start px-0" })}
         >
           <ChevronLeftIcon aria-hidden="true" />
@@ -378,6 +379,7 @@ export function ScheduledForm({
                 <Link
                   to="/households/$householdId/scheduled"
                   params={{ householdId }}
+                  search={{ tab: "scheduled-transactions" }}
                   className={buttonVariants({ variant: "outline" })}
                 >
                   {t("form.cancel")}

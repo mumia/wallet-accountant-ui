@@ -21,18 +21,28 @@ The **Occurrences** tab of the Scheduled page, from `listOccurrences`. The page 
 
 ## Acceptance criteria
 
-- [ ] With the clock pinned, the fixtures give Overdue (Salary, Rent with a suggestion), Due (Gym with a suggestion) and Upcoming sections in date order
-- [ ] Confirm on Rent removes it; Undo brings it back with its suggestion
-- [ ] Confirm all with one suggestion made stale (mock: its Transaction Matched elsewhere) Matches the rest and leaves the stale one with "This Transaction was just Matched to another Occurrence."
-- [ ] Pick a Transaction refuses a Transaction outside the tolerance with the mock's `NOT_A_CANDIDATE` message in the dialog
-- [ ] Next 3 months shows Car insurance; the choice survives a reload
-- [ ] The nav badge shows the Overdue count and drops after a Match
-- [ ] `?occurrence=` highlights its row
-- [ ] axe passes on the tab (three sections, a suggestion, a failure message) and the Pick dialog
-- [ ] `make check` and `make e2e` pass
+- [x] With the clock pinned, the fixtures give Overdue (Salary, Rent with a suggestion), Due (Gym with a suggestion) and Upcoming sections in date order
+- [x] Confirm on Rent removes it; Undo brings it back with its suggestion
+- [x] Confirm all with one suggestion made stale (mock: its Transaction Matched elsewhere) Matches the rest and leaves the stale one with "This Transaction was just Matched to another Occurrence."
+- [x] Pick a Transaction refuses a Transaction outside the tolerance with the mock's `NOT_A_CANDIDATE` message in the dialog
+- [x] Next 3 months shows Car insurance; the choice survives a reload
+- [x] The nav badge shows the Overdue count and drops after a Match
+- [x] `?occurrence=` highlights its row
+- [x] axe passes on the tab (three sections, a suggestion, a failure message) and the Pick dialog
+- [x] `make check` and `make e2e` pass
 
 ## Spec
 
 [spec.md](../spec.md): stories 13–18; "The Occurrences tab (ticket 05)".
 
 ## Comments
+
+- 2026-12-05: built on `build/scheduled-transactions-05-occurrences-tab`, from main after ticket 04 (PR #101). Decided while building:
+  - **`until` holds a period, not a date** (`30-days`, `3-months`, `12-months`), so a linked or reloaded page keeps meaning "the next 3 months". The list lives in `occurrencePeriods` (`src/lib/search.ts`), each one's span in `occurrences-model.ts`; TypeScript makes the two agree.
+  - **Next 30 days sends no `until`**, so the tab and the nav count share one read, and `refreshAfterScheduledWrite` refreshes both.
+  - **No second "Add a Scheduled transaction" in the toolbar**: the page header already has one on every tab, and two links with the same name would be confusing. With no Scheduled transactions, the empty state has it too.
+  - **The suggestion line is shared** (`SuggestionLine`), so the Scheduled transaction's page now shows the Party and Category as well.
+  - **The Account of a Scheduled Transfer reads from where the money goes**: "Main → Savings" for money out of Main, "Savings → Main" for money in.
+  - **`occurrence` is dropped** when the period or tab changes, so the highlight doesn't follow you around.
+  - The create page's back link and Cancel now open the Scheduled transactions tab, since the page opens on Occurrences.
+  - e2e's stale Confirm all: before clicking, the test Matches Gym's suggested Basic-Fit row to a one-off it creates (Sport, the row's Party), so Gym comes back `TRANSACTION_ALREADY_MATCHED`.

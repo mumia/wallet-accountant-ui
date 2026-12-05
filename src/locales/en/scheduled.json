@@ -233,7 +233,7 @@
       "MATCHED": "Matched",
       "SKIPPED": "Skipped"
     },
-    "suggested": "Suggested: {{date}} · {{amount}} · {{description}}",
+    "suggested": "Suggested: {{parts}}",
     "confirm": "Confirm",
     "pick": "Pick a Transaction…",
     "skip": "Skip",
@@ -252,8 +252,41 @@
       "NO_SUCH_OCCURRENCE": "This Occurrence no longer exists: its Scheduled transaction was changed.",
       "OCCURRENCE_SETTLED": "This Occurrence was already Matched or Skipped.",
       "TRANSACTION_ALREADY_MATCHED": "This Transaction was just Matched to another Occurrence.",
-      "NOT_FOUND": "Its Scheduled transaction was deleted."
-    }
+      "NOT_FOUND": "Its Scheduled transaction was deleted.",
+      "unknown": "It wasn't Matched ({{outcome}})."
+    },
+    "transfer": "Transfer",
+    "tolerance": "± {{amount}}",
+    "period": "Period",
+    "periods": {
+      "30-days": "Next 30 days",
+      "3-months": "Next 3 months",
+      "12-months": "Next 12 months"
+    },
+    "confirmAll": "Confirm all ({{count}})",
+    "confirmAllLabel_one": "Confirm the {{count}} suggested Match",
+    "confirmAllLabel_other": "Confirm all {{count}} suggested Matches",
+    "confirmedAll": "{{count}} Matched.",
+    "confirmedSome": "{{matched}} Matched; {{failed}} didn't go through.",
+    "confirmAllFailed": "Confirm all didn't finish",
+    "confirmAllFailedDetail": "Some may be Matched: the list is read again.",
+    "sections": {
+      "OVERDUE": "Overdue",
+      "DUE": "Due",
+      "UPCOMING": "Upcoming, until {{date}}"
+    },
+    "sectionLabel": "{{section}} ({{count}})",
+    "columns": {
+      "date": "Date",
+      "name": "Name",
+      "account": "Account",
+      "expected": "Expected",
+      "actions": "Actions"
+    },
+    "empty": "Nothing Overdue, Due or Upcoming until {{date}}.",
+    "notListed": "{{name}} on {{date}} isn't in this list: it's Matched or Skipped.",
+    "notListedLink": "See {{name}}",
+    "openScheduled": "Open {{name}}"
   },
   "pick": {
     "title": "Pick a Transaction for {{name}} on {{date}}",

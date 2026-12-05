@@ -20,7 +20,12 @@ import { formatDateShort, todayUtc, type IsoDate } from "../../lib/date";
 import { formatMoney, formatSignedMoney, signForDisplay } from "../../lib/money";
 import { addMonths, formatMonth, type Month } from "../../lib/month";
 import { monthTransactionsQuery } from "../../lib/account-transactions";
-import { PickTransactionDialog, StateBadge, useOccurrenceWrites } from "./occurrence-actions";
+import {
+  PickTransactionDialog,
+  StateBadge,
+  SuggestionLine,
+  useOccurrenceWrites,
+} from "./occurrence-actions";
 import { DetailDialogs, type DetailDialog } from "./scheduled-detail-dialogs";
 import {
   latestSettled,
@@ -387,13 +392,7 @@ export function ScheduledDetail({
                           {occurrence.state !== "MATCHED" && occurrence.state !== "SKIPPED" && (
                             <>
                               {suggestion !== undefined && (
-                                <span className="text-sm">
-                                  {t("occurrences.suggested", {
-                                    date: short(suggestion.transaction_date),
-                                    amount: formatSignedMoney(suggestion.amount),
-                                    description: suggestion.description,
-                                  })}
-                                </span>
+                                <SuggestionLine suggestion={suggestion} />
                               )}
                               <div className="flex flex-wrap gap-2">
                                 {suggestion !== undefined && (
