@@ -2,7 +2,7 @@
 
 Status: needs-triage
 Blocked by: —
-Waits on backend: yes. `v0.16.0` isn't tagged yet (see "Tag to pin").
+Waits on backend: no. `v0.16.0` is tagged.
 
 ## Why
 
@@ -41,9 +41,7 @@ One thing changes under the UI's feet: **a Matched leg can become In transit aga
 
 ## Tag to pin
 
-Pin **`v0.16.0`** once it's tagged: `make contract-update ref=v0.16.0`.
-
-The spec planned the tag on backend ticket 01's merge, but it wasn't made, and tickets 02 and 03 are merged now. The contract on backend `main` from `8b3e477` (the merge of #83) on is the one `v0.16.0` will carry. Backend #84 (docs) doesn't touch it.
+Pin **`v0.16.0`**: `make contract-update ref=v0.16.0`. It's the merge of backend #83, so it carries tickets 01–03. Backend #84 (docs) doesn't change the contract.
 
 ## Words to use
 
