@@ -6,6 +6,7 @@ import {
   canTakeLegOn,
   isInTransit,
   isTransferLeg,
+  matchCandidates,
   reverseWarning,
   takesPartInTransfers,
   transferLabel,
@@ -158,5 +159,73 @@ describe("waitsForMonth", () => {
 
   it("makes a row booked after the Open month wait for its month", () => {
     expect(waitsForMonth({ booking_date: "2026-12-01" }, card)).toBe("2026-12");
+  });
+});
+
+describe("matchCandidates", () => {
+  const bank = "bank";
+  const savings = "savings";
+  const leg = {
+    booking_date: "2026-03-31",
+    amount: { amount: "-500.00" as const, currency: "EUR" },
+  };
+  const other = (
+    id: string,
+    date: string,
+    extra: Partial<{
+      amount: { amount: `${number}`; currency: string };
+      counterpart_account_id: string;
+      match_id: string;
+      reversal_of_transaction_id: string;
+      reversed_by_transaction_id: string;
+    }> = {},
+  ) => ({
+    transaction_id: id,
+    booking_date: date,
+    amount: { amount: "500" as `${number}`, currency: "EUR" },
+    counterpart_account_id: bank,
+    ...extra,
+  });
+  const ids = (legs: { transaction_id: string }[]) =>
+    legs.map(({ transaction_id }) => transaction_id);
+
+  it("keeps only In transit legs naming this Account with exactly the opposite amount", () => {
+    const legs = [
+      other("kept", "2026-04-02"),
+      other("kept-places", "2026-04-03", { amount: { amount: "500.000", currency: "EUR" } }),
+      other("same-sign", "2026-04-02", { amount: { amount: "-500.00", currency: "EUR" } }),
+      other("other-amount", "2026-04-02", { amount: { amount: "500.01", currency: "EUR" } }),
+      other("other-currency", "2026-04-02", { amount: { amount: "500.00", currency: "USD" } }),
+      other("other-account", "2026-04-02", { counterpart_account_id: savings }),
+      other("matched", "2026-04-02", { match_id: "m" }),
+      other("reversed", "2026-04-02", { reversed_by_transaction_id: "r" }),
+      other("reversal", "2026-04-02", { reversal_of_transaction_id: "o" }),
+    ];
+
+    expect(ids(matchCandidates(leg, bank, legs))).toEqual(["kept", "kept-places"]);
+  });
+
+  it("puts the closest Booking date first, the earlier first on a tie, across months", () => {
+    const legs = [
+      other("far", "2026-01-15"),
+      other("after", "2026-04-02"),
+      other("before", "2026-03-29"),
+      other("same-day", "2026-03-31"),
+      other("next-year", "2027-03-31"),
+    ];
+
+    expect(ids(matchCandidates(leg, bank, legs))).toEqual([
+      "same-day",
+      "before",
+      "after",
+      "far",
+      "next-year",
+    ]);
+  });
+
+  it("offers nothing when no leg fits", () => {
+    expect(
+      matchCandidates(leg, bank, [other("x", "2026-04-02", { counterpart_account_id: savings })]),
+    ).toEqual([]);
   });
 });

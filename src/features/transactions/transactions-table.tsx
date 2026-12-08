@@ -15,6 +15,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import {
@@ -36,6 +37,7 @@ import { formatDateShort, type IsoDate } from "../../lib/date";
 import { formatMonth, monthOf, type Month } from "../../lib/month";
 import { formatMoney } from "../../lib/money";
 import { isInTransit, isTransferLeg, transferWay } from "../../lib/transfers";
+import { MatchDialog } from "./match-dialog";
 import { ReverseDialog } from "./reverse-dialog";
 import { useChangeCategory, type AccountTransaction } from "./transactions-query";
 
@@ -65,6 +67,30 @@ function isOpeningBalance(
     : category.kind === "INTERNAL" && category.name === "Opening balance";
 }
 
+/** What a row's ⋯ menu offers, in order. */
+export type RowAction = "match" | "reverse";
+
+/**
+ * A row's ⋯ menu (standalone-match spec, "The row menu"): Match… on an In
+ * transit leg, in any month; Reverse… last, only in the Account's open month
+ * and never on a reversal pair or the Opening balance. Nothing to offer, no
+ * menu.
+ */
+export function rowActions(
+  transaction: AccountTransaction,
+  openMonth: Month,
+  openingBalance: boolean,
+): RowAction[] {
+  const reversible =
+    monthOf(transaction.booking_date) === openMonth &&
+    !isReversalPair(transaction) &&
+    !openingBalance;
+  return [
+    ...(isInTransit(transaction) ? (["match"] as const) : []),
+    ...(reversible ? (["reverse"] as const) : []),
+  ];
+}
+
 const rowId = (transactionId: string) => `transaction-${transactionId}`;
 
 const linkClass = "text-xs font-medium underline-offset-4 hover:underline";
@@ -73,8 +99,8 @@ const badgeClass = cn(linkClass, "rounded-full border px-2 py-0.5");
 /**
  * The Transaction list (spec, "Transactions"): Booking date (with the
  * Transaction date under it when different), Description, signed Amount, a
- * Category picker that saves on pick, and a row menu with Reverse where it
- * applies. A Transaction Matched to an Occurrence has a badge ("Rent · 1 Mar")
+ * Category picker that saves on pick, and a row menu with Match… and Reverse…
+ * where they apply (`rowActions`). A Transaction Matched to an Occurrence has a badge ("Rent · 1 Mar")
  * linking to its Scheduled transaction (scheduled-transactions spec, ticket 06). Rows before the Account's open month are in a closed month: locked,
  * and their picker never offers Uncategorised. `highlighted` is brought into
  * view and focused. `virtual` renders only the rows near the viewport, for all
@@ -94,7 +120,7 @@ export function TransactionsTable({
   accountId: string;
   transactions: AccountTransaction[];
   categories: CategoryNode[] | undefined;
-  /** The Account's open month: the only one whose Transactions can be reversed. */
+  /** The Account's open month: the only one whose Transactions can be reversed; earlier ones are closed. */
   openMonth: Month;
   /** A Transaction to highlight, from `transaction_id` in the URL. */
   highlighted?: string | undefined;
@@ -105,6 +131,7 @@ export function TransactionsTable({
   const { t } = useTranslation("transactions");
   const { mutate: changeCategory } = useChangeCategory(householdId, accountId);
   const [reversing, setReversing] = useState<AccountTransaction | undefined>();
+  const [matching, setMatching] = useState<AccountTransaction | undefined>();
   const kinds = useMemo(
     () => new Map(flattenCategories(categories ?? []).map((category) => [category.id, category])),
     [categories],
@@ -251,11 +278,12 @@ export function TransactionsTable({
           id: "actions",
           header: () => <span className="sr-only">{t("columns.actions")}</span>,
           cell: ({ row: { original } }) => {
-            const reversible =
-              monthOf(original.booking_date) === openMonth &&
-              !isReversalPair(original) &&
-              !isOpeningBalance(original, kinds.get(original.category_id));
-            if (!reversible) {
+            const actions = rowActions(
+              original,
+              openMonth,
+              isOpeningBalance(original, kinds.get(original.category_id)),
+            );
+            if (actions.length === 0) {
               return null;
             }
             return (
@@ -272,14 +300,28 @@ export function TransactionsTable({
                   <EllipsisIcon aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => {
-                      setReversing(original);
-                    }}
-                  >
-                    {t("reverse.menu")}
-                  </DropdownMenuItem>
+                  {actions.includes("match") && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setMatching(original);
+                      }}
+                    >
+                      {t("match.menu")}
+                    </DropdownMenuItem>
+                  )}
+                  {actions.includes("reverse") && (
+                    <>
+                      {actions.length > 1 && <DropdownMenuSeparator />}
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => {
+                          setReversing(original);
+                        }}
+                      >
+                        {t("reverse.menu")}
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             );
@@ -332,6 +374,14 @@ export function TransactionsTable({
 
   return (
     <>
+      <MatchDialog
+        householdId={householdId}
+        accountId={accountId}
+        leg={matching}
+        onClose={() => {
+          setMatching(undefined);
+        }}
+      />
       <ReverseDialog
         householdId={householdId}
         accountId={accountId}

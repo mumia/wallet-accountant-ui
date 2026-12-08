@@ -45,6 +45,21 @@
   "actionsFor": "Actions for {{row}}",
   "closed": "{{month}} is closed",
   "closedNote": "{{month}} is closed: amounts and descriptions are locked. Categories can still change, but not to Uncategorised.",
+  "match": {
+    "menu": "Match…",
+    "title": "Match this leg to {{account}}'s",
+    "loading": "Looking for {{account}}'s legs In transit…",
+    "closedOption": "{{row}}, closed",
+    "empty": "No leg on {{counterpart}} is In transit for {{amount}} to or from {{account}}.",
+    "emptyLink": "See {{counterpart}}'s legs In transit",
+    "pickedTaken": "That leg was just Matched or reversed elsewhere. Pick another.",
+    "thisTaken": "This leg was just Matched or reversed elsewhere.",
+    "cancel": "Cancel",
+    "confirm": "Match",
+    "matching": "Matching…",
+    "done": "Matched with {{account}}'s {{date}} leg.",
+    "failed": "{{row}} wasn't Matched"
+  },
   "reverse": {
     "menu": "Reverse…",
     "title": "Reverse \"{{description}}\", {{amount}} on {{date}}?",

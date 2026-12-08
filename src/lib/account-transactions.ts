@@ -82,3 +82,47 @@ export function monthTransactionsQuery(
     },
   });
 }
+
+/**
+ * Every Transfer leg In transit on the Account, from every month, every page
+ * (`in_transit=true` without `booking_month`): where the Match dialog finds
+ * the other leg (standalone-match spec, "The Match… dialog"). Read afresh
+ * each time it is shown.
+ */
+export function inTransitLegsQuery(
+  fetchClient: Api["fetchClient"],
+  householdId: string,
+  accountId: string,
+) {
+  const pathParams = { household_id: householdId, account_id: accountId };
+  return queryOptions({
+    queryKey: [
+      "get",
+      path,
+      { params: { path: pathParams, query: { in_transit: true } } },
+      "all-pages",
+    ],
+    queryFn: async () => {
+      const items: AccountTransaction[] = [];
+      let cursor: string | undefined;
+      do {
+        const next: Page = unwrap(
+          await fetchClient.GET(path, {
+            params: {
+              path: pathParams,
+              query: {
+                in_transit: true,
+                limit: pageSize,
+                ...(cursor === undefined ? {} : { cursor }),
+              },
+            },
+          }),
+        );
+        items.push(...next.items);
+        cursor = next.next_cursor;
+      } while (cursor !== undefined);
+      return items;
+    },
+    staleTime: 0,
+  });
+}

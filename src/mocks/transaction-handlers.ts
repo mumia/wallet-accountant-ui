@@ -238,7 +238,7 @@ function unmatchLater(db: MockDb, householdId: string, before: MockState, after:
 }
 
 /** The Transaction with its Account, when the caller can see it. */
-function findTransaction(
+export function findTransaction(
   state: MockState,
   householdId: string,
   transactionId: string,

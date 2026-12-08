@@ -189,3 +189,40 @@ export function useReverse(householdId: string, accountId: string) {
     },
   });
 }
+
+/**
+ * Matches two In transit Transfer legs (standalone-match spec, "The Match…
+ * dialog"): `leg` on this Account to `other` on its Counterpart. A new Match
+ * (201) and the same pair again (200) both succeed. Afterwards, whatever the
+ * outcome, both Accounts' Transactions (the dialog's candidates among them)
+ * and months (their In transit counts) are read again, as after a Reverse.
+ */
+export function useMatch(householdId: string, accountId: string) {
+  const { fetchClient } = useApi();
+  const queryClient = useQueryClient();
+  const refetchAccount = useRefetchAccountReads(householdId, accountId);
+  return useMutation({
+    mutationFn: async ({ leg, other }: { leg: AccountTransaction; other: AccountTransaction }) =>
+      unwrap(
+        await fetchClient.POST("/households/{household_id}/matches", {
+          params: { path: { household_id: householdId } },
+          body: { transaction_ids: [leg.transaction_id, other.transaction_id] },
+        }),
+      ),
+    onSettled: (_match, _error, { leg }) => {
+      const counterpart = leg.counterpart_account_id;
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: transactionsKey(householdId, accountId) }),
+        refetchAccount(),
+        ...(counterpart === undefined
+          ? []
+          : [
+              queryClient.invalidateQueries({
+                queryKey: transactionsKey(householdId, counterpart),
+              }),
+              refetchAccountReads(queryClient, householdId, counterpart),
+            ]),
+      ]);
+    },
+  });
+}

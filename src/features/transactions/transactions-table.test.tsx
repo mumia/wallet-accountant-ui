@@ -15,7 +15,7 @@ import { ApiContext } from "../../api/context";
 import { initI18n } from "../../app/i18n";
 import { Toaster } from "../../components/toaster";
 import { categoryTree } from "../../test/categories";
-import { TransactionsTable } from "./transactions-table";
+import { rowActions, TransactionsTable } from "./transactions-table";
 import type { AccountTransaction } from "./transactions-query";
 
 function transaction(n: number, extra: Partial<AccountTransaction> = {}): AccountTransaction {
@@ -91,5 +91,30 @@ describe("the Transaction list", () => {
     expect(picker).toBeInTheDocument();
     expect(picker).toHaveFocus();
     expect(picker).toHaveValue("Trans");
+  });
+});
+
+describe("a row's menu", () => {
+  const leg = (extra: Partial<AccountTransaction> = {}) =>
+    transaction(1, {
+      category_id: "account-transfer",
+      category_name: "Account transfer",
+      counterpart_account_id: "account-2",
+      ...extra,
+    });
+  const october = { booking_date: "2026-10-31", transaction_date: "2026-10-31" };
+
+  it.each<[string, AccountTransaction, boolean, string[]]>([
+    ["an In transit leg in the open month", leg(), false, ["match", "reverse"]],
+    ["an In transit leg in a closed month", leg(october), false, ["match"]],
+    ["a Matched leg in the open month", leg({ match_id: "m" }), false, ["reverse"]],
+    ["a Matched leg in a closed month", leg({ ...october, match_id: "m" }), false, []],
+    ["a reversed leg", leg({ reversed_by_transaction_id: "r" }), false, []],
+    ["a reversal", leg({ reversal_of_transaction_id: "o" }), false, []],
+    ["a Transaction in the open month", transaction(1), false, ["reverse"]],
+    ["a Transaction in a closed month", transaction(1, october), false, []],
+    ["the Opening balance", transaction(1), true, []],
+  ])("%s", (_name, row, openingBalance, expected) => {
+    expect(rowActions(row, "2026-11", openingBalance)).toEqual(expected);
   });
 });

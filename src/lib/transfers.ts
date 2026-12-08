@@ -5,6 +5,7 @@ import type { TFunction } from "i18next";
 import type { components } from "../api/schema.gen";
 import { isCash } from "./account-query";
 import type { AmountSign } from "./categories";
+import { areOpposite, type Money } from "./money";
 import { monthOf, type Month } from "./month";
 
 type AccountKind = components["schemas"]["AccountKind"];
@@ -125,4 +126,46 @@ export function waitsForMonth(
 ): Month | undefined {
   const month = monthOf(row.booking_date);
   return month > account.open_month ? month : undefined;
+}
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+/** Days between two ISO dates, either way round. */
+const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / dayMs;
+
+/**
+ * The legs a Match dialog offers for `leg`, a leg on `accountId`
+ * (standalone-match spec, "The Match… dialog"): of its Counterpart's legs,
+ * those In transit that name `accountId` with exactly the opposite amount in
+ * the same currency, the only ones the backend Matches. Closest Booking date
+ * to the leg's first; on a tie, the earlier first.
+ */
+export function matchCandidates<
+  T extends {
+    booking_date: string;
+    amount: Money;
+    counterpart_account_id?: string | undefined;
+    match_id?: string | undefined;
+    reversal_of_transaction_id?: string | undefined;
+    reversed_by_transaction_id?: string | undefined;
+  },
+>(leg: { booking_date: string; amount: Money }, accountId: string, counterpartLegs: readonly T[]) {
+  return counterpartLegs
+    .filter(
+      (other) =>
+        isInTransit(other) &&
+        other.counterpart_account_id === accountId &&
+        areOpposite(other.amount, leg.amount),
+    )
+    .map((other) => ({ other, apart: daysApart(other.booking_date, leg.booking_date) }))
+    .sort(
+      (a, b) =>
+        a.apart - b.apart ||
+        (a.other.booking_date < b.other.booking_date
+          ? -1
+          : a.other.booking_date > b.other.booking_date
+            ? 1
+            : 0),
+    )
+    .map(({ other }) => other);
 }

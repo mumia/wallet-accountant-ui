@@ -1588,6 +1588,49 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/households/{household_id}/matches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Match two Transfer legs
+     * @description Matches two In transit Transfer legs directly, as the two sides of
+     *     one Transfer. Any two legs that name each other's Account, with
+     *     exactly opposite amounts in one currency, can be Matched: bank,
+     *     credit card or cash, a manual cash leg included. There is no date
+     *     window, and any month will do, a closed one included: a Match
+     *     changes no amount (ADR-0024). The caller is the Match's
+     *     `confirmed_by`. The legs to Match are found with
+     *     `listAccountTransactions?in_transit=true` on each Account.
+     *
+     *     Two legs already Matched to each other answer 200 with that Match,
+     *     in either order, and nothing is recorded. A new Match answers 201.
+     *
+     *     A refused Match gets 422 `/problems/invalid-transfer`, checked in
+     *     this order: the same ID twice (`NOT_A_MATCHING_LEG`); then each ID
+     *     in turn, the first sent before the second, that isn't one of the
+     *     Household's Transactions, or is one but not a Transfer leg (a
+     *     Transaction with a Category, the Opening balance Transaction, a
+     *     reversal) (`NOT_A_TRANSFER_LEG`, naming it in `transaction_id`);
+     *     then, unless the two are Matched to each other, each in turn that
+     *     is Matched to another leg or reversed (`LEG_NOT_IN_TRANSIT`,
+     *     naming it); last, legs that don't name each other's Account, or
+     *     whose amounts aren't exactly opposite in one currency
+     *     (`NOT_A_MATCHING_LEG`). Of two Matches racing for one leg, only
+     *     one is recorded.
+     */
+    post: operations["matchTransferLegs"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/households/{household_id}/matches/{match_id}": {
     parameters: {
       query?: never;
@@ -1598,13 +1641,29 @@ export interface paths {
     /**
      * A Match
      * @description Returns a confirmed Match: the two Transfer legs it links, who
-     *     confirmed it and when. A Match removed by reversing one of its legs
-     *     gets 404.
+     *     confirmed it and when. A Match removed by reversing one of its
+     *     legs, or by `unmatchTransferLegs`, gets 404.
      */
     get: operations["getMatch"];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * Unmatch two Transfer legs
+     * @description Removes a Match without reversing anything: both legs go back to In
+     *     transit, to be Matched again, and nothing is reversed or booked.
+     *     The legs' Imported transactions stay Accepted, and their balances
+     *     don't change. It is allowed in closed months: a Match changes no
+     *     amount (ADR-0024), and the month stays closed. Occurrence Matches
+     *     on either leg are untouched.
+     *
+     *     An unknown Match, another Household's, or one already removed gets
+     *     404, as `getMatch` does. A Match whose legs are inseparable, so
+     *     that reversing one reverses the other, gets 409
+     *     `/problems/match-inseparable`: one leg is a cash leg recorded
+     *     automatically by an Accept as Transfer, or both legs are on cash
+     *     Accounts. Reverse a leg instead (`reverseTransaction`).
+     */
+    delete: operations["unmatchTransferLegs"];
     options?: never;
     head?: never;
     patch?: never;
@@ -3536,8 +3595,9 @@ export interface components {
     /**
      * @description Problem details (RFC 9457) of a request that can't be carried out.
      *     A refused Transfer (`/problems/invalid-transfer`) gives its `reason`,
-     *     and for `BEFORE_START_DATE` and `ACCOUNT_KIND_NOT_SUPPORTED` the
-     *     Account in `account_id`.
+     *     for `BEFORE_START_DATE` and `ACCOUNT_KIND_NOT_SUPPORTED` the
+     *     Account in `account_id`, and for `NOT_A_TRANSFER_LEG` and
+     *     `LEG_NOT_IN_TRANSIT` the leg in `transaction_id`.
      *     A Category whose kind doesn't fit the amount's sign
      *     (`/problems/category-direction`) gives `category_id`,
      *     `category_kind` and `direction`.
@@ -3563,7 +3623,14 @@ export interface components {
       /** @description A human-readable explanation of this occurrence */
       detail?: string;
       /**
-       * @description Why the Transfer is refused
+       * @description Why the Transfer is refused. For `matchTransferLegs`:
+       *     `NOT_A_TRANSFER_LEG`, the ID isn't one of the Household's
+       *     Transactions, or is one but not a Transfer leg (a Transaction
+       *     with a Category, the Opening balance Transaction, a reversal);
+       *     `LEG_NOT_IN_TRANSIT`, the leg is already Matched to another leg,
+       *     or reversed; `NOT_A_MATCHING_LEG`, the same ID twice, amounts
+       *     that aren't exactly opposite in one currency, or legs that don't
+       *     name each other's Account
        * @example ACCOUNT_KIND_NOT_SUPPORTED
        */
       reason?:
@@ -3577,7 +3644,16 @@ export interface components {
         | "NOT_A_MATCHING_LEG"
         | "NOT_A_MATCHING_ROW"
         | "BEFORE_START_DATE"
+        | "NOT_A_TRANSFER_LEG"
+        | "LEG_NOT_IN_TRANSIT"
         | `${string}`;
+      /**
+       * Format: uuid
+       * @description The leg a Match is refused for, for `NOT_A_TRANSFER_LEG` and
+       *     `LEG_NOT_IN_TRANSIT`; when both legs are refused for the same
+       *     reason, the first one sent
+       */
+      transaction_id?: string;
       /**
        * Format: uuid
        * @description The Account the Transfer is refused for: for
@@ -4621,6 +4697,17 @@ export interface components {
        */
       transaction_id: string;
     };
+    /** @description The two In transit Transfer legs to Match, in any order */
+    TransferLegsMatching: {
+      /**
+       * @description The two legs' Transaction IDs
+       * @example [
+       *       "0198f0a0-0000-7000-8000-000000000001",
+       *       "0198f0a0-0000-7000-8000-000000000002"
+       *     ]
+       */
+      transaction_ids: string[];
+    };
     /** @description The Matches to confirm, as the member saw them */
     OccurrenceMatchConfirmation: {
       /** @description The Matches, at most 100 */
@@ -4965,6 +5052,20 @@ export interface components {
       };
       content: {
         "application/problem+json": components["schemas"]["TransferProblem"];
+      };
+    };
+    /**
+     * @description The Match can't be removed (`/problems/match-inseparable`): one leg
+     *     is a cash leg recorded automatically by an Accept as Transfer, or
+     *     both legs are on cash Accounts, so reversing one reverses the
+     *     other. Reverse a leg instead.
+     */
+    MatchInseparable: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
       };
     };
     /** @description The month can't be reopened (`reasons` lists every failed condition) */
@@ -7353,6 +7454,56 @@ export interface operations {
       default: components["responses"]["Problem"];
     };
   };
+  matchTransferLegs: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TransferLegsMatching"];
+      };
+    };
+    responses: {
+      /** @description The two legs were already Matched to each other; their Match, unchanged */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Match"];
+        };
+      };
+      /** @description The new Match */
+      201: {
+        headers: {
+          /** @description The new Match, `/households/{household_id}/matches/{match_id}` */
+          Location: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Match"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      422: components["responses"]["TransferRefused"];
+      default: components["responses"]["Problem"];
+    };
+  };
   getMatch: {
     parameters: {
       query?: never;
@@ -7378,6 +7529,41 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  unmatchTransferLegs: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Household's ID */
+        household_id: components["parameters"]["HouseholdID"];
+        /** @description The Match's ID */
+        match_id: components["parameters"]["MatchID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Match is removed and both legs are In transit */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["MatchInseparable"];
       default: components["responses"]["Problem"];
     };
   };
