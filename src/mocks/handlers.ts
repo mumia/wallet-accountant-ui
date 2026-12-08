@@ -24,7 +24,7 @@ import { ruleHandlers } from "./rule-handlers";
 import { scheduledHandlers } from "./scheduled-handlers";
 import { withScheduledMatch } from "./scheduled";
 import { statementImportHandlers } from "./statement-import-handlers";
-import { matchHandlers } from "./match-handlers";
+import { matchHandlers, withMatchInseparable } from "./match-handlers";
 import { transactionHandlers } from "./transaction-handlers";
 
 type Problem = components["schemas"]["Problem"];
@@ -570,7 +570,11 @@ export function createHandlers(db: MockDb) {
         const items = all.slice(start, start + limit).map((transaction) => {
           const listed = { ...transaction };
           delete listed.party;
-          return withScheduledMatch(state, params.household_id, listed);
+          return withMatchInseparable(
+            state,
+            params.household_id,
+            withScheduledMatch(state, params.household_id, listed),
+          );
         });
         const next = start + limit < all.length ? String(start + limit) : undefined;
         return response.untyped(

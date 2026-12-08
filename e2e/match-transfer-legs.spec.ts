@@ -208,8 +208,9 @@ test("a leg in a closed month offers only Match…, and Matches across the month
 
   await expect(toast(page, "Matched with Main's Nov 19, 2026 leg.")).toBeVisible();
   await expect(leg.getByText("In transit", { exact: true })).toHaveCount(0);
-  // Matched in a closed month: nothing left to offer there yet.
-  await expect(leg.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
+  // Matched in a closed month: only Unmatch is left to offer.
+  await leg.getByRole("button", { name: /^Actions for/ }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Unmatch"]);
 });
 
 test("the picked leg taken elsewhere: the dialog stays open to pick another", async ({ page }) => {

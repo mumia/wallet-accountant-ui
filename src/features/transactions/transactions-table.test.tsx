@@ -107,8 +107,14 @@ describe("a row's menu", () => {
   it.each<[string, AccountTransaction, boolean, string[]]>([
     ["an In transit leg in the open month", leg(), false, ["match", "reverse"]],
     ["an In transit leg in a closed month", leg(october), false, ["match"]],
-    ["a Matched leg in the open month", leg({ match_id: "m" }), false, ["reverse"]],
-    ["a Matched leg in a closed month", leg({ ...october, match_id: "m" }), false, []],
+    ["a Matched leg in the open month", leg({ match_id: "m" }), false, ["unmatch", "reverse"]],
+    ["a Matched leg in a closed month", leg({ ...october, match_id: "m" }), false, ["unmatch"]],
+    [
+      "an inseparable Matched leg",
+      leg({ match_id: "m", match_inseparable: true }),
+      false,
+      ["unmatch", "reverse"],
+    ],
     ["a reversed leg", leg({ reversed_by_transaction_id: "r" }), false, []],
     ["a reversal", leg({ reversal_of_transaction_id: "o" }), false, []],
     ["a Transaction in the open month", transaction(1), false, ["reverse"]],

@@ -249,3 +249,122 @@ describe("getMatch", () => {
     expect((await getMatch(crypto.randomUUID())).status).toBe(404);
   });
 });
+
+describe("unmatchTransferLegs", () => {
+  const unmatch = (matchId: string) => call("DELETE", `/households/${home}/matches/${matchId}`);
+  const listed = async (accountId: string) =>
+    (
+      (
+        await call(
+          "GET",
+          `/households/${home}/accounts/${accountId}/transactions?booking_month=2026-09&limit=200`,
+        )
+      ).body as TransactionList
+    ).items;
+
+  /** Adds a cash Account to the Household, open in November. */
+  function addCash(name: string): string {
+    next += 1;
+    const accountId = `0190f5f2-7c00-7000-8000-${String(800000000000 + next)}`;
+    const state = mockDb.read();
+    mockDb.write({
+      ...state,
+      accounts: {
+        ...state.accounts,
+        [home]: [
+          ...(state.accounts[home] ?? []),
+          {
+            account_id: accountId,
+            name,
+            kind: "CASH",
+            currency: "EUR",
+            start_date: "2026-01-01",
+            awaiting_first_statement_import: false,
+            balance: { amount: "0", currency: "EUR" },
+            open_month: "2026-11",
+            pending: 0,
+            suspected_duplicates: 0,
+          },
+        ],
+      },
+    });
+    return accountId;
+  }
+
+  it("lists match_inseparable exactly with match_id", async () => {
+    const out = addLeg(main, savings, "-60.00");
+    const into = addLeg(savings, main, "60.00");
+    const alone = addLeg(main, savings, "-61.00");
+    await match(out, into);
+
+    const rows = await listed(main);
+
+    expect(rows.find(({ transaction_id }) => transaction_id === out)?.match_inseparable).toBe(
+      false,
+    );
+    expect(rows.find(({ transaction_id }) => transaction_id === alone)).not.toHaveProperty(
+      "match_inseparable",
+    );
+  });
+
+  it("Unmatches in a closed month: 204, both legs In transit, the Match gone", async () => {
+    // Savings' September is closed.
+    const out = addLeg(main, savings, "-70.00");
+    const into = addLeg(savings, main, "70.00");
+    const created = (await match(out, into)).body as Match;
+
+    expect((await unmatch(created.match_id)).status).toBe(204);
+
+    expect(legOf(main, out)?.match_id).toBeUndefined();
+    expect(legOf(savings, into)?.match_id).toBeUndefined();
+    expect((await call("GET", `/households/${home}/matches/${created.match_id}`)).status).toBe(404);
+    expect((await unmatch(created.match_id)).status).toBe(404);
+    expect((await match(out, into)).status).toBe(201);
+  });
+
+  it("answers 404 for an unknown Match", async () => {
+    expect((await unmatch(crypto.randomUUID())).status).toBe(404);
+  });
+
+  it.each([
+    ["a cash leg an Accept as Transfer recorded", "bankLeg"],
+    ["cash ↔ cash", "cashCash"],
+  ])("refuses %s with 409, flagged inseparable on both legs", async (_name, kind) => {
+    const wallet = addCash("Wallet");
+    const other = kind === "cashCash" ? addCash("Jar") : main;
+    const matchId = crypto.randomUUID();
+    const out = addLeg(other, wallet, "-80.00", { match_id: matchId });
+    const into = addLeg(wallet, other, "80.00", {
+      match_id: matchId,
+      ...(kind === "bankLeg" ? { created_by_transfer: true } : {}),
+    });
+
+    const { status, body } = await unmatch(matchId);
+
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ type: "/problems/match-inseparable", status: 409 });
+    expect(legOf(wallet, into)?.match_id).toBe(matchId);
+    for (const [accountId, id] of [
+      [other, out],
+      [wallet, into],
+    ] as const) {
+      expect(
+        (await listed(accountId)).find(({ transaction_id }) => transaction_id === id)
+          ?.match_inseparable,
+      ).toBe(true);
+    }
+  });
+
+  it("lists old rows without match_inseparable, as a backend before v0.17.0", async () => {
+    const out = addLeg(main, savings, "-90.00");
+    const into = addLeg(savings, main, "90.00");
+    await match(out, into);
+    mockDb.write({ ...mockDb.read(), oldRows: true });
+
+    const row = (await listed(main)).find(({ transaction_id }) => transaction_id === out);
+
+    mockDb.write({ ...mockDb.read(), oldRows: false });
+    expect(row?.match_id).toBeDefined();
+    expect(row).not.toHaveProperty("match_inseparable");
+  });
+});

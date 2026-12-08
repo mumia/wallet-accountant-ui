@@ -19,6 +19,8 @@
 // Household after the next <count> reads of it, as if from another browser.
 // `?mock-others-leave` has the other members of a Household leave just before
 // the User's next Remove or Leave in it: Remove gets 404, Leave 409 last-member.
+// `?mock-old-rows` lists Transactions without `match_inseparable`, as a backend
+// before v0.17.0 does.
 // `?mock-history=<count>` adds that many Accepted rows to Main's October,
 // "Albert Heijn 1" onwards, in Groceries, after any `mock-scenario`.
 import { HttpResponse } from "msw";
@@ -72,6 +74,7 @@ const removalParameter = "mock-remove-me";
 const invitationParameter = "mock-invitation";
 const othersLeaveParameter = "mock-others-leave";
 const historyParameter = "mock-history";
+const oldRowsParameter = "mock-old-rows";
 
 export async function startMockApi(): Promise<void> {
   const db = createMockDb(window.sessionStorage);
@@ -125,6 +128,11 @@ export async function startMockApi(): Promise<void> {
   if (url.searchParams.has(othersLeaveParameter)) {
     db.write({ ...db.read(), othersLeave: true });
     url.searchParams.delete(othersLeaveParameter);
+    window.history.replaceState(window.history.state, "", url);
+  }
+  if (url.searchParams.has(oldRowsParameter)) {
+    db.write({ ...db.read(), oldRows: true });
+    url.searchParams.delete(oldRowsParameter);
     window.history.replaceState(window.history.state, "", url);
   }
   const worker = setupWorker(

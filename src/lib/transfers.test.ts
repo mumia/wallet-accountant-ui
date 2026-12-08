@@ -11,6 +11,7 @@ import {
   reverseWarning,
   takesPartInTransfers,
   transferLabel,
+  unmatchBlock,
   waitsForMonth,
 } from "./transfers";
 
@@ -247,5 +248,36 @@ describe("matchCandidates", () => {
     expect(
       matchCandidates(leg, bank, [other("x", "2026-04-02", { counterpart_account_id: savings })]),
     ).toEqual([]);
+  });
+});
+
+describe("unmatchBlock", () => {
+  const bank = { kind: "BANK_ACCOUNT" as const };
+  const wallet = { kind: "CASH" as const };
+  const purse = { kind: "CASH" as const };
+  const inseparable = { match_inseparable: true };
+
+  it("lets a Match that can be removed be Unmatched", () => {
+    expect(unmatchBlock({ match_inseparable: false }, bank, bank)).toBeUndefined();
+    expect(unmatchBlock({}, wallet, purse)).toBeUndefined();
+  });
+
+  it("says a cash leg an Accept recorded goes with its bank row", () => {
+    expect(unmatchBlock({ ...inseparable, created_by_transfer: true }, wallet, bank)).toBe(
+      "recordedWithBankRow",
+    );
+  });
+
+  it("says cash legs are recorded together, on either leg of cash ↔ cash", () => {
+    expect(unmatchBlock(inseparable, wallet, purse)).toBe("cashLegs");
+    expect(unmatchBlock(inseparable, purse, wallet)).toBe("cashLegs");
+  });
+
+  it("says reversing either reverses the other, on the bank leg of such a cash leg", () => {
+    expect(unmatchBlock(inseparable, bank, wallet)).toBe("reversingReverses");
+  });
+
+  it("falls back to the general reason while an Account is unknown", () => {
+    expect(unmatchBlock(inseparable, wallet, undefined)).toBe("reversingReverses");
   });
 });

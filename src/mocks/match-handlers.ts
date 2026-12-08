@@ -1,8 +1,10 @@
 // The mock API's Matches of Transfer legs (ADR-0026 in the backend, the
-// *Amended (standalone Match)* bullet): reading a Match, and Matching two In
-// transit legs directly, with the backend's checks in its order and its problems word for word
-// (../wallet-accountant/internal/ledger/app/transfers.go, MatchTransferLegs;
-// adapters/http/cash.go, transferDetails).
+// *Amended (standalone Match)* bullet): reading a Match, Matching two In
+// transit legs directly and Unmatching them, with the backend's checks in its
+// order and its problems word for word
+// (../wallet-accountant/internal/ledger/app/transfers.go, MatchTransferLegs
+// and UnmatchTransferLegs; adapters/http/cash.go, transferDetails;
+// adapters/http/transactions.go).
 import type { components } from "../api/schema.gen";
 import { mockUserId, type MockDb, type MockState, type StoredTransaction } from "./db";
 import { badRequest, http } from "./http";
@@ -13,6 +15,15 @@ type Problem = components["schemas"]["Problem"];
 type TransferProblem = components["schemas"]["TransferProblem"];
 
 const notFound: Problem = { type: "about:blank", title: "Not Found", status: 404 };
+
+const matchInseparable: Problem = {
+  type: "/problems/match-inseparable",
+  title: "Match can't be removed",
+  status: 409,
+  detail:
+    "Reversing either leg reverses the other: one is a cash leg recorded by an Accept as " +
+    "Transfer, or both are on cash Accounts. Reverse a leg instead.",
+};
 
 const details = {
   NOT_A_MATCHING_LEG: "The legs aren't the two sides of one Transfer.",
@@ -40,18 +51,27 @@ export function matchRefused(
 /** When a Match the mock recorded some other way was confirmed. */
 const otherwiseConfirmedAt = "2026-01-01T09:00:00Z";
 
+/** Each leg of the Match `matchId`, with its Account. */
+function legsOf(state: MockState, householdId: string, matchId: string) {
+  return (state.accounts[householdId] ?? []).flatMap((account) =>
+    (state.transactions[account.account_id] ?? [])
+      .filter((transaction) => transaction.match_id === matchId)
+      .map((transaction) => ({ account, transaction })),
+  );
+}
+
 /**
  * The Match `matchId` as `getMatch` answers it: its two legs in Account ID
  * order, each with its Booking date, as the backend confirms them. Undefined
  * once it is removed.
  */
 export function matchOf(state: MockState, householdId: string, matchId: string): Match | undefined {
-  const legs = (state.accounts[householdId] ?? [])
-    .flatMap(({ account_id }) =>
-      (state.transactions[account_id] ?? [])
-        .filter((transaction) => transaction.match_id === matchId)
-        .map(({ transaction_id, booking_date }) => ({ transaction_id, account_id, booking_date })),
-    )
+  const legs = legsOf(state, householdId, matchId)
+    .map(({ account: { account_id }, transaction: { transaction_id, booking_date } }) => ({
+      transaction_id,
+      account_id,
+      booking_date,
+    }))
     .sort((a, b) => (a.account_id < b.account_id ? -1 : 1));
   const [first, second] = legs;
   if (first === undefined || second === undefined) {
@@ -149,6 +169,77 @@ export function matchLegs(
   return { state: next, created };
 }
 
+/**
+ * Whether the Match `matchId` is inseparable, so Unmatching it is refused:
+ * one leg is a cash leg an Accept as Transfer recorded, or both legs are on
+ * cash Accounts (reversing either reverses the other).
+ */
+export function isInseparable(state: MockState, householdId: string, matchId: string): boolean {
+  const legs = legsOf(state, householdId, matchId);
+  return (
+    legs.some(({ transaction }) => transaction.created_by_transfer === true) ||
+    (legs.length === 2 && legs.every(({ account }) => account.kind === "CASH"))
+  );
+}
+
+/**
+ * A leg as the backend lists it: `match_inseparable` present exactly when
+ * `match_id` is, unless the mock lists old rows (`oldRows`).
+ */
+export function withMatchInseparable<T extends { match_id?: string | undefined }>(
+  state: MockState,
+  householdId: string,
+  transaction: T,
+): T & { match_inseparable?: boolean } {
+  return transaction.match_id === undefined || state.oldRows === true
+    ? transaction
+    : {
+        ...transaction,
+        match_inseparable: isInseparable(state, householdId, transaction.match_id),
+      };
+}
+
+/**
+ * Unmatches as the backend's UnmatchTransferLegs decides: an unknown Match, or
+ * one already removed, is not found; an inseparable one is refused; else both
+ * legs lose `match_id` and go back to In transit, in any month, nothing
+ * reversed.
+ */
+export function unmatchLegs(
+  state: MockState,
+  householdId: string,
+  matchId: string,
+): "notFound" | "inseparable" | { state: MockState } {
+  if (matchOf(state, householdId, matchId) === undefined) {
+    return "notFound";
+  }
+  if (isInseparable(state, householdId, matchId)) {
+    return "inseparable";
+  }
+  const matches = Object.fromEntries(
+    Object.entries(state.matches ?? {}).filter(([id]) => id !== matchId),
+  );
+  return {
+    state: {
+      ...state,
+      transactions: Object.fromEntries(
+        Object.entries(state.transactions).map(([accountId, ledger]) => [
+          accountId,
+          ledger.map((transaction) => {
+            if (transaction.match_id !== matchId) {
+              return transaction;
+            }
+            const unmatched = { ...transaction };
+            delete unmatched.match_id;
+            return unmatched;
+          }),
+        ]),
+      ),
+      matches,
+    },
+  };
+}
+
 const isMember = (state: MockState, householdId: string) =>
   state.registered && state.households.some(({ household_id }) => household_id === householdId);
 
@@ -163,6 +254,22 @@ export function matchHandlers(db: MockDb) {
       return found === undefined
         ? response.untyped(Response.json(notFound, { status: 404 }))
         : response(200).json(found);
+    }),
+
+    // Unmatching: 204, 404 for a Match unknown or already removed, 409 for an inseparable one.
+    http.delete("/households/{household_id}/matches/{match_id}", ({ params, response }) => {
+      const state = db.read();
+      const unmatched = isMember(state, params.household_id)
+        ? unmatchLegs(state, params.household_id, params.match_id)
+        : "notFound";
+      if (unmatched === "notFound") {
+        return response.untyped(Response.json(notFound, { status: 404 }));
+      }
+      if (unmatched === "inseparable") {
+        return response.untyped(Response.json(matchInseparable, { status: 409 }));
+      }
+      db.write(unmatched.state);
+      return response(204).empty();
     }),
 
     http.post("/households/{household_id}/matches", async ({ params, request, response }) => {
