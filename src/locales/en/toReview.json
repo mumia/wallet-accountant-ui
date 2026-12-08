@@ -66,8 +66,8 @@
     "failed_other": "{{count}} failed",
     "conflict_one": "{{count}} already decided by someone else",
     "conflict_other": "{{count}} already decided by someone else",
-    "inTransitTo": "Accepted as a Transfer to {{account}}. It waits In transit until {{account}}'s side is Accepted.",
-    "inTransitFrom": "Accepted as a Transfer from {{account}}. It waits In transit until {{account}}'s side is Accepted.",
+    "inTransitTo": "Accepted as a Transfer to {{account}}. It waits In transit until {{account}}'s side is Accepted, or until you Match it to that side.",
+    "inTransitFrom": "Accepted as a Transfer from {{account}}. It waits In transit until {{account}}'s side is Accepted, or until you Match it to that side.",
     "acceptedBoth": "Accepted both: {{row}} and {{account}}'s {{other}}."
   },
   "viewInTransactions": "View in Transactions",
