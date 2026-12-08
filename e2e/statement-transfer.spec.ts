@@ -16,7 +16,7 @@ const toReview = `${home}/accounts/${mainId}/to-review?booking_month=2026-11`;
 
 const cafe = "Nov 19, 2026, Café de Jaren, -€18.00";
 const inTransitToast =
-  "Accepted as a Transfer to Credit card. It waits In transit until Credit card's side is Accepted.";
+  "Accepted as a Transfer to Credit card. It waits In transit until Credit card's side is Accepted, or until you Match it to that side.";
 
 const rowOf = (page: Page, label: string) =>
   page.getByRole("row").filter({ has: page.getByRole("checkbox", { name: `Select ${label}` }) });

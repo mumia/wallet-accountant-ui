@@ -1,6 +1,6 @@
 # 06: Say Match is a way out of In transit
 
-Status: ready
+Status: done
 Blocked by: —
 Waits on backend: no
 
@@ -10,8 +10,8 @@ Change `toReview.inTransitTo` and `toReview.inTransitFrom` to "…It waits In tr
 
 ## Acceptance criteria
 
-- [ ] The two strings changed; any e2e asserting the old text updated
-- [ ] `make check` passes
+- [x] The two strings changed; any e2e asserting the old text updated
+- [x] `make check` passes
 
 ## Spec
 
