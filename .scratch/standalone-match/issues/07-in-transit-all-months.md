@@ -1,6 +1,6 @@
 # 07: In transit only under All months (optional)
 
-Status: ready
+Status: done
 Blocked by: —
 Waits on backend: no. `in_transit=true` without `booking_month` is already supported.
 
@@ -12,10 +12,10 @@ Optional: drop it if it doesn't feel needed once 03 has landed.
 
 ## Acceptance criteria
 
-- [ ] The chip under All months, and the URL keeps `in_transit` with `booking_month=all`
-- [ ] Mock `in_transit=true` without `booking_month` returns legs from every month
-- [ ] E2e: legs from several months; the empty state; axe
-- [ ] `make check` passes
+- [x] The chip under All months, and the URL keeps `in_transit` with `booking_month=all`
+- [x] Mock `in_transit=true` without `booking_month` returns legs from every month
+- [x] E2e: legs from several months; the empty state; axe
+- [x] `make check` passes
 
 ## Spec
 

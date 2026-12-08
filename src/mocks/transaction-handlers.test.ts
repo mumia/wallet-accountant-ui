@@ -341,6 +341,31 @@ describe("Transfer legs", () => {
     ).toEqual([leg.transaction_id]);
   });
 
+  it("lists the legs In transit from every month without booking_month, and one month's with it", async () => {
+    const wallet = await addWallet("2025-01-15");
+    const january = (
+      await record(
+        wallet.account_id,
+        `"date":"2025-01-20","amount":{"amount":50,"currency":"EUR"},"description":"ATM","counterpart_account_id":"${main}"`,
+      )
+    ).body as AccountTransaction;
+    const now = (await record(wallet.account_id, atm(main))).body as AccountTransaction;
+    await record(wallet.account_id, coffee());
+
+    const ids = async (query: string) =>
+      (
+        (
+          await call(
+            "GET",
+            `/households/${home}/accounts/${wallet.account_id}/transactions?in_transit=true${query}`,
+          )
+        ).body as TransactionList
+      ).items.map(({ transaction_id }) => transaction_id);
+
+    expect(await ids("")).toEqual([january.transaction_id, now.transaction_id]);
+    expect(await ids("&booking_month=2025-01")).toEqual([january.transaction_id]);
+  });
+
   it("records both legs of a cash ↔ cash Transfer, Matched", async () => {
     const wallet = await addWallet();
     const purse = await addWallet(today(), "Purse");

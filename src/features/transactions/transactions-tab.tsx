@@ -24,7 +24,10 @@ interface TransactionsTabProps {
   accountId: string;
   bookingMonth: MonthChoice | undefined;
   uncategorised: boolean;
-  /** Only the Transfer legs In transit. Never with `uncategorised`: no leg is Uncategorised. */
+  /**
+   * Only the Transfer legs In transit, in the month or across all months.
+   * Never with `uncategorised`: no leg is Uncategorised.
+   */
   inTransit: boolean;
   /** A Transaction to highlight. */
   highlighted: string | undefined;
@@ -89,12 +92,20 @@ export function TransactionsTab({
         />
         {month === "all" ? (
           <>
-            {/* Both filters need a month. */}
+            {/* Uncategorised needs a month; In transit has no count across months. */}
             <FilterChip label={t("uncategorisedOnly")} disabled describedBy={hintId} />
-            <FilterChip label={t("inTransitOnly")} disabled describedBy={hintId} />
             <span id={hintId} className="text-sm text-muted-foreground">
               {t("chooseMonthFirst")}
             </span>
+            <FilterChip
+              label={t("inTransitOnly")}
+              pressed={inTransit}
+              onToggle={() =>
+                void show(
+                  inTransit ? { booking_month: "all" } : { booking_month: "all", in_transit: true },
+                )
+              }
+            />
           </>
         ) : (
           <>
@@ -132,8 +143,13 @@ export function TransactionsTab({
       </div>
       {month === "all" ? (
         <AllMonths
+          // The filter starts the list over, from the top.
+          key={String(inTransit)}
           householdId={householdId}
           accountId={accountId}
+          accountName={account.name}
+          inTransit={inTransit}
+          onShowEverything={() => void show({ booking_month: "all" })}
           categories={categories.data?.items}
           openMonth={openMonth}
           highlighted={highlighted}
@@ -361,19 +377,25 @@ function OneMonth({
 function AllMonths({
   householdId,
   accountId,
+  accountName,
+  inTransit,
+  onShowEverything,
   categories,
   openMonth,
   highlighted,
 }: {
   householdId: string;
   accountId: string;
+  accountName: string;
+  inTransit: boolean;
+  onShowEverything: () => void;
   categories: CategoryNode[] | undefined;
   openMonth: Month;
   highlighted: string | undefined;
 }) {
   const { t } = useTranslation("transactions");
   const record = useRecordTransaction();
-  const query = useAllTransactions(householdId, accountId);
+  const query = useAllTransactions(householdId, accountId, inTransit);
   const rows = useMemo(() => query.data?.pages.flatMap(({ items }) => items) ?? [], [query.data]);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
   const loadMore = useMemo(
@@ -392,6 +414,15 @@ function AllMonths({
     return <LoadFailed error={query.error} onRetry={() => void query.refetch()} />;
   }
   if (rows.length === 0) {
+    if (inTransit) {
+      return (
+        <Empty
+          message={t("empty.noneInTransitOn", { account: accountName })}
+          action={t("empty.showAllTransactions")}
+          onAction={onShowEverything}
+        />
+      );
+    }
     return record !== undefined ? (
       <Empty
         message={t("empty.noneCash")}

@@ -28,8 +28,8 @@ type Page = components["schemas"]["AccountTransactionPage"];
 
 export { transactionsKey, type AccountTransaction };
 
-function allKey(householdId: string, accountId: string) {
-  return [...transactionsKey(householdId, accountId), "infinite"];
+function allKey(householdId: string, accountId: string, inTransit: boolean) {
+  return [...transactionsKey(householdId, accountId), "infinite", { inTransit }];
 }
 
 function usePage() {
@@ -52,13 +52,20 @@ export function useMonthTransactions(
   return useQuery(monthTransactionsQuery(fetchClient, householdId, accountId, month, inTransit));
 }
 
-/** All months, oldest first, a page at a time. */
-export function useAllTransactions(householdId: string, accountId: string) {
+/**
+ * All months, oldest first, a page at a time; with `inTransit`, only the
+ * Transfer legs In transit, as the backend filters them (`in_transit=true`
+ * without `booking_month`).
+ */
+export function useAllTransactions(householdId: string, accountId: string, inTransit = false) {
   const page = usePage();
   return useInfiniteQuery({
-    queryKey: allKey(householdId, accountId),
+    queryKey: allKey(householdId, accountId, inTransit),
     queryFn: ({ pageParam }) =>
-      page(householdId, accountId, pageParam === undefined ? {} : { cursor: pageParam }),
+      page(householdId, accountId, {
+        ...(inTransit ? { in_transit: true as const } : {}),
+        ...(pageParam === undefined ? {} : { cursor: pageParam }),
+      }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor,
   });

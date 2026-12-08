@@ -38,7 +38,8 @@
     "noneCash": "No Transactions yet",
     "monthCash": "No Transactions in {{month}} yet",
     "recordOne": "Record one",
-    "noneInTransit": "Nothing in {{month}} is In transit ✓"
+    "noneInTransit": "Nothing in {{month}} is In transit ✓",
+    "noneInTransitOn": "Nothing on {{account}} is In transit ✓"
   },
   "reversalOf": "Reversal of {{row}}",
   "reversalOfUnknown": "Reversal",

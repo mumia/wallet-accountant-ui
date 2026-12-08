@@ -49,7 +49,7 @@ function notInTransit(error: unknown): string | undefined {
  * backend would Match to it, from every month, closest Booking date first, as
  * a radio group with the closest picked. Matching always takes a click on
  * Match. With none, it says so and links to the Counterpart's legs In
- * transit. A picked leg Matched or reversed elsewhere meanwhile keeps the
+ * transit, across all months. A picked leg Matched or reversed elsewhere meanwhile keeps the
  * dialog open to pick another; this leg taken elsewhere closes it.
  */
 export function MatchDialog({
@@ -185,7 +185,8 @@ function Candidates({
           <Link
             to="/households/$householdId/accounts/$accountId/transactions"
             params={{ householdId, accountId: counterpartId }}
-            search={{ booking_month: monthOf(leg.booking_date), in_transit: true }}
+            // Its legs In transit from every month: the one missing may be in any.
+            search={{ booking_month: "all", in_transit: true }}
             className="font-medium underline underline-offset-4"
             onClick={onClose}
           >
