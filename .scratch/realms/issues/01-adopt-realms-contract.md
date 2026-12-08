@@ -1,6 +1,6 @@
 # 01: Adopt the Realms contract
 
-Status: needs-triage
+Status: resolved (2026-12-08)
 Blocked by: —
 Waits on backend: yes, for the backend release that ships Realms (PR mumia/wallet-accountant#95). That release is tagged once the PR merges into `main`. Don't start until that tag exists, and pin to the full release tag, never to a branch or commit.
 
@@ -53,10 +53,18 @@ The backend spec leaves the UI to its own spec. This ticket is the handoff: writ
 
 ## What to build
 
-- [ ] Write `.scratch/realms/spec.md` here (UI user stories, screens, testing decisions) and its tickets. Use the backend spec's user stories 2, 7–20 as input.
-- [ ] Move `src/api/CONTRACT_VERSION` to the full release tag with `make contract-update ref=<tag>`, for example `ref=v0.18.0`.
-- [ ] Update the mocks (`src/mocks/`) for the moved paths, Realms, redemptions and the new problem types.
+- [x] Write `.scratch/realms/spec.md` here (UI user stories, screens, testing decisions) and its tickets. Use the backend spec's user stories 2, 7–20 as input.
+- [ ] Move `src/api/CONTRACT_VERSION` (ticket 02) to the full release tag with `make contract-update ref=<tag>`, for example `ref=v0.18.0`.
+- [ ] Update the mocks (`src/mocks/`) (ticket 02) for the moved paths, Realms, redemptions and the new problem types.
 
 ### Done when
 
 - [ ] The UI spec and its tickets exist, and `make check` passes with `CONTRACT_VERSION` pinned to the Realms release tag
+
+## Answer
+
+v0.18.0 is tagged and contains PR mumia/wallet-accountant#95. Its operations match this hand-off exactly.
+
+The UI spec is [spec.md](../spec.md), settled in a grilling on 2026-12-08. Tickets 02–10 cover the work. Ticket 02 pins v0.18.0, moves every path and rewrites the mocks, so the last two items above and the `make check` criterion land there.
+
+## Comments
