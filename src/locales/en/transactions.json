@@ -65,6 +65,23 @@
     "removed": "This Match was just removed.",
     "openFailed": "The other leg couldn't be opened"
   },
+  "unmatch": {
+    "menu": "Unmatch",
+    "blocked": {
+      "recordedWithBankRow": "This cash leg was recorded with its bank row. Reverse that row instead.",
+      "cashLegs": "Cash legs are recorded together. Reverse one instead.",
+      "reversingReverses": "Reversing either leg reverses the other. Reverse one instead."
+    },
+    "monthClosed": "{{month}} is closed: reopen it first.",
+    "title": "Unmatch these legs?",
+    "body": "Both go back to In transit. Nothing is reversed, and no balance changes.",
+    "cancel": "Cancel",
+    "confirm": "Unmatch",
+    "unmatching": "Unmatching…",
+    "done": "Unmatched. Both legs are In transit again.",
+    "removed": "This Match was already removed.",
+    "failed": "{{row}} wasn't Unmatched"
+  },
   "reverse": {
     "menu": "Reverse…",
     "title": "Reverse \"{{description}}\", {{amount}} on {{date}}?",

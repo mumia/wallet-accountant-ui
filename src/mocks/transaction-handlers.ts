@@ -9,6 +9,7 @@ import type { MockDb, MockState, StoredTransaction } from "./db";
 import { http, withExactAmounts } from "./http";
 import { monthOf, monthWords } from "./months";
 import { currencyPlaces, fromUnits, toUnits } from "./statement-files";
+import { withMatchInseparable } from "./match-handlers";
 import { unmatchedOnReversal, withScheduledMatch } from "./scheduled";
 import { accountKindDetail, kindRefusedFor } from "./transfer-kinds";
 
@@ -421,10 +422,14 @@ export function transactionHandlers(db: MockDb) {
           response.untyped(
             await withExactAmounts(
               response(201).json(
-                withScheduledMatch(db.read(), params.household_id, {
-                  ...transaction,
-                  account_id: account.account_id,
-                }),
+                withMatchInseparable(
+                  db.read(),
+                  params.household_id,
+                  withScheduledMatch(db.read(), params.household_id, {
+                    ...transaction,
+                    account_id: account.account_id,
+                  }),
+                ),
               ),
             ),
           );

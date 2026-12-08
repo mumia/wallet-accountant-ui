@@ -10,7 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
-import { unwrap } from "../../api/unwrap";
+import { noContent, unwrap } from "../../api/unwrap";
 import type { components } from "../../api/schema.gen";
 import { errorText } from "../../components/error-text";
 import { useErrorToast, useInfoToast } from "../../components/toaster";
@@ -198,16 +198,39 @@ export function useReverse(householdId: string, accountId: string) {
 }
 
 /**
+ * Reads both Accounts of a Transfer leg again, after a Match or an Unmatch:
+ * their Transactions (a Match dialog's candidates among them) and months
+ * (their In transit counts), as after a Reverse.
+ */
+function useRefetchBothLegs(householdId: string, accountId: string) {
+  const queryClient = useQueryClient();
+  const refetchAccount = useRefetchAccountReads(householdId, accountId);
+  return (leg: AccountTransaction) => {
+    const counterpart = leg.counterpart_account_id;
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: transactionsKey(householdId, accountId) }),
+      refetchAccount(),
+      ...(counterpart === undefined
+        ? []
+        : [
+            queryClient.invalidateQueries({
+              queryKey: transactionsKey(householdId, counterpart),
+            }),
+            refetchAccountReads(queryClient, householdId, counterpart),
+          ]),
+    ]);
+  };
+}
+
+/**
  * Matches two In transit Transfer legs (standalone-match spec, "The Match…
  * dialog"): `leg` on this Account to `other` on its Counterpart. A new Match
  * (201) and the same pair again (200) both succeed. Afterwards, whatever the
- * outcome, both Accounts' Transactions (the dialog's candidates among them)
- * and months (their In transit counts) are read again, as after a Reverse.
+ * outcome, both Accounts are read again (`useRefetchBothLegs`).
  */
 export function useMatch(householdId: string, accountId: string) {
   const { fetchClient } = useApi();
-  const queryClient = useQueryClient();
-  const refetchAccount = useRefetchAccountReads(householdId, accountId);
+  const refetch = useRefetchBothLegs(householdId, accountId);
   return useMutation({
     mutationFn: async ({ leg, other }: { leg: AccountTransaction; other: AccountTransaction }) =>
       unwrap(
@@ -216,20 +239,26 @@ export function useMatch(householdId: string, accountId: string) {
           body: { transaction_ids: [leg.transaction_id, other.transaction_id] },
         }),
       ),
-    onSettled: (_match, _error, { leg }) => {
-      const counterpart = leg.counterpart_account_id;
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: transactionsKey(householdId, accountId) }),
-        refetchAccount(),
-        ...(counterpart === undefined
-          ? []
-          : [
-              queryClient.invalidateQueries({
-                queryKey: transactionsKey(householdId, counterpart),
-              }),
-              refetchAccountReads(queryClient, householdId, counterpart),
-            ]),
-      ]);
+    onSettled: (_match, _error, { leg }) => refetch(leg),
+  });
+}
+
+/**
+ * Unmatches a Matched leg from the other leg (standalone-match spec,
+ * "Unmatch"), by its `match_id`: both go back to In transit. Afterwards,
+ * whatever the outcome, both Accounts are read again (`useRefetchBothLegs`).
+ */
+export function useUnmatch(householdId: string, accountId: string) {
+  const { fetchClient } = useApi();
+  const refetch = useRefetchBothLegs(householdId, accountId);
+  return useMutation({
+    mutationFn: async (leg: AccountTransaction) => {
+      noContent(
+        await fetchClient.DELETE("/households/{household_id}/matches/{match_id}", {
+          params: { path: { household_id: householdId, match_id: leg.match_id ?? "" } },
+        }),
+      );
     },
+    onSettled: (_unmatched, _error, leg) => refetch(leg),
   });
 }

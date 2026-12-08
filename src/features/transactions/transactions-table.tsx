@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
 import { cn } from "cn";
 import { EllipsisIcon, LockIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
@@ -40,9 +40,16 @@ import {
 import { formatDateShort, type IsoDate } from "../../lib/date";
 import { formatMonth, monthOf, type Month } from "../../lib/month";
 import { formatMoney } from "../../lib/money";
-import { isInTransit, isMatched, isTransferLeg, transferWay } from "../../lib/transfers";
+import {
+  isInTransit,
+  isMatched,
+  isTransferLeg,
+  transferWay,
+  unmatchBlock,
+} from "../../lib/transfers";
 import { MatchDialog } from "./match-dialog";
 import { ReverseDialog } from "./reverse-dialog";
+import { UnmatchDialog } from "./unmatch-dialog";
 import { transactionsKey, useChangeCategory, type AccountTransaction } from "./transactions-query";
 
 const features = tableFeatures({});
@@ -72,13 +79,13 @@ function isOpeningBalance(
 }
 
 /** What a row's ⋯ menu offers, in order. */
-export type RowAction = "match" | "reverse";
+export type RowAction = "match" | "unmatch" | "reverse";
 
 /**
  * A row's ⋯ menu (standalone-match spec, "The row menu"): Match… on an In
- * transit leg, in any month; Reverse… last, only in the Account's open month
- * and never on a reversal pair or the Opening balance. Nothing to offer, no
- * menu.
+ * transit leg and Unmatch on a Matched one, in any month; Reverse… last, only
+ * in the Account's open month and never on a reversal pair or the Opening
+ * balance. Nothing to offer, no menu.
  */
 export function rowActions(
   transaction: AccountTransaction,
@@ -91,6 +98,7 @@ export function rowActions(
     !openingBalance;
   return [
     ...(isInTransit(transaction) ? (["match"] as const) : []),
+    ...(isMatched(transaction) ? (["unmatch"] as const) : []),
     ...(reversible ? (["reverse"] as const) : []),
   ];
 }
@@ -136,6 +144,7 @@ export function TransactionsTable({
   const { mutate: changeCategory } = useChangeCategory(householdId, accountId);
   const [reversing, setReversing] = useState<AccountTransaction | undefined>();
   const [matching, setMatching] = useState<AccountTransaction | undefined>();
+  const [unmatching, setUnmatching] = useState<AccountTransaction | undefined>();
   const kinds = useMemo(
     () => new Map(flattenCategories(categories ?? []).map((category) => [category.id, category])),
     [categories],
@@ -297,43 +306,16 @@ export function TransactionsTable({
               return null;
             }
             return (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("actionsFor", { row: rowLabel(original) })}
-                    />
-                  }
-                >
-                  <EllipsisIcon aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {actions.includes("match") && (
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setMatching(original);
-                      }}
-                    >
-                      {t("match.menu")}
-                    </DropdownMenuItem>
-                  )}
-                  {actions.includes("reverse") && (
-                    <>
-                      {actions.length > 1 && <DropdownMenuSeparator />}
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => {
-                          setReversing(original);
-                        }}
-                      >
-                        {t("reverse.menu")}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <RowMenu
+                householdId={householdId}
+                accountId={accountId}
+                transaction={original}
+                actions={actions}
+                openMonth={openMonth}
+                onMatch={setMatching}
+                onUnmatch={setUnmatching}
+                onReverse={setReversing}
+              />
             );
           },
         }),
@@ -392,6 +374,14 @@ export function TransactionsTable({
           setMatching(undefined);
         }}
       />
+      <UnmatchDialog
+        householdId={householdId}
+        accountId={accountId}
+        leg={unmatching}
+        onClose={() => {
+          setUnmatching(undefined);
+        }}
+      />
       <ReverseDialog
         householdId={householdId}
         accountId={accountId}
@@ -446,6 +436,120 @@ export function TransactionsTable({
         </TableBody>
       </Table>
     </>
+  );
+}
+
+/**
+ * A row's ⋯ menu, offering `actions` (`rowActions`). Unmatch on a Match that
+ * can't be removed is turned off, its reason (`unmatchBlock`) under it and
+ * as its description; in a closed month the reason adds that it must be
+ * reopened first, as Reverse… isn't offered there.
+ */
+function RowMenu({
+  householdId,
+  accountId,
+  transaction,
+  actions,
+  openMonth,
+  onMatch,
+  onUnmatch,
+  onReverse,
+}: {
+  householdId: string;
+  accountId: string;
+  transaction: AccountTransaction;
+  actions: RowAction[];
+  openMonth: Month;
+  onMatch: (leg: AccountTransaction) => void;
+  onUnmatch: (leg: AccountTransaction) => void;
+  onReverse: (transaction: AccountTransaction) => void;
+}) {
+  const { t } = useTranslation("transactions");
+  const { api } = useApi();
+  const reasonId = useId();
+  const accounts = api.useQuery("get", "/households/{household_id}/accounts", {
+    params: { path: { household_id: householdId } },
+  }).data?.items;
+  const accountOf = (id: string | undefined) =>
+    accounts?.find(({ account_id }) => account_id === id);
+  const block = unmatchBlock(
+    transaction,
+    accountOf(accountId),
+    accountOf(transaction.counterpart_account_id),
+  );
+  const month = monthOf(transaction.booking_date);
+  const reason =
+    block === undefined
+      ? undefined
+      : [
+          t(`unmatch.blocked.${block}`),
+          ...(month < openMonth ? [t("unmatch.monthClosed", { month: formatMonth(month) })] : []),
+        ].join(" ");
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("actionsFor", { row: rowLabel(transaction) })}
+          />
+        }
+      >
+        <EllipsisIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {actions.includes("match") && (
+          <DropdownMenuItem
+            onClick={() => {
+              onMatch(transaction);
+            }}
+          >
+            {t("match.menu")}
+          </DropdownMenuItem>
+        )}
+        {actions.includes("unmatch") &&
+          (reason === undefined ? (
+            <DropdownMenuItem
+              onClick={() => {
+                onUnmatch(transaction);
+              }}
+            >
+              {t("unmatch.menu")}
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              disabled
+              aria-describedby={reasonId}
+              className="max-w-72 flex-col items-start gap-0.5"
+            >
+              {t("unmatch.menu")}
+              {/* Its description, not part of its name. */}
+              <span
+                id={reasonId}
+                aria-hidden="true"
+                className="text-xs whitespace-normal text-muted-foreground"
+              >
+                {reason}
+              </span>
+            </DropdownMenuItem>
+          ))}
+        {actions.includes("reverse") && (
+          <>
+            {actions.length > 1 && <DropdownMenuSeparator />}
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                onReverse(transaction);
+              }}
+            >
+              {t("reverse.menu")}
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

@@ -134,6 +134,12 @@ export interface MockState {
    * one of them gets 404 and leaving gets 409 `last-member`.
    */
   othersLeave?: boolean;
+  /**
+   * Transactions are listed without `match_inseparable`, as a backend before
+   * v0.17.0 lists them: an old row offers Unmatch on a Match that can't be
+   * removed, which then gets 409 `match-inseparable`.
+   */
+  oldRows?: boolean;
 }
 
 /** The one Invitation code the mock API accepts. */

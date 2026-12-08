@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
 import type { components } from "../../api/schema.gen";
-import { unwrap } from "../../api/unwrap";
+import { noContent, unwrap } from "../../api/unwrap";
 import { errorText } from "../../components/error-text";
 import { FormAlert } from "../../components/form-alert";
 import { useErrorToast, useInfoToast } from "../../components/toaster";
@@ -49,13 +49,6 @@ interface WriteInput {
 
 const occurrencePath =
   "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}";
-
-/** A body-less answer (204), or its error thrown as `unwrap` throws it. */
-function noContent({ error }: { error?: unknown }): void {
-  if (error !== undefined) {
-    unwrap({ error });
-  }
-}
 
 /** The Occurrence's state, in words: never by colour alone. */
 export function StateBadge({ state }: { state: Occurrence["state"] }) {

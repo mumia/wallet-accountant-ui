@@ -132,6 +132,40 @@ export function reverseWarning(
 }
 
 /**
+ * Why a Matched leg can't be Unmatched (standalone-match spec, "Unmatch"),
+ * when its `match_inseparable` says so: reversing either leg reverses the
+ * other, so Reverse is the fix.
+ *
+ * - `recordedWithBankRow`: this is the cash leg an Accept as Transfer
+ *   recorded with its bank row;
+ * - `cashLegs`: both legs are on cash Accounts;
+ * - `reversingReverses`: otherwise, the bank leg of such a cash leg.
+ *
+ * Undefined when Unmatch is allowed. The Counterpart unknown yet isn't taken
+ * for cash.
+ */
+export type UnmatchBlock = "recordedWithBankRow" | "cashLegs" | "reversingReverses";
+
+export function unmatchBlock(
+  leg: { match_inseparable?: boolean | undefined; created_by_transfer?: boolean | undefined },
+  account: { kind: AccountKind } | undefined,
+  counterpart: { kind: AccountKind } | undefined,
+): UnmatchBlock | undefined {
+  if (leg.match_inseparable !== true) {
+    return undefined;
+  }
+  if (leg.created_by_transfer === true) {
+    return "recordedWithBankRow";
+  }
+  return account !== undefined &&
+    isCash(account) &&
+    counterpart !== undefined &&
+    isCash(counterpart)
+    ? "cashLegs"
+    : "reversingReverses";
+}
+
+/**
  * The month a pending row on another statement Account waits for before it
  * can be Accepted together with this one (statement-transfers spec, "Accept
  * both"): its Booking month, when that is after its Account's Open month;

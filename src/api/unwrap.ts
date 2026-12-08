@@ -9,3 +9,10 @@ export function unwrap<T>({ data, error }: { data?: T; error?: unknown }): T {
   }
   throw error;
 }
+
+/** A body-less answer (204), or its error thrown as `unwrap` throws it. */
+export function noContent({ error }: { error?: unknown }): void {
+  if (error !== undefined) {
+    unwrap({ error });
+  }
+}
