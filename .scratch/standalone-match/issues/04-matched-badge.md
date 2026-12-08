@@ -1,6 +1,6 @@
 # 04: The Matched badge
 
-Status: ready
+Status: done
 Blocked by: 02, 03
 Waits on backend: yes, the release from ticket 02.
 
@@ -12,11 +12,11 @@ Waits on backend: yes, the release from ticket 02.
 
 ## Acceptance criteria
 
-- [ ] Contract at the new tag
-- [ ] The badge on Matched legs, including an automatic cash leg; none on In transit or reversed legs
-- [ ] `getMatch` on click only, never per row
-- [ ] E2e: opens the other leg highlighted in its month; a Transfer across a month end lands in the other month; 404; axe
-- [ ] `make check` passes
+- [x] Contract at the new tag
+- [x] The badge on Matched legs, including an automatic cash leg; none on In transit or reversed legs
+- [x] `getMatch` on click only, never per row
+- [x] E2e: opens the other leg highlighted in its month; a Transfer across a month end lands in the other month; 404; axe
+- [x] `make check` passes
 
 ## Spec
 

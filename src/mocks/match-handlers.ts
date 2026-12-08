@@ -1,6 +1,6 @@
 // The mock API's Matches of Transfer legs (ADR-0026 in the backend, the
-// *Amended (standalone Match)* bullet): Matching two In transit legs directly,
-// with the backend's checks in its order and its problems word for word
+// *Amended (standalone Match)* bullet): reading a Match, and Matching two In
+// transit legs directly, with the backend's checks in its order and its problems word for word
 // (../wallet-accountant/internal/ledger/app/transfers.go, MatchTransferLegs;
 // adapters/http/cash.go, transferDetails).
 import type { components } from "../api/schema.gen";
@@ -42,14 +42,15 @@ const otherwiseConfirmedAt = "2026-01-01T09:00:00Z";
 
 /**
  * The Match `matchId` as `getMatch` answers it: its two legs in Account ID
- * order, as the backend confirms them. Undefined once it is removed.
+ * order, each with its Booking date, as the backend confirms them. Undefined
+ * once it is removed.
  */
 export function matchOf(state: MockState, householdId: string, matchId: string): Match | undefined {
   const legs = (state.accounts[householdId] ?? [])
     .flatMap(({ account_id }) =>
       (state.transactions[account_id] ?? [])
         .filter((transaction) => transaction.match_id === matchId)
-        .map(({ transaction_id }) => ({ transaction_id, account_id })),
+        .map(({ transaction_id, booking_date }) => ({ transaction_id, account_id, booking_date })),
     )
     .sort((a, b) => (a.account_id < b.account_id ? -1 : 1));
   const [first, second] = legs;
@@ -148,14 +149,25 @@ export function matchLegs(
   return { state: next, created };
 }
 
+const isMember = (state: MockState, householdId: string) =>
+  state.registered && state.households.some(({ household_id }) => household_id === householdId);
+
 export function matchHandlers(db: MockDb) {
   return [
+    // A removed Match (Unmatched, or a leg reversed), or another Household's, is 404.
+    http.get("/households/{household_id}/matches/{match_id}", ({ params, response }) => {
+      const state = db.read();
+      const found = isMember(state, params.household_id)
+        ? matchOf(state, params.household_id, params.match_id)
+        : undefined;
+      return found === undefined
+        ? response.untyped(Response.json(notFound, { status: 404 }))
+        : response(200).json(found);
+    }),
+
     http.post("/households/{household_id}/matches", async ({ params, request, response }) => {
       const state = db.read();
-      const isMember =
-        state.registered &&
-        state.households.some(({ household_id }) => household_id === params.household_id);
-      if (!isMember) {
+      if (!isMember(state, params.household_id)) {
         return response.untyped(Response.json(notFound, { status: 404 }));
       }
       const { transaction_ids: ids } = (await request.json()) as { transaction_ids?: unknown };

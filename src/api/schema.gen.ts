@@ -3040,6 +3040,13 @@ export interface components {
       match_id?: string;
       /** @description Whether an Accept as Transfer recorded this cash leg automatically */
       created_by_transfer?: boolean;
+      /**
+       * @description Whether this leg's Match is Inseparable, so `unmatchTransferLegs`
+       *     answers 409 `/problems/match-inseparable`: one of its legs is a
+       *     cash leg an Accept as Transfer recorded, or both are on cash
+       *     Accounts. Present exactly when `match_id` is.
+       */
+      match_inseparable?: boolean;
       scheduled_match?: components["schemas"]["ScheduledMatch"];
     };
     /**
@@ -3123,6 +3130,13 @@ export interface components {
       match_id?: string;
       /** @description Whether an Accept as Transfer recorded this cash leg automatically */
       created_by_transfer?: boolean;
+      /**
+       * @description Whether this leg's Match is Inseparable, so `unmatchTransferLegs`
+       *     answers 409 `/problems/match-inseparable`: one of its legs is a
+       *     cash leg an Accept as Transfer recorded, or both are on cash
+       *     Accounts. Present exactly when `match_id` is.
+       */
+      match_inseparable?: boolean;
       scheduled_match?: components["schemas"]["ScheduledMatch"];
     };
     /**
@@ -3198,6 +3212,12 @@ export interface components {
        * @description The Account it is on
        */
       account_id: string;
+      /**
+       * Format: date
+       * @description The Transaction's booking date, which names the month its Account's list shows it in
+       * @example 2026-01-15
+       */
+      booking_date: string;
     };
     /** @description A change to a Transaction */
     TransactionChange: {

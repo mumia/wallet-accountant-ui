@@ -206,3 +206,46 @@ describe("matchTransferLegs", () => {
     );
   });
 });
+
+describe("getMatch", () => {
+  const getMatch = (matchId: string) => call("GET", `/households/${home}/matches/${matchId}`);
+
+  it("answers each leg with its Account and Booking date", async () => {
+    const out = addLeg(main, savings, "-30.00", {
+      booking_date: "2026-10-31",
+      transaction_date: "2026-10-31",
+    });
+    const into = addLeg(savings, main, "30.00", {
+      booking_date: "2026-11-02",
+      transaction_date: "2026-11-02",
+    });
+    const created = (await match(out, into)).body as Match;
+
+    const { status, body } = await getMatch(created.match_id);
+
+    expect(status).toBe(200);
+    expect(body).toEqual(created);
+    expect((body as Match).legs).toEqual([
+      { transaction_id: out, account_id: main, booking_date: "2026-10-31" },
+      { transaction_id: into, account_id: savings, booking_date: "2026-11-02" },
+    ]);
+  });
+
+  it("answers 404 once a leg is reversed, and for an unknown Match", async () => {
+    const out = addLeg(main, savings, "-40.00", {
+      booking_date: "2026-11-10",
+      transaction_date: "2026-11-10",
+    });
+    const into = addLeg(savings, main, "40.00", {
+      booking_date: "2026-11-10",
+      transaction_date: "2026-11-10",
+    });
+    const created = (await match(out, into)).body as Match;
+    expect((await call("POST", `/households/${home}/transactions/${out}/reverse`)).status).toBe(
+      201,
+    );
+
+    expect((await getMatch(created.match_id)).status).toBe(404);
+    expect((await getMatch(crypto.randomUUID())).status).toBe(404);
+  });
+});
