@@ -1,6 +1,6 @@
 # 01: Backend hand-off: Matching and Unmatching Transfer legs directly
 
-Status: needs-triage
+Status: resolved by spec.md (2026-12-08)
 Blocked by: —
 Waits on backend: no. `v0.16.0` is tagged.
 
