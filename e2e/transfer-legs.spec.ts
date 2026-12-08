@@ -137,16 +137,22 @@ test("cash ↔ cash shows on both Accounts, Matched, and links across", async ({
   const own = rowOf(page, "For the market");
   await expect(own).toContainText("Transfer to Purse");
   await expect(own.getByText("In transit", { exact: true })).toHaveCount(0);
+  await expect(
+    own.getByRole("link", { name: "Matched: open the other leg on Purse" }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "In transit only (0)" })).toBeVisible();
 
   // The Counterpart's name links to its Transactions, in the leg's month.
-  await own.getByRole("link", { name: "Purse" }).click();
+  await own.getByRole("link", { name: "Purse", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Purse" })).toBeVisible();
   await expect(page).toHaveURL(/booking_month=2026-11/);
   const theirs = rowOf(page, "For the market");
   await expect(theirs).toContainText("Transfer from Wallet");
   await expect(theirs).toContainText("€15.00");
   await expect(theirs.getByText("In transit", { exact: true })).toHaveCount(0);
+  await expect(
+    theirs.getByRole("link", { name: "Matched: open the other leg on Wallet" }),
+  ).toBeVisible();
   await expect(page.getByText("Cash · EUR · €55.00")).toBeVisible();
   await expectAccessible(page);
 });

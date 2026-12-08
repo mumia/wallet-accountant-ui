@@ -155,7 +155,7 @@ test("a cash leg noted by hand: only it is reversed, and Main's side stays, In t
   await expect(toast(page, "Reversed.")).toBeVisible();
   await expect(rowOf(page, "ATM").getByRole("link", { name: "Reversed" })).toBeVisible();
 
-  await rowOf(page, "ATM").getByRole("link", { name: "Main" }).click();
+  await rowOf(page, "ATM").getByRole("link", { name: "Main", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Main" })).toBeVisible();
   const bankLeg = rowOf(page, "Transfer to Wallet");
   await expect(bankLeg.getByText("In transit", { exact: true })).toBeVisible();
@@ -166,6 +166,10 @@ test("a cash leg the Accept recorded warns the same", async ({ page }) => {
   const [wallet = ""] = await start(page, ["Wallet"]);
   await acceptCafe(page, wallet);
   await openTransactions(page, `${home}/accounts/${wallet}`, "Wallet");
+  // The cash leg the Accept recorded is Matched too.
+  await expect(
+    rowOf(page, "Café de Jaren").getByRole("link", { name: "Matched: open the other leg on Main" }),
+  ).toBeVisible();
 
   const dialog = await openReverse(page, "Café de Jaren");
   await expect(dialog).toHaveAccessibleDescription(
@@ -192,7 +196,7 @@ test("cash ↔ cash: both sides are reversed", async ({ page }) => {
   await expect(rowOf(page, "ATM").getByRole("link", { name: "Reversed" })).toBeVisible();
   await expect(page.getByText("Cash · EUR · €40.00")).toBeVisible();
 
-  await rowOf(page, "ATM").getByRole("link", { name: "Wallet" }).click();
+  await rowOf(page, "ATM").getByRole("link", { name: "Wallet", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Wallet" })).toBeVisible();
   await expect(rowOf(page, "ATM").getByRole("link", { name: "Reversed" })).toBeVisible();
   await expect(page.getByText("Cash · EUR · €40.00")).toBeVisible();

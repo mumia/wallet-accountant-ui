@@ -57,6 +57,25 @@ export function isInTransit(transaction: {
 }
 
 /**
+ * A leg Matched to the other leg of its Transfer (standalone-match spec,
+ * "Matched legs in Transactions"). Reversing a leg removes its Match, so a
+ * reversal pair never is.
+ */
+export function isMatched(transaction: {
+  counterpart_account_id?: string | undefined;
+  match_id?: string | undefined;
+  reversal_of_transaction_id?: string | undefined;
+  reversed_by_transaction_id?: string | undefined;
+}) {
+  return (
+    isTransferLeg(transaction) &&
+    transaction.match_id !== undefined &&
+    transaction.reversal_of_transaction_id === undefined &&
+    transaction.reversed_by_transaction_id === undefined
+  );
+}
+
+/**
  * Which way a Transfer goes, by the sign of the amount on this Account: money
  * out goes "to" the Counterpart, money in comes "from" it. No sign yet names
  * neither.

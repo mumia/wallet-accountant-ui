@@ -59,7 +59,11 @@
     "confirm": "Match",
     "matching": "Matching…",
     "done": "Matched with {{account}}'s {{date}} leg.",
-    "failed": "{{row}} wasn't Matched"
+    "failed": "{{row}} wasn't Matched",
+    "badge": "Matched",
+    "badgeLabel": "Matched: open the other leg on {{account}}",
+    "removed": "This Match was just removed.",
+    "openFailed": "The other leg couldn't be opened"
   },
   "reverse": {
     "menu": "Reverse…",

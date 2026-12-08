@@ -5,6 +5,7 @@ import { initI18n } from "../app/i18n";
 import {
   canTakeLegOn,
   isInTransit,
+  isMatched,
   isTransferLeg,
   matchCandidates,
   reverseWarning,
@@ -85,6 +86,25 @@ describe("legs", () => {
 
   it("is never In transit when it isn't a leg", () => {
     expect(isInTransit({})).toBe(false);
+  });
+});
+
+describe("isMatched", () => {
+  const leg = { counterpart_account_id: "other" };
+
+  it("is Matched once it has a Match, and not while In transit", () => {
+    expect(isMatched({ ...leg, match_id: "match" })).toBe(true);
+    expect(isMatched(leg)).toBe(false);
+  });
+
+  it("isn't Matched as either side of a reversal", () => {
+    const matched = { ...leg, match_id: "match" };
+    expect(isMatched({ ...matched, reversed_by_transaction_id: "reversal" })).toBe(false);
+    expect(isMatched({ ...matched, reversal_of_transaction_id: "original" })).toBe(false);
+  });
+
+  it("is never Matched when it isn't a leg", () => {
+    expect(isMatched({ match_id: "occurrence" })).toBe(false);
   });
 });
 

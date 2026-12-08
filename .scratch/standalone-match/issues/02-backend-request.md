@@ -1,6 +1,6 @@
 # 02: Backend request: the other leg's date, and whether a Match can be removed
 
-Status: ready
+Status: resolved (2026-12-08)
 Blocked by: —
 Waits on backend: yes. Filed as `../wallet-accountant/.scratch/match-leg-details/issues/01-request-from-the-ui.md`.
 
@@ -13,11 +13,20 @@ Nothing in this repo. Get the backend to release two additive contract changes, 
 
 ## Acceptance criteria
 
-- [ ] The request is filed in the backend repo (done with this spec)
-- [ ] The backend releases both changes; the tag is recorded in an `## Answer` here
+- [x] The request is filed in the backend repo (done with this spec)
+- [x] The backend releases both changes; the tag is recorded in an `## Answer` here
 
 ## Spec
 
 [spec.md](../spec.md): "Contract".
+
+## Answer
+
+Released in **v0.17.0**:
+
+- `MatchLeg.booking_date` (required), the Transaction's booking date.
+- `match_inseparable: boolean` on `AccountTransaction` and `Transaction`, present exactly when `match_id` is: true when one leg is a cash leg an Accept as Transfer recorded, or both legs are on cash Accounts.
+
+Ticket 04 pins it.
 
 ## Comments

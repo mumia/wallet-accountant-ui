@@ -312,3 +312,73 @@ test("All months: nothing In transit says so", async ({ page }) => {
   await expect(page).toHaveURL(/booking_month=all/);
   await expect(rowOf(page, "Scaffold")).toBeVisible();
 });
+
+const highlightedRow = (page: Page) => page.locator('tbody tr[aria-current="true"]');
+
+/** Matches Café de Jaren, on Main in November, to Wallet's only candidate. */
+async function matchCafe(page: Page) {
+  await openTransactions(page, main, "Main");
+  const dialog = await openMatch(page, "Transfer to Wallet", "Wallet", ["Match…", "Reverse…"]);
+  await dialog.getByRole("button", { name: "Match" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test("the Matched badge opens the other leg, highlighted in its own month, both ways", async ({
+  page,
+}) => {
+  const wallet = await start(page);
+  await noteLeg(page, wallet, "2026-10-30", "18", "October top-up");
+  await matchCafe(page);
+
+  const cafe = rowOf(page, "Transfer to Wallet");
+  await expect(cafe.getByText("In transit", { exact: true })).toHaveCount(0);
+  const badge = cafe.getByRole("link", { name: "Matched: open the other leg on Wallet" });
+  await expect(badge).toHaveText("Matched");
+  await expectAccessible(page);
+
+  // Across the month end: Wallet's leg is in October.
+  await badge.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Wallet" })).toBeVisible();
+  await expect(page).toHaveURL(/booking_month=2026-10/);
+  await expect(page).toHaveURL(/transaction_id=/);
+  await expect(highlightedRow(page)).toContainText("October top-up");
+  await expect(highlightedRow(page)).toBeFocused();
+  await expectAccessible(page);
+
+  await highlightedRow(page)
+    .getByRole("link", { name: "Matched: open the other leg on Main" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Main" })).toBeVisible();
+  await expect(page).toHaveURL(/booking_month=2026-11/);
+  await expect(highlightedRow(page)).toContainText("Café de Jaren");
+});
+
+test("a Match removed meanwhile: the badge says so, and the leg is In transit again", async ({
+  page,
+}) => {
+  const wallet = await start(page);
+  const topUp = await noteLeg(page, wallet, "2026-11-20", "18", "Top-up");
+  await openTransactions(page, main, "Main");
+  // In transit: no badge yet.
+  await expect(
+    rowOf(page, "Transfer to Wallet").getByRole("link", { name: /^Matched/ }),
+  ).toHaveCount(0);
+  await matchCafe(page);
+  const cafe = rowOf(page, "Transfer to Wallet");
+  const badge = cafe.getByRole("link", { name: "Matched: open the other leg on Wallet" });
+  await expect(badge).toBeVisible();
+
+  // Wallet's leg is reversed elsewhere, which removes the Match.
+  await apiCall(page, "POST", `${home}/transactions/${topUp}/reverse`);
+  await badge.click();
+
+  await expect(toast(page, "This Match was just removed.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Main" })).toBeVisible();
+  await expect(cafe.getByText("In transit", { exact: true })).toBeVisible();
+  await expect(badge).toHaveCount(0);
+
+  // Reversed legs, and their reversals, have no badge.
+  await openTransactions(page, `${home}/accounts/${wallet}`, "Wallet");
+  await expect(rowOf(page, "Top-up")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Matched/ })).toHaveCount(0);
+});

@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
 import { cn } from "cn";
 import { EllipsisIcon, LockIcon } from "lucide-react";
@@ -6,9 +7,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
-
+import { errorStatus } from "../../api/problem";
+import { unwrap } from "../../api/unwrap";
 import { CategoryPicker } from "../../components/category-picker";
+import { errorText } from "../../components/error-text";
 import { mediumDate, rowLabel } from "../../components/row-label";
+import { useErrorToast } from "../../components/toaster";
 import { useWindowRows } from "../../components/use-window-rows";
 import { Button } from "../../components/ui/button";
 import {
@@ -36,10 +40,10 @@ import {
 import { formatDateShort, type IsoDate } from "../../lib/date";
 import { formatMonth, monthOf, type Month } from "../../lib/month";
 import { formatMoney } from "../../lib/money";
-import { isInTransit, isTransferLeg, transferWay } from "../../lib/transfers";
+import { isInTransit, isMatched, isTransferLeg, transferWay } from "../../lib/transfers";
 import { MatchDialog } from "./match-dialog";
 import { ReverseDialog } from "./reverse-dialog";
-import { useChangeCategory, type AccountTransaction } from "./transactions-query";
+import { transactionsKey, useChangeCategory, type AccountTransaction } from "./transactions-query";
 
 const features = tableFeatures({});
 const column = createColumnHelper<typeof features, AccountTransaction>();
@@ -234,7 +238,13 @@ export function TransactionsTable({
           cell: ({ row: { original } }) => {
             // A Transfer leg's other side is always Account transfer.
             if (isTransferLeg(original)) {
-              return <TransferLegCell householdId={householdId} transaction={original} />;
+              return (
+                <TransferLegCell
+                  householdId={householdId}
+                  accountId={accountId}
+                  transaction={original}
+                />
+              );
             }
             const category = kinds.get(original.category_id);
             // The Opening balance, reversals and reversed rows can't change Category.
@@ -472,13 +482,16 @@ function TransactionLink({
  * A Transfer leg's Category cell (spec, "Transfer legs in Transactions"):
  * fixed text, "Transfer to Wallet" for money out or "Transfer from Bank" for
  * money in, the Counterpart's name linking to its Transactions in the leg's
- * month, and an In transit badge until the leg is Matched.
+ * month, and an In transit badge until the leg is Matched, a Matched badge
+ * once it is (standalone-match spec, "Matched legs in Transactions").
  */
 function TransferLegCell({
   householdId,
+  accountId,
   transaction,
 }: {
   householdId: string;
+  accountId: string;
   transaction: AccountTransaction;
 }) {
   const { t } = useTranslation("transactions");
@@ -517,6 +530,109 @@ function TransferLegCell({
           {t("leg.inTransit")}
         </span>
       )}
+      {isMatched(transaction) && (
+        <MatchedBadge
+          householdId={householdId}
+          accountId={accountId}
+          transaction={transaction}
+          counterpartName={counterpart?.name ?? transaction.category_name}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * A Matched leg's badge (standalone-match spec, "Matched legs in
+ * Transactions"), linking to the other leg. Its Booking date, and so the month
+ * to open, is only known from `getMatch`, read on click, never per row: a
+ * click opens the Counterpart's Transactions in that month with the other leg
+ * highlighted. Opened in a new tab, the link shows the Counterpart in this
+ * leg's month. A Match removed meanwhile (404) says so and reads this
+ * Account's rows again.
+ */
+function MatchedBadge({
+  householdId,
+  accountId,
+  transaction,
+  counterpartName,
+}: {
+  householdId: string;
+  accountId: string;
+  transaction: AccountTransaction;
+  counterpartName: string;
+}) {
+  const { t } = useTranslation("transactions");
+  const { t: tCommon } = useTranslation();
+  const { fetchClient } = useApi();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const errorToast = useErrorToast();
+  const opening = useRef(false);
+  const counterpartId = transaction.counterpart_account_id ?? "";
+  const matchId = transaction.match_id ?? "";
+
+  const open = async () => {
+    if (opening.current) {
+      return;
+    }
+    opening.current = true;
+    try {
+      const match = unwrap(
+        await fetchClient.GET("/households/{household_id}/matches/{match_id}", {
+          params: { path: { household_id: householdId, match_id: matchId } },
+        }),
+      );
+      const other = match.legs.find(({ account_id }) => account_id !== accountId);
+      if (other === undefined) {
+        return;
+      }
+      await navigate({
+        to: "/households/$householdId/accounts/$accountId/transactions",
+        params: { householdId, accountId: other.account_id },
+        search: {
+          booking_month: monthOf(other.booking_date),
+          transaction_id: other.transaction_id,
+        },
+      });
+    } catch (error) {
+      if (errorStatus(error) === 404) {
+        errorToast(t("match.removed"));
+        void queryClient.invalidateQueries({
+          queryKey: transactionsKey(householdId, accountId),
+        });
+        return;
+      }
+      const { title, detail } = errorText(error, tCommon);
+      errorToast(t("match.openFailed"), detail === undefined ? title : `${title}: ${detail}`);
+    } finally {
+      opening.current = false;
+    }
+  };
+
+  return (
+    <Link
+      to="/households/$householdId/accounts/$accountId/transactions"
+      params={{ householdId, accountId: counterpartId }}
+      search={{ booking_month: monthOf(transaction.booking_date) }}
+      aria-label={t("match.badgeLabel", { account: counterpartName })}
+      className={badgeClass}
+      onClick={(event) => {
+        // A new tab or window keeps the plain link.
+        if (
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        ) {
+          return;
+        }
+        event.preventDefault();
+        void open();
+      }}
+    >
+      {t("match.badge")}
+    </Link>
   );
 }
