@@ -101,13 +101,11 @@ test("an ATM withdrawal noted in Wallet stays In transit, and the filter finds i
   await page.getByRole("button", { name: /Uncategorised only/ }).click();
   await expect(page).not.toHaveURL(/in_transit/);
 
-  // All months has no filter.
+  // All months keeps In transit only, without a count; Uncategorised only needs a month.
   await page.getByRole("combobox", { name: "Month" }).click();
   await page.getByRole("option", { name: "All months" }).click();
-  await expect(page.getByRole("button", { name: "In transit only" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "In transit only" })).toHaveAccessibleDescription(
-    "Choose a month first",
-  );
+  await expect(page.getByRole("button", { name: "In transit only", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Uncategorised only" })).toBeDisabled();
 
   // The month counts it, and links to the filter.
   await page.goto(`${wallet}/months/2026-11`);

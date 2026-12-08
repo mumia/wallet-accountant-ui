@@ -170,9 +170,12 @@ test("several candidates: closest first and picked, a closed month's locked", as
   await expect(toast(page, "Matched with Wallet's Oct 30, 2026 leg.")).toBeVisible();
 });
 
-test("no candidate: says why, and links to Wallet's legs In transit", async ({ page }) => {
+test("no candidate: says why, and links to Wallet's legs In transit in every month", async ({
+  page,
+}) => {
   const wallet = await start(page);
   await noteLeg(page, wallet, "2026-11-19", "20", "Too much");
+  await noteLeg(page, wallet, "2026-10-15", "25", "October stray");
   await openTransactions(page, main, "Main");
 
   const dialog = await openMatch(page, "Transfer to Wallet", "Wallet", ["Match…", "Reverse…"]);
@@ -183,8 +186,9 @@ test("no candidate: says why, and links to Wallet's legs In transit", async ({ p
 
   await dialog.getByRole("link", { name: "See Wallet's legs In transit" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Wallet" })).toBeVisible();
-  await expect(page).toHaveURL(/booking_month=2026-11/);
-  await expect(page).toHaveURL(/in_transit=true/);
+  await expect(page).toHaveURL(/booking_month=all&in_transit=true/);
+  await expect(page.locator("tbody tr")).toHaveCount(2);
+  await expect(rowOf(page, "October stray")).toBeVisible();
   await expect(rowOf(page, "Too much")).toBeVisible();
 });
 
@@ -261,4 +265,50 @@ test("this leg taken elsewhere: the dialog closes with a toast", async ({ page }
   await expect(toast(page, "This leg was just Matched or reversed elsewhere.")).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Match this leg to Wallet's" })).toBeHidden();
   await expect(cafe.getByText("In transit", { exact: true })).toHaveCount(0);
+});
+
+test("All months: In transit only lists the legs from every month", async ({ page }) => {
+  const wallet = await start(page);
+  await noteLeg(page, wallet, "2026-10-30", "18", "October top-up");
+  await noteLeg(page, wallet, "2026-11-20", "18", "November top-up");
+  await openTransactions(page, `${home}/accounts/${wallet}`, "Wallet", "all");
+
+  // Uncategorised only still needs a month; In transit only has no count here.
+  const uncategorised = page.getByRole("button", { name: "Uncategorised only" });
+  await expect(uncategorised).toBeDisabled();
+  await expect(uncategorised).toHaveAccessibleDescription("Choose a month first");
+  const chip = page.getByRole("button", { name: "In transit only", exact: true });
+  await expect(chip).toBeEnabled();
+  await expect(chip).not.toHaveAccessibleDescription(/./);
+
+  await chip.click();
+  await expect(page).toHaveURL(/booking_month=all&in_transit=true/);
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  // Not the reversed scaffold, nor its reversal, nor the Opening count.
+  await expect(page.locator("tbody tr")).toHaveCount(2);
+  await expect(rowOf(page, "October top-up")).toBeVisible();
+  await expect(rowOf(page, "November top-up")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("2 Transactions");
+  await expectAccessible(page);
+
+  // Pressing it again shows everything, still across all months.
+  await chip.click();
+  await expect(page).not.toHaveURL(/in_transit/);
+  await expect(page).toHaveURL(/booking_month=all/);
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(rowOf(page, "Scaffold")).toBeVisible();
+});
+
+test("All months: nothing In transit says so", async ({ page }) => {
+  const wallet = await start(page);
+  await page.goto(`${home}/accounts/${wallet}/transactions?booking_month=all&in_transit=true`);
+  await expect(page.getByRole("heading", { level: 1, name: "Wallet" })).toBeVisible();
+
+  await expect(page.getByText("Nothing on Wallet is In transit ✓")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("button", { name: "Show all Transactions" }).click();
+  await expect(page).not.toHaveURL(/in_transit/);
+  await expect(page).toHaveURL(/booking_month=all/);
+  await expect(rowOf(page, "Scaffold")).toBeVisible();
 });
