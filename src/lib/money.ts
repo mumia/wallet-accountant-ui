@@ -243,3 +243,11 @@ export function formatAxisAmount(
   }
   return `${formatter(locale, places).format(shown)} ${currency}`;
 }
+
+/**
+ * Whether two amounts are exactly opposite in one currency (−500.00 and 500),
+ * as the backend Matches two Transfer legs: a test, never a figure to send.
+ */
+export function areOpposite(a: Money, b: Money): boolean {
+  return a.currency === b.currency && new Big(a.amount).plus(b.amount).eq(0);
+}

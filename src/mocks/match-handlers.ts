@@ -1,0 +1,190 @@
+// The mock API's Matches of Transfer legs (ADR-0026 in the backend, the
+// *Amended (standalone Match)* bullet): Matching two In transit legs directly,
+// with the backend's checks in its order and its problems word for word
+// (../wallet-accountant/internal/ledger/app/transfers.go, MatchTransferLegs;
+// adapters/http/cash.go, transferDetails).
+import type { components } from "../api/schema.gen";
+import { mockUserId, type MockDb, type MockState, type StoredTransaction } from "./db";
+import { badRequest, http } from "./http";
+import { findTransaction } from "./transaction-handlers";
+
+type Match = components["schemas"]["Match"];
+type Problem = components["schemas"]["Problem"];
+type TransferProblem = components["schemas"]["TransferProblem"];
+
+const notFound: Problem = { type: "about:blank", title: "Not Found", status: 404 };
+
+const details = {
+  NOT_A_MATCHING_LEG: "The legs aren't the two sides of one Transfer.",
+  NOT_A_TRANSFER_LEG:
+    "The Transaction isn't a Transfer leg of this Household: a Transaction with a " +
+    "Category, the Opening balance Transaction and a reversal aren't.",
+  LEG_NOT_IN_TRANSIT: "The leg isn't In transit: it is Matched to another leg, or reversed.",
+} as const;
+
+/** A refused Match: 422 `invalid-transfer`, naming the leg when it is about one. */
+export function matchRefused(
+  reason: keyof typeof details,
+  transactionId?: string,
+): TransferProblem {
+  return {
+    type: "/problems/invalid-transfer",
+    title: "Invalid Transfer",
+    status: 422,
+    detail: details[reason],
+    reason,
+    ...(transactionId === undefined ? {} : { transaction_id: transactionId }),
+  };
+}
+
+/** When a Match the mock recorded some other way was confirmed. */
+const otherwiseConfirmedAt = "2026-01-01T09:00:00Z";
+
+/**
+ * The Match `matchId` as `getMatch` answers it: its two legs in Account ID
+ * order, as the backend confirms them. Undefined once it is removed.
+ */
+export function matchOf(state: MockState, householdId: string, matchId: string): Match | undefined {
+  const legs = (state.accounts[householdId] ?? [])
+    .flatMap(({ account_id }) =>
+      (state.transactions[account_id] ?? [])
+        .filter((transaction) => transaction.match_id === matchId)
+        .map(({ transaction_id }) => ({ transaction_id, account_id })),
+    )
+    .sort((a, b) => (a.account_id < b.account_id ? -1 : 1));
+  const [first, second] = legs;
+  if (first === undefined || second === undefined) {
+    return undefined;
+  }
+  const confirmed = state.matches?.[matchId] ?? {
+    confirmed_by: mockUserId,
+    confirmed_at: otherwiseConfirmedAt,
+  };
+  return { match_id: matchId, kind: "ACCOUNT_TRANSFER", legs: [first, second], ...confirmed };
+}
+
+/** Exactly opposite amounts in one currency: `-500.00` and `500` are. */
+function opposite(a: StoredTransaction, b: StoredTransaction) {
+  return (
+    a.amount.currency === b.amount.currency && Number(a.amount.amount) === -Number(b.amount.amount)
+  );
+}
+
+/**
+ * Matches two legs as the backend's MatchTransferLegs decides, answering the
+ * first check that fails: the same ID twice; each ID in the order sent that
+ * isn't a Transfer leg of the Household (or is a reversal); then, unless the
+ * two are Matched to each other already (200, recording nothing), each that
+ * is Matched to another leg or reversed; last, legs that don't name each
+ * other's Account or whose amounts aren't exactly opposite. No month and no
+ * date are checked.
+ */
+export function matchLegs(
+  state: MockState,
+  householdId: string,
+  ids: readonly [string, string],
+  now: string,
+): { problem: TransferProblem } | { existing: Match } | { state: MockState; created: Match } {
+  const [firstId, secondId] = ids;
+  if (firstId === secondId) {
+    return { problem: matchRefused("NOT_A_MATCHING_LEG") };
+  }
+  const legs = ids.map((id) => ({ id, found: findTransaction(state, householdId, id) }));
+  for (const { id, found } of legs) {
+    if (
+      found?.transaction.counterpart_account_id === undefined ||
+      found.transaction.reversal_of_transaction_id !== undefined
+    ) {
+      return { problem: matchRefused("NOT_A_TRANSFER_LEG", id) };
+    }
+  }
+  const [first, second] = legs.map(({ found }) => found).filter((found) => found !== undefined);
+  if (first === undefined || second === undefined) {
+    throw new Error("Both legs are found by now.");
+  }
+  const sharedMatch = first.transaction.match_id;
+  if (sharedMatch !== undefined && sharedMatch === second.transaction.match_id) {
+    const existing = matchOf(state, householdId, sharedMatch);
+    if (existing !== undefined) {
+      return { existing };
+    }
+  }
+  for (const { transaction } of [first, second]) {
+    if (
+      transaction.reversed_by_transaction_id !== undefined ||
+      transaction.match_id !== undefined
+    ) {
+      return { problem: matchRefused("LEG_NOT_IN_TRANSIT", transaction.transaction_id) };
+    }
+  }
+  if (
+    first.transaction.counterpart_account_id !== second.account.account_id ||
+    second.transaction.counterpart_account_id !== first.account.account_id ||
+    !opposite(first.transaction, second.transaction)
+  ) {
+    return { problem: matchRefused("NOT_A_MATCHING_LEG") };
+  }
+
+  const matchId = crypto.randomUUID();
+  const matched = new Set([firstId, secondId]);
+  const next: MockState = {
+    ...state,
+    transactions: Object.fromEntries(
+      Object.entries(state.transactions).map(([accountId, ledger]) => [
+        accountId,
+        ledger.map((transaction) =>
+          matched.has(transaction.transaction_id)
+            ? { ...transaction, match_id: matchId }
+            : transaction,
+        ),
+      ]),
+    ),
+    matches: { ...state.matches, [matchId]: { confirmed_by: mockUserId, confirmed_at: now } },
+  };
+  const created = matchOf(next, householdId, matchId);
+  if (created === undefined) {
+    throw new Error("The new Match has both its legs.");
+  }
+  return { state: next, created };
+}
+
+export function matchHandlers(db: MockDb) {
+  return [
+    http.post("/households/{household_id}/matches", async ({ params, request, response }) => {
+      const state = db.read();
+      const isMember =
+        state.registered &&
+        state.households.some(({ household_id }) => household_id === params.household_id);
+      if (!isMember) {
+        return response.untyped(Response.json(notFound, { status: 404 }));
+      }
+      const { transaction_ids: ids } = (await request.json()) as { transaction_ids?: unknown };
+      if (
+        !Array.isArray(ids) ||
+        ids.length !== 2 ||
+        !ids.every((id): id is string => typeof id === "string")
+      ) {
+        return response.untyped(badRequest("transaction_ids must hold exactly two IDs."));
+      }
+      const [first = "", second = ""] = ids;
+      const matched = matchLegs(
+        state,
+        params.household_id,
+        [first, second],
+        new Date().toISOString(),
+      );
+      if ("problem" in matched) {
+        return response(422).json(matched.problem);
+      }
+      if ("existing" in matched) {
+        return response(200).json(matched.existing);
+      }
+      db.write(matched.state);
+      return response(201).json(matched.created, {
+        headers: {
+          Location: `/households/${params.household_id}/matches/${matched.created.match_id}`,
+        },
+      });
+    }),
+  ];
+}

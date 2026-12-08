@@ -113,6 +113,12 @@ export interface MockState {
    */
   cashRecords?: Record<string, { accountId: string; transactionId: string }>;
   /**
+   * Who confirmed each Match `matchTransferLegs` recorded, and when, by Match
+   * ID. A Match recorded another way (Accept, a cash ↔ cash leg) isn't here:
+   * the mock User confirmed it at an arbitrary fixed moment.
+   */
+  matches?: Record<string, { confirmed_by: string; confirmed_at: string }>;
+  /**
    * The next `remaining` requests whose path ends with `pathEnd` (and that use
    * `method`, when given) fail with a 503.
    */

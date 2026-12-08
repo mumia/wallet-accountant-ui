@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   absoluteForDisplay,
+  areOpposite,
   differenceForDisplay,
   formatAxisAmount,
   formatDecimal,
@@ -185,5 +186,19 @@ describe("formatAxisAmount", () => {
     [10, "USDT", 0, "10 USDT"],
   ] as const)("labels %d %s as %s", (value, currency, digits, text) => {
     expect(formatAxisAmount(value, currency, digits, "en-US")).toBe(text);
+  });
+});
+
+describe("areOpposite", () => {
+  it.each([
+    ["-500.00", "EUR", "500", "EUR", true],
+    ["0.1", "EUR", "-0.10", "EUR", true],
+    ["-500.00", "EUR", "-500.00", "EUR", false],
+    ["-500.00", "EUR", "500.01", "EUR", false],
+    ["-500.00", "EUR", "500.00", "USD", false],
+  ] as const)("%s %s and %s %s: %s", (a, aCurrency, b, bCurrency, expected) => {
+    expect(
+      areOpposite({ amount: a, currency: aCurrency }, { amount: b, currency: bCurrency }),
+    ).toBe(expected);
   });
 });

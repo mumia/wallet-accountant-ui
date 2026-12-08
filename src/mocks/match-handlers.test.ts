@@ -1,0 +1,208 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+
+import { parseExactJson } from "../api/exact-json";
+import type { components, Decimal } from "../api/schema.gen";
+import { mockDb } from "../test/server";
+import { mockUserId, type StoredTransaction } from "./db";
+
+const api = "http://localhost/api";
+const home = "0190f5f2-7c00-7000-8000-000000000001";
+const main = "0190f5f2-7c00-7000-8000-000000000101";
+const savings = "0190f5f2-7c00-7000-8000-000000000103";
+
+type Match = components["schemas"]["Match"];
+type TransferProblem = components["schemas"]["TransferProblem"];
+type TransactionList = components["schemas"]["AccountTransactionPage"];
+
+async function call(method: string, path: string, body?: string) {
+  const response = await fetch(`${api}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+    ...(body === undefined ? {} : { body }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    location: response.headers.get("Location"),
+    body: text === "" ? undefined : parseExactJson(text),
+  };
+}
+
+const match = (...ids: string[]) =>
+  call("POST", `/households/${home}/matches`, JSON.stringify({ transaction_ids: ids }));
+
+let next = 0;
+
+/** Books a leg on `accountId` naming `counterpart`, In transit unless `extra` says otherwise. */
+function addLeg(
+  accountId: string,
+  counterpart: string | undefined,
+  amount: string,
+  extra: Partial<StoredTransaction> = {},
+): string {
+  next += 1;
+  const id = `0190f5f2-7c00-7000-8000-${String(900000000000 + next)}`;
+  const state = mockDb.read();
+  const leg: StoredTransaction = {
+    transaction_id: id,
+    booking_date: "2026-09-30",
+    transaction_date: "2026-09-30",
+    description: "Transfer",
+    amount: { amount: amount as Decimal, currency: "EUR" },
+    category_id: "account-transfer",
+    category_name: "Account transfer",
+    ...(counterpart === undefined ? {} : { counterpart_account_id: counterpart }),
+    ...extra,
+  };
+  mockDb.write({
+    ...state,
+    transactions: {
+      ...state.transactions,
+      [accountId]: [...(state.transactions[accountId] ?? []), leg],
+    },
+  });
+  return id;
+}
+
+const legOf = (accountId: string, id: string) =>
+  mockDb.read().transactions[accountId]?.find(({ transaction_id }) => transaction_id === id);
+
+describe("matchTransferLegs", () => {
+  it("Matches two In transit legs in closed months: 201 with Location, legs in Account ID order", async () => {
+    const out = addLeg(main, savings, "-500.00");
+    const into = addLeg(savings, main, "500");
+
+    // Sent Savings' first: the stored Match doesn't depend on the order.
+    const { status, location, body } = await match(into, out);
+
+    expect(status).toBe(201);
+    const created = body as Match;
+    expect(location).toBe(`/households/${home}/matches/${created.match_id}`);
+    expect(created).toMatchObject({
+      kind: "ACCOUNT_TRANSFER",
+      legs: [
+        { transaction_id: out, account_id: main },
+        { transaction_id: into, account_id: savings },
+      ],
+      confirmed_by: mockUserId,
+    });
+    expect(legOf(main, out)?.match_id).toBe(created.match_id);
+    expect(legOf(savings, into)?.match_id).toBe(created.match_id);
+    const listed = (
+      await call("GET", `/households/${home}/accounts/${main}/transactions?in_transit=true`)
+    ).body as TransactionList;
+    expect(listed.items.map(({ transaction_id }) => transaction_id)).not.toContain(out);
+  });
+
+  it("answers 200 with the same Match for two legs already Matched to each other, in either order", async () => {
+    const out = addLeg(main, savings, "-20.00");
+    const into = addLeg(savings, main, "20.00");
+    const created = (await match(out, into)).body as Match;
+
+    const again = await match(into, out);
+
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual(created);
+  });
+
+  it("refuses the same ID twice as NOT_A_MATCHING_LEG, naming no leg", async () => {
+    const out = addLeg(main, savings, "-20.00");
+
+    const { status, body } = await match(out, out);
+
+    expect(status).toBe(422);
+    expect(body).toEqual({
+      type: "/problems/invalid-transfer",
+      title: "Invalid Transfer",
+      status: 422,
+      detail: "The legs aren't the two sides of one Transfer.",
+      reason: "NOT_A_MATCHING_LEG",
+    });
+  });
+
+  it("refuses what isn't a Transfer leg as NOT_A_TRANSFER_LEG, naming the first sent", async () => {
+    const leg = addLeg(main, savings, "-20.00");
+    const categorised = addLeg(main, undefined, "-20.00");
+    const reversal = addLeg(savings, main, "20.00", { reversal_of_transaction_id: leg });
+    const unknown = "0190f5f2-7c00-7000-8000-0000000fffff";
+
+    for (const [ids, named] of [
+      [[leg, categorised], categorised],
+      [[unknown, categorised], unknown],
+      [[reversal, leg], reversal],
+    ] as const) {
+      const { status, body } = await match(...ids);
+      expect(status).toBe(422);
+      expect(body).toMatchObject({ reason: "NOT_A_TRANSFER_LEG", transaction_id: named });
+    }
+  });
+
+  it("refuses a leg Matched to another or reversed as LEG_NOT_IN_TRANSIT, naming it", async () => {
+    const out = addLeg(main, savings, "-20.00");
+    const taken = addLeg(savings, main, "20.00", { match_id: "another-match" });
+    const reversed = addLeg(savings, main, "20.00", { reversed_by_transaction_id: "its-reversal" });
+
+    const first = await match(out, taken);
+    const second = await match(reversed, out);
+
+    expect(first.status).toBe(422);
+    expect(first.body).toMatchObject({
+      reason: "LEG_NOT_IN_TRANSIT",
+      transaction_id: taken,
+      detail: "The leg isn't In transit: it is Matched to another leg, or reversed.",
+    });
+    expect((second.body as TransferProblem).transaction_id).toBe(reversed);
+  });
+
+  it("checks NOT_A_TRANSFER_LEG before LEG_NOT_IN_TRANSIT", async () => {
+    const taken = addLeg(savings, main, "20.00", { match_id: "another-match" });
+    const categorised = addLeg(main, undefined, "-20.00");
+
+    const { body } = await match(taken, categorised);
+
+    expect(body).toMatchObject({ reason: "NOT_A_TRANSFER_LEG", transaction_id: categorised });
+  });
+
+  it("refuses legs that don't name each other's Account, or whose amounts aren't opposite", async () => {
+    const out = addLeg(main, savings, "-20.00");
+    const notOpposite = addLeg(savings, main, "21.00");
+    const sameSign = addLeg(savings, main, "-20.00");
+    const otherAccount = addLeg(savings, "0190f5f2-7c00-7000-8000-000000000102", "20.00");
+    const otherCurrency = addLeg(savings, main, "20.00", {
+      amount: { amount: "20.00", currency: "USD" },
+    });
+
+    for (const other of [notOpposite, sameSign, otherAccount, otherCurrency]) {
+      const { status, body } = await match(out, other);
+      expect(status).toBe(422);
+      expect(body).toMatchObject({ reason: "NOT_A_MATCHING_LEG" });
+      expect((body as TransferProblem).transaction_id).toBeUndefined();
+    }
+    expect(legOf(main, out)?.match_id).toBeUndefined();
+  });
+
+  it("answers 400 for anything but two IDs", async () => {
+    const out = addLeg(main, savings, "-20.00");
+
+    const { status } = await match(out);
+
+    expect(status).toBe(400);
+  });
+
+  it("lists In transit legs from every month without booking_month", async () => {
+    const september = addLeg(main, savings, "-20.00");
+    const november = addLeg(main, savings, "-30.00", {
+      booking_date: "2026-11-02",
+      transaction_date: "2026-11-02",
+    });
+
+    const listed = (
+      await call("GET", `/households/${home}/accounts/${main}/transactions?in_transit=true`)
+    ).body as TransactionList;
+
+    expect(listed.items.map(({ transaction_id }) => transaction_id)).toEqual(
+      expect.arrayContaining([september, november]),
+    );
+  });
+});

@@ -24,6 +24,7 @@ import { ruleHandlers } from "./rule-handlers";
 import { scheduledHandlers } from "./scheduled-handlers";
 import { withScheduledMatch } from "./scheduled";
 import { statementImportHandlers } from "./statement-import-handlers";
+import { matchHandlers } from "./match-handlers";
 import { transactionHandlers } from "./transaction-handlers";
 
 type Problem = components["schemas"]["Problem"];
@@ -646,6 +647,7 @@ export function createHandlers(db: MockDb) {
     ...statementImportHandlers(db),
     ...importedTransactionHandlers(db),
     ...transactionHandlers(db),
+    ...matchHandlers(db),
     ...monthHandlers(db),
     ...accountHandlers(db),
     ...ruleHandlers(db),
