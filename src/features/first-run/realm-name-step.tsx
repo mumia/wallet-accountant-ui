@@ -13,8 +13,9 @@ type RealmNameValues = FieldValues & { realmName: string };
  * Name your Realm (realms spec, "Redeeming codes"), shared by `/register` and
  * `/join`: hidden until a redemption answers 422 `realm-name-required` (a
  * bootstrap code), then a required field, focused, that every resubmission
- * sends as `realm_name`. The code stays as typed. A 422 `invalid-realm` shows
- * on the field.
+ * sends as `realm_name`. The code stays as typed; changing it hides the field
+ * again, emptied, as the new code may not found a Realm. A 422 `invalid-realm`
+ * shows on the field.
  */
 export function useRealmNameStep() {
   const { t } = useTranslation("firstRun");
@@ -28,6 +29,14 @@ export function useRealmNameStep() {
       : z.string(),
     /** `realm_name` for the request body, once asked. */
     body: (realmName: string) => (asked ? { realm_name: realmName } : {}),
+    /** Forgets the step when the code changes: no field, no `realm_name`. */
+    codeChanged: <Values extends RealmNameValues>(form: UseFormReturn<Values>): void => {
+      if (!asked) {
+        return;
+      }
+      setAsked(false);
+      form.resetField("realmName" as Path<Values>);
+    },
     /** Takes the problems that belong to this step; true when it took `error`. */
     handle: <Values extends RealmNameValues>(
       error: unknown,

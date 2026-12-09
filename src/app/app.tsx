@@ -1,6 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
-import i18next from "i18next";
 import { useState } from "react";
 import { AuthProvider } from "react-oidc-context";
 
@@ -9,6 +8,7 @@ import { ApiContext } from "../api/context";
 import { Toaster, createToastManager } from "../components/toaster";
 import { handleApiError } from "./api-errors";
 import type { Config } from "./config";
+import { createLeaveRealmSettings } from "./leave-realm-settings";
 import { createQueryClient } from "./query-client";
 import { createAppRouter } from "./router";
 import { createSession, returnPath } from "./session";
@@ -20,6 +20,11 @@ export function App({ config }: { config: Config }) {
     const session = createSession(config);
     const api = createApi({ baseUrl: config.apiBaseUrl, auth: session.apiAuth });
     const toasts = createToastManager();
+    const leaveRealmSettings = createLeaveRealmSettings({
+      toRealm: (realmId) =>
+        void router.navigate({ to: "/realms/$realmId", params: { realmId }, replace: true }),
+      toasts,
+    });
     // App-wide failures need the router, which needs the query client.
     const queryClient = createQueryClient({
       onApiError: (error) => {
@@ -35,10 +40,7 @@ export function App({ config }: { config: Config }) {
             void queryClient.invalidateQueries({ queryKey: ["get", "/realms"] });
             void queryClient.invalidateQueries({ queryKey: ["get", "/realms/{realm_id}"] });
           },
-          leaveRealmSettings: (realmId) => {
-            void router.navigate({ to: "/realms/$realmId", params: { realmId }, replace: true });
-            toasts.add({ title: i18next.t("realms:settings.noLongerOperator"), timeout: 8000 });
-          },
+          leaveRealmSettings,
         });
       },
     });

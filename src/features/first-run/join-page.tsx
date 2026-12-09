@@ -128,7 +128,11 @@ export function JoinPage({ invitationCode }: { invitationCode?: string | undefin
               spellCheck={false}
               aria-invalid={codeError !== undefined}
               aria-describedby={codeError === undefined ? undefined : `${codeId}-error`}
-              {...form.register("invitationCode")}
+              {...form.register("invitationCode", {
+                onChange: () => {
+                  realmName.codeChanged(form);
+                },
+              })}
             />
             {codeError !== undefined && <FieldError id={`${codeId}-error`}>{codeError}</FieldError>}
           </Field>

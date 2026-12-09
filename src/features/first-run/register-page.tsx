@@ -65,11 +65,12 @@ export function RegisterPage({
   const redeem = api.useMutation("post", "/registrations");
 
   // Redeemed: the response no longer carries the User, so `getMe` is read
-  // again; where the code leads is now the last location.
+  // again; where the code leads is now the last location. A failed read
+  // doesn't keep them here: the page they land on reads it again.
   const land = async (redemption: Redemption) => {
     const destination = landAfterRedemption(redemption);
     await Promise.all([
-      queryClient.query({ ...api.queryOptions("get", "/me"), staleTime: 0 }),
+      queryClient.query({ ...api.queryOptions("get", "/me"), staleTime: 0 }).catch(() => undefined),
       queryClient.invalidateQueries({ queryKey: ["get", "/realms"] }),
       queryClient.invalidateQueries({ queryKey: ["get", "/realms/{realm_id}/households"] }),
     ]);
@@ -133,7 +134,11 @@ export function RegisterPage({
               spellCheck={false}
               aria-invalid={codeError !== undefined}
               aria-describedby={codeError === undefined ? undefined : `${codeId}-error`}
-              {...form.register("invitationCode")}
+              {...form.register("invitationCode", {
+                onChange: () => {
+                  realmName.codeChanged(form);
+                },
+              })}
             />
             {codeError !== undefined && <FieldError id={`${codeId}-error`}>{codeError}</FieldError>}
           </Field>
