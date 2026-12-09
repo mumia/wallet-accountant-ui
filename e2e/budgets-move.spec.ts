@@ -6,7 +6,8 @@ import { expectAccessible } from "./axe";
 // month from April 2026 and Car insurance €1,200.00 a year are budgeted;
 // Housing and Transport aren't. The mock merges a moved root's Budget a
 // second after the move (ADR-0028).
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const categories = `${home}/categories`;
 
 const toasts = (page: Page) => page.getByRole("region", { name: /Notifications/ });

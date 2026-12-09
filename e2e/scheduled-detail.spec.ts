@@ -8,7 +8,8 @@ import { expectAccessible } from "./axe";
 // Nov 1, 2026, with Dec 1's bank row suggested; Phone is -€20.00 on the 22nd
 // from Dec 22; Gym was never settled; Freelance retainer ended on Jul 31 with
 // every Occurrence Skipped.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const scheduled = `${home}/scheduled`;
 const fixed = (n: number) => `0190f5f2-7c00-7000-8000-${n.toString(16).padStart(12, "0")}`;
 const ids = {

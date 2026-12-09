@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * Asks before deleting a Rule, saying past Transactions keep their
@@ -35,23 +36,27 @@ export function DeleteRuleDialog({
   rule: Rule | undefined;
   onClose: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("rules");
   const { t: tCommon } = useTranslation();
   const { api } = useApi();
   const queryClient = useQueryClient();
   const errorToast = useErrorToast();
-  const remove = api.useMutation("delete", "/households/{household_id}/rules/{rule_id}");
+  const remove = api.useMutation(
+    "delete",
+    "/realms/{realm_id}/households/{household_id}/rules/{rule_id}",
+  );
   // The last one asked about stays shown while the dialog closes.
   const [shown, setShown] = useState(rule);
   if (rule !== undefined && rule !== shown) {
     setShown(rule);
   }
 
-  const refreshList = () => refreshAfterRuleWrite(queryClient, householdId);
+  const refreshList = () => refreshAfterRuleWrite(queryClient, realmId, householdId);
 
   const confirm = (item: Rule) => {
     remove.mutate(
-      { params: { path: { household_id: householdId, rule_id: item.rule_id } } },
+      { params: { path: { realm_id: realmId, household_id: householdId, rule_id: item.rule_id } } },
       {
         onSuccess: () => {
           void refreshList();

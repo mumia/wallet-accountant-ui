@@ -26,6 +26,7 @@ import { formatMoney } from "../../lib/money";
 import { useImportedRowsById } from "./application-rows";
 import { dateTime, isSkipped, useMemberNames, useRuleLabels } from "./rule-labels";
 import { UndoRuleApplicationDialog } from "./undo-rule-application";
+import { useRealmId } from "../../lib/realm-id";
 
 const pageSize = 50;
 
@@ -60,6 +61,7 @@ function ApplicationItems({
   householdId: string;
   application: RuleApplication;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("rules");
   const { fetchClient } = useApi();
   const labels = useRuleLabels(householdId);
@@ -71,17 +73,29 @@ function ApplicationItems({
   const items = useInfiniteQuery({
     queryKey: [
       "get",
-      "/households/{household_id}/rule-applications/{rule_application_id}/items",
-      { params: { path: { household_id: householdId, rule_application_id: applicationId } } },
+      "/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/items",
+      {
+        params: {
+          path: {
+            realm_id: realmId,
+            household_id: householdId,
+            rule_application_id: applicationId,
+          },
+        },
+      },
       "pages",
     ],
     queryFn: async ({ pageParam }) =>
       unwrap(
         await fetchClient.GET(
-          "/households/{household_id}/rule-applications/{rule_application_id}/items",
+          "/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/items",
           {
             params: {
-              path: { household_id: householdId, rule_application_id: applicationId },
+              path: {
+                realm_id: realmId,
+                household_id: householdId,
+                rule_application_id: applicationId,
+              },
               query: {
                 limit: pageSize,
                 ...(pageParam === undefined ? {} : { cursor: pageParam }),
@@ -104,8 +118,8 @@ function ApplicationItems({
   return (
     <div className="mx-auto grid max-w-5xl gap-4">
       <Link
-        to="/households/$householdId/rules/applications"
-        params={{ householdId }}
+        to="/realms/$realmId/households/$householdId/rules/applications"
+        params={{ realmId, householdId }}
         className="inline-flex items-center gap-1 justify-self-start text-sm text-muted-foreground hover:text-foreground"
       >
         <ChevronLeftIcon aria-hidden="true" className="size-4" />

@@ -7,13 +7,19 @@ import { createApi } from "./client";
 
 const { fetchClient } = createApi({ baseUrl: "/api" });
 
+const realmId = "0193a0b0-0000-7000-8000-0000000000a1";
 const householdId = "0193a0b0-0000-7000-8000-000000000001";
 const accountId = "0193a0b0-0000-7000-8000-000000000002";
-const accountPath = "/households/{household_id}/accounts/{account_id}" as const;
+const accountPath = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}" as const;
 const closePath =
-  "/households/{household_id}/accounts/{account_id}/months/{booking_month}/close" as const;
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/close" as const;
 const closeParams = {
-  path: { household_id: householdId, account_id: accountId, booking_month: "2026-01" },
+  path: {
+    realm_id: realmId,
+    household_id: householdId,
+    account_id: accountId,
+    booking_month: "2026-01",
+  },
 };
 
 describe("the API client", () => {
@@ -40,7 +46,7 @@ describe("the API client", () => {
     );
 
     const { data } = await fetchClient.GET(accountPath, {
-      params: { path: { household_id: householdId, account_id: accountId } },
+      params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
     });
 
     expect(data?.balance).toEqual({ amount: "1.000000000000000001", currency: "ETH" });

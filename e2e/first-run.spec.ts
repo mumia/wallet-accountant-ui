@@ -3,15 +3,22 @@ import { expect, test, type Page } from "@playwright/test";
 import { comboboxListOpen, expectAccessible } from "./axe";
 
 // The mock API's data per tab (src/mocks/db.ts): `?mock-scenario=` starts over.
-const validCode = "WELCOME-2026";
-// An Invitation to "Beach house", a Household the mock User isn't in.
+// The Realm of every seeded scenario, and one the mock User isn't admitted to.
+const examples = "/realms/0190f5f2-7c00-7000-8000-000000000a01";
+const neighbours = "/realms/0190f5f2-7c00-7000-8000-000000000a02";
+// An Invitation to "The Neighbours" alone.
+const realmCode = "REALM-2026";
+// Invitations to "Beach house", a Household in "The Examples" the mock User isn't in.
+const welcomeCode = "WELCOME-2026";
 const beachCode = "JOIN-BEACH-2026";
 const beachHouse = "0190f5f2-7c00-7000-8000-000000000003";
 
 const codeField = (page: Page) => page.getByRole("textbox", { name: "Invitation code" });
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Display name" });
 
-test("a new User redeems an Invitation and creates their first Household", async ({ page }) => {
+test("a new User redeems a Realm Invitation and creates their first Household", async ({
+  page,
+}) => {
   await page.goto("/?mock-scenario=new-user");
 
   await expect(page).toHaveURL("/register");
@@ -22,11 +29,18 @@ test("a new User redeems an Invitation and creates their first Household", async
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expectAccessible(page);
 
-  await codeField(page).fill(validCode);
+  await codeField(page).fill(realmCode);
   await nameField(page).fill("Sam");
   await page.getByRole("button", { name: "Redeem" }).click();
 
-  await expect(page).toHaveURL("/households/new");
+  // Admitted to a Realm with no Households of theirs: they're offered to create one.
+  await expect(page).toHaveURL(neighbours);
+  await expect(page.getByRole("heading", { level: 1, name: "No Households yet" })).toBeVisible();
+  await expect(page.getByText("You have no Households in The Neighbours yet.")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("link", { name: "Create Household" }).click();
+
+  await expect(page).toHaveURL(`${neighbours}/households/new`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Create your Household" }),
   ).toBeVisible();
@@ -44,7 +58,7 @@ test("a new User redeems an Invitation and creates their first Household", async
   await expect(currency).toHaveValue("EUR — Euro");
   await page.getByRole("button", { name: "Create Household" }).click();
 
-  await expect(page).toHaveURL(/\/households\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(new RegExp(`${neighbours}/households/[0-9a-f-]{36}$`));
   await expect(page.getByRole("button", { name: /^Household/ })).toContainText("Our home");
   await expect(page.getByText("Add your first Account.")).toBeVisible();
   const home = page.url();
@@ -56,15 +70,15 @@ test("a new User redeems an Invitation and creates their first Household", async
 });
 
 test("an Invitation link prefills the code without redeeming it", async ({ page }) => {
-  await page.goto(`/register?invitation_code=${validCode}&mock-scenario=new-user`);
+  await page.goto(`/register?invitation_code=${realmCode}&mock-scenario=new-user`);
 
-  await expect(codeField(page)).toHaveValue(validCode);
-  await expect(page).toHaveURL(`/register?invitation_code=${validCode}`);
+  await expect(codeField(page)).toHaveValue(realmCode);
+  await expect(page).toHaveURL(`/register?invitation_code=${realmCode}`);
   await expectAccessible(page);
 
   await nameField(page).fill("Sam");
   await page.getByRole("button", { name: "Redeem" }).click();
-  await expect(page).toHaveURL("/households/new");
+  await expect(page).toHaveURL(neighbours);
 });
 
 test("an invalid code shows the problem and keeps the input", async ({ page }) => {
@@ -90,7 +104,7 @@ test("an invalid code shows the problem and keeps the input", async ({ page }) =
 });
 
 test("a display name must not be blank or too long", async ({ page }) => {
-  await page.goto(`/register?invitation_code=${validCode}&mock-scenario=new-user`);
+  await page.goto(`/register?invitation_code=${realmCode}&mock-scenario=new-user`);
 
   await page.getByRole("button", { name: "Redeem" }).click();
   await expect(nameField(page)).toHaveAccessibleDescription(
@@ -108,13 +122,13 @@ test("a display name must not be blank or too long", async ({ page }) => {
   await expect(nameField(page)).toHaveAccessibleDescription(
     "A display name has at most 64 characters",
   );
-  await expect(page).toHaveURL(`/register?invitation_code=${validCode}`);
+  await expect(page).toHaveURL(`/register?invitation_code=${realmCode}`);
   await expectAccessible(page);
 
   // Spaces around a name are fine.
   await nameField(page).fill("  Sam  ");
   await page.getByRole("button", { name: "Redeem" }).click();
-  await expect(page).toHaveURL("/households/new");
+  await expect(page).toHaveURL(neighbours);
 });
 
 test("someone already registered who redeems a code is sent to Join with it", async ({ page }) => {
@@ -124,27 +138,29 @@ test("someone already registered who redeems a code is sent to Join with it", as
   await nameField(page).fill("Sam");
   await page.getByRole("button", { name: "Redeem" }).click();
 
-  // The 409 `already-registered`: a User joins a Household at /join.
+  // The 409 `already-registered`: a User redeems a code at /join.
   await expect(page).toHaveURL(`/join?invitation_code=${beachCode}`);
   await expect(codeField(page)).toHaveValue(beachCode);
   await page.getByRole("button", { name: "Join" }).click();
-  await expect(page).toHaveURL(`/households/${beachHouse}`);
+  await expect(page).toHaveURL(`${examples}/households/${beachHouse}`);
 });
 
 test("someone new who redeems an Invitation to a Household lands in it", async ({ page }) => {
-  await page.goto(`/register?invitation_code=${beachCode}&mock-scenario=new-user`);
+  await page.goto(`/register?invitation_code=${welcomeCode}&mock-scenario=new-user`);
 
   await nameField(page).fill("Ana");
   await page.getByRole("button", { name: "Redeem" }).click();
 
-  // A User and a member in one step: no Create Household.
-  await expect(page).toHaveURL(`/households/${beachHouse}`);
+  // A User, admitted to its Realm and a member, in one step: no Create Household.
+  await expect(page).toHaveURL(`${examples}/households/${beachHouse}`);
   await expect(page.getByRole("button", { name: /^Household/ })).toContainText("Beach house");
 });
 
 test("Create Household checks its fields before sending", async ({ page }) => {
   await page.goto("/?mock-scenario=registered");
-  await expect(page).toHaveURL("/households/new");
+  await expect(page).toHaveURL(examples);
+  await page.getByRole("link", { name: "Create Household" }).click();
+  await expect(page).toHaveURL(`${examples}/households/new`);
 
   await page.getByRole("button", { name: "Create Household" }).click();
 
@@ -154,12 +170,12 @@ test("Create Household checks its fields before sending", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: "Base currency" })).toHaveAccessibleDescription(
     /Choose a Base currency/,
   );
-  await expect(page).toHaveURL("/households/new");
+  await expect(page).toHaveURL(`${examples}/households/new`);
   await expectAccessible(page);
 });
 
 test("leaving the Base currency list closes it and shows the page again", async ({ page }) => {
-  await page.goto("/households/new?mock-scenario=registered");
+  await page.goto(`${examples}/households/new?mock-scenario=registered`);
   const currency = page.getByRole("combobox", { name: "Base currency" });
 
   await currency.fill("j");

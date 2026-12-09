@@ -3,23 +3,32 @@ import { HttpResponse } from "msw";
 import { parseExactJson } from "../api/exact-json";
 import type { components } from "../api/schema.gen";
 import {
-  householdInvitationCodes,
+  findHousehold,
   householdMembers,
-  internalCategories,
+  isHouseholdMember,
+  isRegistered,
   mockUserId,
-  validInvitationCode,
+  withoutHousehold,
   type MockDb,
-  type MockState,
 } from "./db";
 import { badRequest, http, withExactAmounts } from "./http";
 import { withCounts } from "./months";
+import { admissionHandlers } from "./admission-handlers";
 import { accountHandlers, checkOpeningCount, openingBalanceTransaction } from "./account-handlers";
 import { budgetHandlers } from "./budget-handlers";
 import { mergedOnMove } from "./budgets";
 import { connectionHandlers } from "./connection-handlers";
 import { importedTransactionHandlers } from "./imported-transaction-handlers";
-import { invitationByCode, invitationHandlers, withRedeemed } from "./invitation-handlers";
+import { invitationHandlers } from "./invitation-handlers";
+import {
+  blankDisplayName,
+  realmGuard,
+  realmHandlers,
+  registrationRequired,
+} from "./realm-handlers";
 import { monthHandlers } from "./month-handlers";
+import { realmNotificationHandlers } from "./realm-notification-handlers";
+import { realmInvitationHandlers } from "./realm-invitation-handlers";
 import { ruleHandlers } from "./rule-handlers";
 import { scheduledHandlers } from "./scheduled-handlers";
 import { withScheduledMatch } from "./scheduled";
@@ -32,69 +41,11 @@ type Account = components["schemas"]["Account"];
 type AccountCreation = components["schemas"]["AccountCreation"];
 type Money = components["schemas"]["Money"];
 
-// The backend's problems, word for word
-// (../wallet-accountant/internal/households/adapters/http/handler.go).
-const registrationRequired: Problem = {
-  type: "/problems/registration-required",
-  title: "Registration required",
-  status: 403,
-  detail: "Redeem an Invitation to become a User.",
-};
-
 /** The mock's one User. `displayName` is absent for one who registered before v0.4.0. */
 const me = (displayName: string | undefined): components["schemas"]["Me"] => ({
   user_id: mockUserId,
-  is_instance_administrator: false,
   ...(displayName === undefined ? {} : { display_name: displayName }),
 });
-
-const blankDisplayName: Problem = {
-  type: "/problems/invalid-user",
-  title: "Invalid User",
-  status: 422,
-  detail: "The display name must not be blank.",
-};
-
-const invalidInvitation: Problem = {
-  type: "/problems/invalid-invitation",
-  title: "Invalid Invitation code",
-  status: 422,
-  detail: "The Invitation code is unknown, expired, revoked, superseded or already used.",
-};
-
-type Household = components["schemas"]["Household"];
-
-/**
- * The Household an unused Invitation code admits to, if it is one: a fixed
- * code, or the code of an open Invitation a member issued.
- */
-function invitedHousehold(state: MockState, code: string): Household | undefined {
-  return Object.hasOwn(householdInvitationCodes, code) && !state.redeemedCodes?.includes(code)
-    ? householdInvitationCodes[code as keyof typeof householdInvitationCodes]
-    : invitationByCode(state, code)?.household;
-}
-
-/** `state` with the mock User the newest member of `householdId`. */
-function withMe(state: MockState, householdId: string): MockState {
-  const others = householdMembers(state, householdId).filter(
-    ({ user_id }) => user_id !== mockUserId,
-  );
-  const me = { user_id: mockUserId, joined_at: new Date().toISOString() };
-  return { ...state, members: { ...state.members, [householdId]: [...others, me] } };
-}
-
-/** Join Household: the User becomes a member and the code is used up. */
-function joined(state: MockState, code: string, household: Household): MockState {
-  return {
-    ...withMe(withRedeemed(state, code), household.household_id),
-    households: [...state.households, household],
-    categories: {
-      ...state.categories,
-      [household.household_id]: state.categories[household.household_id] ?? internalCategories(),
-    },
-    redeemedCodes: [...(state.redeemedCodes ?? []), code],
-  };
-}
 
 const notFound: Problem = { type: "about:blank", title: "Not Found", status: 404 };
 
@@ -112,8 +63,7 @@ type CategoryNode = components["schemas"]["CategoryNode"];
 /** A Household's Categories, or undefined when the caller can't see the Household. */
 function householdCategories(db: MockDb, householdId: string): Category[] | undefined {
   const state = db.read();
-  const isMember =
-    state.registered && state.households.some(({ household_id }) => household_id === householdId);
+  const isMember = isHouseholdMember(state, householdId);
   return isMember ? (state.categories[householdId] ?? []) : undefined;
 }
 
@@ -158,8 +108,7 @@ const invalidCategory = (detail: string): Problem => ({
 /** A Household's Accounts, or undefined when the caller can't see the Household. */
 function householdAccounts(db: MockDb, householdId: string) {
   const state = db.read();
-  const isMember =
-    state.registered && state.households.some(({ household_id }) => household_id === householdId);
+  const isMember = isHouseholdMember(state, householdId);
   return isMember ? (state.accounts[householdId] ?? []) : undefined;
 }
 
@@ -175,10 +124,7 @@ function countTowardRemoval(db: MockDb, householdId: string): void {
   db.write(
     removal.remaining > 0
       ? { ...state, removal: { ...removal, remaining: removal.remaining - 1 } }
-      : {
-          ...state,
-          households: state.households.filter(({ household_id }) => household_id !== householdId),
-        },
+      : withoutHousehold(state, householdId),
   );
 }
 
@@ -202,6 +148,12 @@ export function createHandlers(db: MockDb) {
       return HttpResponse.json(problem, { status: 503 });
     }),
 
+    ...realmGuard(db),
+    ...realmHandlers(db),
+    ...realmNotificationHandlers(db),
+    ...admissionHandlers(db),
+    ...realmInvitationHandlers(db),
+
     http.get("/currencies", ({ response }) =>
       response(200).json({
         items: [
@@ -216,7 +168,7 @@ export function createHandlers(db: MockDb) {
 
     http.get("/me", ({ response }) => {
       const state = db.read();
-      return state.registered
+      return isRegistered(state)
         ? response(200).json(me(state.displayName))
         : response(403).json(registrationRequired);
     }),
@@ -228,7 +180,7 @@ export function createHandlers(db: MockDb) {
         return response.untyped(badRequest("Invalid value for: display_name."));
       }
       const state = db.read();
-      if (!state.registered) {
+      if (!isRegistered(state)) {
         return response(403).json(registrationRequired);
       }
       const displayName = display_name.trim();
@@ -239,110 +191,16 @@ export function createHandlers(db: MockDb) {
       return response(200).json(me(displayName));
     }),
 
-    http.post("/registrations", async ({ request, response }) => {
-      const { invitation_code, display_name } = await request.json();
-      // The request schema (display_name required, 1–64) is checked before
-      // anything else, as in the backend. A body from before v0.4.0 has none.
-      if (
-        typeof display_name !== "string" ||
-        display_name.length === 0 ||
-        display_name.length > 64
-      ) {
-        return response.untyped(badRequest("Invalid value for: display_name."));
-      }
-      const state = db.read();
-      if (state.registered) {
-        return response(409).json({
-          type: "/problems/already-registered",
-          title: "Already registered",
-          status: 409,
-          detail: "This identity is already a User.",
-        });
-      }
-      const displayName = display_name.trim();
-      if (displayName === "") {
-        return response(422).json(blankDisplayName);
-      }
-      // An Invitation to a Household makes the new User a member of it too.
-      const household = invitedHousehold(state, invitation_code);
-      if (household !== undefined) {
-        db.write(joined({ ...state, registered: true, displayName }, invitation_code, household));
-        return response(201).json(me(displayName));
-      }
-      if (invitation_code !== validInvitationCode) {
-        return response(422).json(invalidInvitation);
-      }
-      db.write({ ...state, registered: true, displayName });
-      return response(201).json(me(displayName));
-    }),
-
-    http.post("/memberships", async ({ request, response }) => {
-      const state = db.read();
-      if (!state.registered) {
-        return response(403).json(registrationRequired);
-      }
-      const { invitation_code } = await request.json();
-      const household = invitedHousehold(state, invitation_code);
-      if (household === undefined) {
-        return response(422).json(invalidInvitation);
-      }
-      if (state.households.some(({ household_id }) => household_id === household.household_id)) {
-        return response(409).json({
-          type: "/problems/already-a-member",
-          title: "Already a member",
-          status: 409,
-          detail:
-            "You are already a member of this Household. The Invitation code is still unused.",
-        });
-      }
-      db.write(joined(state, invitation_code, household));
-      return response(201).json(household);
-    }),
-
-    http.get("/households", ({ response }) => {
-      const state = db.read();
-      return state.registered
-        ? response(200).json({ items: state.households })
-        : response(403).json(registrationRequired);
-    }),
-
-    http.post("/households", async ({ request, response }) => {
-      const state = db.read();
-      if (!state.registered) {
-        return response(403).json(registrationRequired);
-      }
-      const { name, base_currency } = await request.json();
-      if (name.trim() === "") {
-        return response(422).json({
-          type: "/problems/invalid-household",
-          title: "Invalid Household",
-          status: 422,
-          detail: "The name must not be blank.",
-        });
-      }
-      const household = { household_id: crypto.randomUUID(), name, base_currency };
-      db.write({
-        ...withMe(state, household.household_id),
-        households: [...state.households, household],
-        categories: { ...state.categories, [household.household_id]: internalCategories() },
-      });
-      return response(201).json(household);
-    }),
-
-    http.get("/households/{household_id}", ({ params, response }) => {
+    http.get("/realms/{realm_id}/households/{household_id}", ({ params, response }) => {
       countTowardRemoval(db, params.household_id);
       const state = db.read();
-      const household = state.registered
-        ? state.households.find(({ household_id }) => household_id === params.household_id)
-        : undefined;
+      const household = findHousehold(state, params.household_id);
       return household === undefined ? response(404).json(notFound) : response(200).json(household);
     }),
 
-    http.get("/households/{household_id}/members", ({ params, response }) => {
+    http.get("/realms/{realm_id}/households/{household_id}/members", ({ params, response }) => {
       const state = db.read();
-      const isMember =
-        state.registered &&
-        state.households.some(({ household_id }) => household_id === params.household_id);
+      const isMember = isHouseholdMember(state, params.household_id);
       if (!isMember) {
         return response(404).json(notFound);
       }
@@ -355,105 +213,106 @@ export function createHandlers(db: MockDb) {
       return response(200).json({ items });
     }),
 
-    http.delete("/households/{household_id}/members/{user_id}", ({ params, response }) => {
-      const { household_id: householdId, user_id: userId } = params;
-      let state = db.read();
-      const isMember =
-        state.registered &&
-        state.households.some(({ household_id }) => household_id === householdId);
-      if (!isMember) {
-        return response(404).json(notFound);
-      }
-      if (state.othersLeave === true) {
-        state = {
-          ...state,
-          othersLeave: false,
-          members: {
-            ...state.members,
-            [householdId]: householdMembers(state, householdId).filter(
-              ({ user_id }) => user_id === mockUserId,
-            ),
-          },
-        };
-        db.write(state);
-      }
-      const members = householdMembers(state, householdId);
-      if (!members.some(({ user_id }) => user_id === userId)) {
-        return response(404).json(notFound);
-      }
-      if (members.length === 1) {
-        return response(409).json(lastMember);
-      }
-      const remaining = members.filter(({ user_id }) => user_id !== userId);
-      db.write({
-        ...state,
-        members: { ...state.members, [householdId]: remaining },
+    http.delete(
+      "/realms/{realm_id}/households/{household_id}/members/{user_id}",
+      ({ params, response }) => {
+        const { household_id: householdId, user_id: userId } = params;
+        let state = db.read();
+        const isMember = isHouseholdMember(state, householdId);
+        if (!isMember) {
+          return response(404).json(notFound);
+        }
+        if (state.othersLeave === true) {
+          state = {
+            ...state,
+            othersLeave: false,
+            members: {
+              ...state.members,
+              [householdId]: householdMembers(state, householdId).filter(
+                ({ user_id }) => user_id === mockUserId,
+              ),
+            },
+          };
+          db.write(state);
+        }
+        const members = householdMembers(state, householdId);
+        if (!members.some(({ user_id }) => user_id === userId)) {
+          return response(404).json(notFound);
+        }
+        if (members.length === 1) {
+          return response(409).json(lastMember);
+        }
+        const remaining = members.filter(({ user_id }) => user_id !== userId);
+        const next = { ...state, members: { ...state.members, [householdId]: remaining } };
         // Leaving takes the Household off the User's list.
-        households:
-          userId === mockUserId
-            ? state.households.filter(({ household_id }) => household_id !== householdId)
-            : state.households,
-      });
-      return response(204).empty();
-    }),
+        db.write(userId === mockUserId ? withoutHousehold(next, householdId) : next);
+        return response(204).empty();
+      },
+    ),
 
-    http.get("/households/{household_id}/accounts", async ({ params, response }) => {
-      const accounts = householdAccounts(db, params.household_id);
-      return accounts === undefined
-        ? response(404).json(notFound)
-        : response.untyped(
-            await withExactAmounts(
-              response(200).json({ items: accounts.map((item) => withCounts(db.read(), item)) }),
-            ),
-          );
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/accounts",
+      async ({ params, response }) => {
+        const accounts = householdAccounts(db, params.household_id);
+        return accounts === undefined
+          ? response(404).json(notFound)
+          : response.untyped(
+              await withExactAmounts(
+                response(200).json({ items: accounts.map((item) => withCounts(db.read(), item)) }),
+              ),
+            );
+      },
+    ),
 
-    http.get("/households/{household_id}/categories", ({ params, response }) => {
+    http.get("/realms/{realm_id}/households/{household_id}/categories", ({ params, response }) => {
       const categories = householdCategories(db, params.household_id);
       return categories === undefined
         ? response(404).json(notFound)
         : response(200).json({ items: categoryTree(categories) });
     }),
 
-    http.post("/households/{household_id}/categories", async ({ params, request, response }) => {
-      const categories = householdCategories(db, params.household_id);
-      if (categories === undefined) {
-        return response(404).json(notFound);
-      }
-      const { name, kind, parent_id } = await request.json();
-      const parent = categories.find(({ category_id }) => category_id === parent_id);
-      if (parent_id !== undefined && parent === undefined) {
-        return response(422).json(invalidCategory("The parent Category doesn't exist."));
-      }
-      if (parent?.kind === "INTERNAL" || kind === "INTERNAL") {
-        return response(422).json(internalCategory);
-      }
-      if (name.trim() === "") {
-        return response(422).json(invalidCategory("The name must not be blank."));
-      }
-      const categoryKind = parent?.kind ?? kind;
-      if (categoryKind === undefined) {
-        return response(422).json(invalidCategory("A root Category needs a kind."));
-      }
-      if (categories.some((c) => c.parent_id === parent_id && sameName(c.name, name))) {
-        return response(409).json(categoryNameTaken);
-      }
-      const category: Category = {
-        category_id: crypto.randomUUID(),
-        name: name.trim(),
-        kind: categoryKind,
-        ...(parent_id === undefined ? {} : { parent_id }),
-      };
-      const state = db.read();
-      db.write({
-        ...state,
-        categories: { ...state.categories, [params.household_id]: [...categories, category] },
-      });
-      return response(201).json(category);
-    }),
+    http.post(
+      "/realms/{realm_id}/households/{household_id}/categories",
+      async ({ params, request, response }) => {
+        const categories = householdCategories(db, params.household_id);
+        if (categories === undefined) {
+          return response(404).json(notFound);
+        }
+        const { name, kind, parent_id } = await request.json();
+        const parent = categories.find(({ category_id }) => category_id === parent_id);
+        if (parent_id !== undefined && parent === undefined) {
+          return response(422).json(invalidCategory("The parent Category doesn't exist."));
+        }
+        if (parent?.kind === "INTERNAL" || kind === "INTERNAL") {
+          return response(422).json(internalCategory);
+        }
+        if (name.trim() === "") {
+          return response(422).json(invalidCategory("The name must not be blank."));
+        }
+        const categoryKind = parent?.kind ?? kind;
+        if (categoryKind === undefined) {
+          return response(422).json(invalidCategory("A root Category needs a kind."));
+        }
+        if (categories.some((c) => c.parent_id === parent_id && sameName(c.name, name))) {
+          return response(409).json(categoryNameTaken);
+        }
+        const category: Category = {
+          category_id: crypto.randomUUID(),
+          name: name.trim(),
+          kind: categoryKind,
+          ...(parent_id === undefined ? {} : { parent_id }),
+        };
+        const state = db.read();
+        db.write({
+          ...state,
+          categories: { ...state.categories, [params.household_id]: [...categories, category] },
+        });
+        return response(201).json(category);
+      },
+    ),
 
     http.patch(
-      "/households/{household_id}/categories/{category_id}",
+      "/realms/{realm_id}/households/{household_id}/categories/{category_id}",
       async ({ params, request, response }) => {
         const categories = householdCategories(db, params.household_id);
         const category = categories?.find(({ category_id }) => category_id === params.category_id);
@@ -543,7 +402,7 @@ export function createHandlers(db: MockDb) {
     ),
 
     http.get(
-      "/households/{household_id}/accounts/{account_id}/transactions",
+      "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions",
       async ({ params, query, response }) => {
         const account = householdAccounts(db, params.household_id)?.find(
           ({ account_id }) => account_id === params.account_id,
@@ -585,66 +444,69 @@ export function createHandlers(db: MockDb) {
       },
     ),
 
-    http.post("/households/{household_id}/accounts", async ({ params, request, response }) => {
-      const accounts = householdAccounts(db, params.household_id);
-      if (accounts === undefined) {
-        return response(404).json(notFound);
-      }
-      // The counts are exact JSON numbers: read them as text, never as JS numbers.
-      const body = parseExactJson(await new Response(request.body).text()) as AccountCreation;
-      const { name, kind, currency, start_date } = body;
-      const invalid = (detail: string) =>
-        response(422).json({
-          type: "/problems/invalid-account",
-          title: "Invalid Account",
-          status: 422,
-          detail,
-        });
-      if (name.trim() === "") {
-        return invalid("The name must not be blank.");
-      }
-      const cash = kind === "CASH";
-      const { opening_count: count, opening_count_confirmation: again } = body;
-      if (!cash && (count !== undefined || again !== undefined)) {
-        return invalid(
-          "Only a cash Account takes an Opening count: a statement Account's first Statement import works out its Opening balance.",
-        );
-      }
-      let opening: Money | undefined;
-      if (cash) {
-        const checked = checkOpeningCount(currency, count, again);
-        if ("problem" in checked) {
-          return response(422).json(checked.problem);
+    http.post(
+      "/realms/{realm_id}/households/{household_id}/accounts",
+      async ({ params, request, response }) => {
+        const accounts = householdAccounts(db, params.household_id);
+        if (accounts === undefined) {
+          return response(404).json(notFound);
         }
-        opening = checked.count;
-      }
-      const account: Account = {
-        account_id: crypto.randomUUID(),
-        name,
-        kind,
-        currency,
-        start_date,
-        // A cash Account's Opening balance comes from its count, at once.
-        awaiting_first_statement_import: !cash,
-        ...(opening === undefined ? {} : { balance: opening }),
-        open_month: start_date.slice(0, 7),
-        pending: 0,
-        suspected_duplicates: 0,
-      };
-      const state = db.read();
-      const recorded =
-        opening === undefined
-          ? undefined
-          : openingBalanceTransaction(state, params.household_id, start_date, opening);
-      db.write({
-        ...state,
-        accounts: { ...state.accounts, [params.household_id]: [...accounts, account] },
-        ...(recorded === undefined
-          ? {}
-          : { transactions: { ...state.transactions, [account.account_id]: [recorded] } }),
-      });
-      return response.untyped(await withExactAmounts(response(201).json(account)));
-    }),
+        // The counts are exact JSON numbers: read them as text, never as JS numbers.
+        const body = parseExactJson(await new Response(request.body).text()) as AccountCreation;
+        const { name, kind, currency, start_date } = body;
+        const invalid = (detail: string) =>
+          response(422).json({
+            type: "/problems/invalid-account",
+            title: "Invalid Account",
+            status: 422,
+            detail,
+          });
+        if (name.trim() === "") {
+          return invalid("The name must not be blank.");
+        }
+        const cash = kind === "CASH";
+        const { opening_count: count, opening_count_confirmation: again } = body;
+        if (!cash && (count !== undefined || again !== undefined)) {
+          return invalid(
+            "Only a cash Account takes an Opening count: a statement Account's first Statement import works out its Opening balance.",
+          );
+        }
+        let opening: Money | undefined;
+        if (cash) {
+          const checked = checkOpeningCount(currency, count, again);
+          if ("problem" in checked) {
+            return response(422).json(checked.problem);
+          }
+          opening = checked.count;
+        }
+        const account: Account = {
+          account_id: crypto.randomUUID(),
+          name,
+          kind,
+          currency,
+          start_date,
+          // A cash Account's Opening balance comes from its count, at once.
+          awaiting_first_statement_import: !cash,
+          ...(opening === undefined ? {} : { balance: opening }),
+          open_month: start_date.slice(0, 7),
+          pending: 0,
+          suspected_duplicates: 0,
+        };
+        const state = db.read();
+        const recorded =
+          opening === undefined
+            ? undefined
+            : openingBalanceTransaction(state, params.household_id, start_date, opening);
+        db.write({
+          ...state,
+          accounts: { ...state.accounts, [params.household_id]: [...accounts, account] },
+          ...(recorded === undefined
+            ? {}
+            : { transactions: { ...state.transactions, [account.account_id]: [recorded] } }),
+        });
+        return response.untyped(await withExactAmounts(response(201).json(account)));
+      },
+    ),
 
     ...invitationHandlers(db),
     ...connectionHandlers(db),
@@ -659,7 +521,7 @@ export function createHandlers(db: MockDb) {
     ...scheduledHandlers(db),
 
     http.patch(
-      "/households/{household_id}/accounts/{account_id}",
+      "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
       async ({ params, request, response }) => {
         const accounts = householdAccounts(db, params.household_id);
         const account = accounts?.find(({ account_id }) => account_id === params.account_id);
@@ -696,15 +558,18 @@ export function createHandlers(db: MockDb) {
       },
     ),
 
-    http.get("/households/{household_id}/accounts/{account_id}", async ({ params, response }) => {
-      const account = householdAccounts(db, params.household_id)?.find(
-        ({ account_id }) => account_id === params.account_id,
-      );
-      return account === undefined
-        ? response(404).json(notFound)
-        : response.untyped(
-            await withExactAmounts(response(200).json(withCounts(db.read(), account))),
-          );
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+      async ({ params, response }) => {
+        const account = householdAccounts(db, params.household_id)?.find(
+          ({ account_id }) => account_id === params.account_id,
+        );
+        return account === undefined
+          ? response(404).json(notFound)
+          : response.untyped(
+              await withExactAmounts(response(200).json(withCounts(db.read(), account))),
+            );
+      },
+    ),
   ];
 }

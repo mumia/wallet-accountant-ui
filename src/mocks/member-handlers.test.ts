@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { components } from "../api/schema.gen";
 import { mockDb } from "../test/server";
-import { invitingHousehold, mockUserId, seededHousehold, withMember } from "./db";
+import { invitingHousehold, mockUserId, seededHousehold, withMember, seededRealm } from "./db";
 
 const api = "http://localhost/api";
 
@@ -20,7 +20,10 @@ async function call(method: string, path: string, body?: unknown) {
 }
 
 async function listMembers(householdId: string) {
-  const { status, body } = await call("GET", `/households/${householdId}/members`);
+  const { status, body } = await call(
+    "GET",
+    `/realms/${seededRealm.id}/households/${householdId}/members`,
+  );
   return { status, body: body as MemberList };
 }
 
@@ -46,13 +49,16 @@ describe("GET …/members", () => {
   });
 
   it("makes the mock User the newest member of a Household they join or create", async () => {
-    await call("POST", "/memberships", { invitation_code: "JOIN-BEACH-2026" });
+    await call("POST", "/redemptions", { invitation_code: "JOIN-BEACH-2026" });
     const joined = await listMembers(invitingHousehold.household_id);
     expect(joined.body).toMatchObject({
       items: [{ display_name: "Rui" }, { user_id: mockUserId, display_name: "Sam" }],
     });
 
-    const created = await call("POST", "/households", { name: "Flat", base_currency: "EUR" });
+    const created = await call("POST", `/realms/${seededRealm.id}/households`, {
+      name: "Flat",
+      base_currency: "EUR",
+    });
     expect((await listMembers((created.body as Household).household_id)).body).toMatchObject({
       items: [{ user_id: mockUserId }],
     });
@@ -66,7 +72,9 @@ describe("GET …/members", () => {
 describe("DELETE …/members/{user_id}", () => {
   const home = seededHousehold.household_id;
   const remove = (householdId: string, userId: string) =>
-    fetch(`${api}/households/${householdId}/members/${userId}`, { method: "DELETE" });
+    fetch(`${api}/realms/${seededRealm.id}/households/${householdId}/members/${userId}`, {
+      method: "DELETE",
+    });
   const secondMember = async () => (await listMembers(home)).body.items[1]?.user_id ?? "";
 
   it("removes another member", async () => {
@@ -82,7 +90,7 @@ describe("DELETE …/members/{user_id}", () => {
     mockDb.write(withMember(mockDb.read(), "Ana"));
 
     expect((await remove(home, mockUserId)).status).toBe(204);
-    const { body } = await call("GET", "/households");
+    const { body } = await call("GET", `/realms/${seededRealm.id}/households`);
     expect((body as { items: Household[] }).items.map(({ name }) => name)).toEqual(["Cabin"]);
     expect((await listMembers(home)).status).toBe(404);
   });

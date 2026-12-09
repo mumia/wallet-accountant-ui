@@ -8,7 +8,8 @@ import { expectAccessible } from "./axe";
 // 3,000.00 (Rent's and Gym's are suggested, so they don't count), and
 // Savings' 1,802.10: the total is lowest today, at 6,036.60. Main has 9
 // pending rows and Savings 2; Credit card awaits its first import.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const forecast = `${home}/scheduled?tab=forecast`;
 
 const table = (page: Page) => page.getByRole("table", { name: "Forecast by Account" });

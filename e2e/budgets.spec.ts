@@ -6,7 +6,8 @@ import { expectAccessible } from "./axe";
 // Salary €3,200.00 a month from January 2026; Food €1,000.00 a month from
 // January 2026, €1,100.00 from April and €1,500.00 for December 2026; Car
 // insurance €1,200.00 a year from January 2026. Housing and Transport have none.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const budgets = `${home}/budgets`;
 const plansTab = `${budgets}?tab=plans`;
 
@@ -257,7 +258,9 @@ test("ends a Budget from a month on, keeping its past", async ({ page }) => {
 });
 
 test("a Household with no Budgets says what a Budget is", async ({ page }) => {
-  await page.goto("/households/0190f5f2-7c00-7000-8000-000000000002/budgets?tab=plans");
+  await page.goto(
+    "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000002/budgets?tab=plans",
+  );
 
   await expect(
     page.getByText(

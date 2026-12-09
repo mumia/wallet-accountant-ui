@@ -9,7 +9,7 @@ import { lastWrite, recordRuleWrites, writesOf } from "./rule-writes";
 // 2026-11-17 is pending. `?mock-history=60` adds 60 more Albert Heijn rows in
 // Groceries.
 const homeId = "0190f5f2-7c00-7000-8000-000000000001";
-const home = `/households/${homeId}`;
+const home = `/realms/0190f5f2-7c00-7000-8000-000000000a01/households/${homeId}`;
 /** Main's pending Jumbo, −12.35. */
 const pendingJumbo = "0190f5f2-7c00-7000-8000-000000000505";
 
@@ -156,17 +156,24 @@ test("a stale preview previews again with a notice, and saves nothing until conf
         name: string;
         children?: Node[];
       }
-      const { items } = (await (await fetch(`/api/households/${household}/categories`)).json()) as {
+      const { items } = (await (
+        await fetch(
+          `/api/realms/0190f5f2-7c00-7000-8000-000000000a01/households/${household}/categories`,
+        )
+      ).json()) as {
         items: Node[];
       };
       const groceries = items
         .flatMap((node) => [node, ...(node.children ?? [])])
         .find(({ name }) => name === "Groceries");
-      await fetch(`/api/households/${household}/imported-transactions/${row}/accept`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ category_id: groceries?.category_id }),
-      });
+      await fetch(
+        `/api/realms/0190f5f2-7c00-7000-8000-000000000a01/households/${household}/imported-transactions/${row}/accept`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+          body: JSON.stringify({ category_id: groceries?.category_id }),
+        },
+      );
     },
     { household: homeId, row: pendingJumbo },
   );

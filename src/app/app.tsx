@@ -5,8 +5,10 @@ import { AuthProvider } from "react-oidc-context";
 
 import { createApi } from "../api/client";
 import { ApiContext } from "../api/context";
-import { Toaster } from "../components/toaster";
+import { Toaster, createToastManager } from "../components/toaster";
+import { handleApiError } from "./api-errors";
 import type { Config } from "./config";
+import { createLeaveRealmSettings } from "./leave-realm-settings";
 import { createQueryClient } from "./query-client";
 import { createAppRouter } from "./router";
 import { createSession, returnPath } from "./session";
@@ -17,13 +19,33 @@ export function App({ config }: { config: Config }) {
   const [wiring] = useState(() => {
     const session = createSession(config);
     const api = createApi({ baseUrl: config.apiBaseUrl, auth: session.apiAuth });
-    const queryClient = createQueryClient();
-    return {
-      session,
-      api,
-      queryClient,
-      router: createAppRouter({ api: api.api, fetchClient: api.fetchClient, queryClient }),
-    };
+    const toasts = createToastManager();
+    const leaveRealmSettings = createLeaveRealmSettings({
+      toRealm: (realmId) =>
+        void router.navigate({ to: "/realms/$realmId", params: { realmId }, replace: true }),
+      toasts,
+    });
+    // App-wide failures need the router, which needs the query client.
+    const queryClient = createQueryClient({
+      onApiError: (error) => {
+        handleApiError(error, {
+          pathname: () => router.latestLocation.pathname,
+          toRegister: () =>
+            void router.navigate({
+              to: "/register",
+              search: { reason: "no-admission" },
+              replace: true,
+            }),
+          refreshRealms: () => {
+            void queryClient.invalidateQueries({ queryKey: ["get", "/realms"] });
+            void queryClient.invalidateQueries({ queryKey: ["get", "/realms/{realm_id}"] });
+          },
+          leaveRealmSettings,
+        });
+      },
+    });
+    const router = createAppRouter({ api: api.api, fetchClient: api.fetchClient, queryClient });
+    return { session, api, queryClient, router, toasts };
   });
 
   return (
@@ -37,7 +59,7 @@ export function App({ config }: { config: Config }) {
       <SignInGate>
         <ApiContext value={wiring.api}>
           <QueryClientProvider client={wiring.queryClient}>
-            <Toaster>
+            <Toaster manager={wiring.toasts}>
               <RouterProvider router={wiring.router} />
             </Toaster>
           </QueryClientProvider>

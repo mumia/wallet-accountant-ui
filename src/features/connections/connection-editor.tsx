@@ -62,6 +62,7 @@ import { choiceValues, useChoiceLabel } from "./choice-labels";
 import { useSaveConnection, useTestMapping, type CsvMappingTest } from "./connection-query";
 import { MappingTest } from "./mapping-test";
 import { SampleTable } from "./sample-table";
+import { useRealmId } from "../../lib/realm-id";
 
 /** The editor's fields that make the mapping, as opposed to the name. */
 const mappingFields = [
@@ -108,19 +109,20 @@ export function ConnectionEditor({
   connectionId: string | undefined;
   from: EditorFrom | undefined;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("connections");
   const { api } = useApi();
   const navigate = useNavigate();
   const choiceLabel = useChoiceLabel();
   const id = useId();
   const fieldId = (name: string) => `${id}-${name}`;
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
 
   // The route's loader has fetched them.
   const { data: connectionList } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}/connections",
-    { params: { path: { household_id: householdId, account_id: accountId } } },
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections",
+    { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
   );
   const existing = connectionList.items.find(
     (connection) => connection.connection_id === connectionId,
@@ -182,14 +184,20 @@ export function ConnectionEditor({
     if (from === "statement-import") {
       const id = saved?.connection_id ?? existing?.connection_id;
       await navigate({
-        to: "/households/$householdId/accounts/$accountId/statement-imports/new",
+        to: "/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new",
         params,
         search: id === undefined ? {} : { connection_id: id },
       });
     } else if (from === "getting-started") {
-      await navigate({ to: "/households/$householdId/accounts/$accountId", params });
+      await navigate({
+        to: "/realms/$realmId/households/$householdId/accounts/$accountId",
+        params,
+      });
     } else {
-      await navigate({ to: "/households/$householdId/accounts/$accountId/connections", params });
+      await navigate({
+        to: "/realms/$realmId/households/$householdId/accounts/$accountId/connections",
+        params,
+      });
     }
   };
 
@@ -662,13 +670,18 @@ function FutureImportsNote({
   accountId: string;
   connectionId: string;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("connections");
   const { api } = useApi();
   // The route's loader has fetched it.
   const { data: imports } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/connections/{connection_id}/statement-imports",
-    { params: { path: { household_id: householdId, connection_id: connectionId } } },
+    "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports",
+    {
+      params: {
+        path: { realm_id: realmId, household_id: householdId, connection_id: connectionId },
+      },
+    },
   );
   if (imports.items.length === 0) {
     return null;
@@ -679,8 +692,8 @@ function FutureImportsNote({
       <AlertDescription className="grid gap-1">
         <p>{t("editor.futureOnly")}</p>
         <Link
-          to="/households/$householdId/accounts/$accountId/statement-imports"
-          params={{ householdId, accountId }}
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports"
+          params={{ realmId, householdId, accountId }}
           className="font-medium text-foreground underline underline-offset-4"
         >
           {t("editor.statementImports")}

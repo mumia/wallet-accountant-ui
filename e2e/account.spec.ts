@@ -3,8 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { comboboxListOpen, expectAccessible } from "./axe";
 
 // The default mock scenario (src/mocks/db.ts).
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
-const cabin = "/households/0190f5f2-7c00-7000-8000-000000000002";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
+const cabin =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000002";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 const creditCard = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000102`;
 const connectionId = "0190f5f2-7c00-7000-8000-000000000201";

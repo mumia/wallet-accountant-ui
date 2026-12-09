@@ -14,6 +14,7 @@ import { createApi } from "../../api/client";
 import { ApiContext } from "../../api/context";
 import { initI18n } from "../../app/i18n";
 import { Toaster } from "../../components/toaster";
+import { RealmIdProvider } from "../../lib/realm-id";
 import { categoryTree } from "../../test/categories";
 import { rowActions, TransactionsTable } from "./transactions-table";
 import type { AccountTransaction } from "./transactions-query";
@@ -59,7 +60,9 @@ function renderTable() {
     <ApiContext value={createApi({ baseUrl: "/api" })}>
       <QueryClientProvider client={new QueryClient()}>
         <Toaster>
-          <RouterProvider router={router} />
+          <RealmIdProvider value="realm-1">
+            <RouterProvider router={router} />
+          </RealmIdProvider>
         </Toaster>
       </QueryClientProvider>
     </ApiContext>,

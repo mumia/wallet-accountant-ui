@@ -6,17 +6,30 @@
     "codeRequired": "Type the Invitation code you were given",
     "codeTooLong": "An Invitation code has at most 256 characters",
     "redeem": "Redeem",
-    "redeeming": "Redeeming…"
+    "redeeming": "Redeeming…",
+    "noAdmission": "You're no longer admitted to any Realm. Redeem a new Invitation to get back in."
   },
   "createHousehold": {
     "title": "Create your Household",
     "welcome": "Welcome to Wallet Accountant. A Household holds the Accounts and Categories you track, shared with everyone in it."
+  },
+  "emptyRealm": {
+    "title": "No Households yet",
+    "description": "You have no Households in {{realm}} yet. A Household holds the Accounts and Categories you track, shared with everyone in it.",
+    "create": "Create Household"
   },
   "join": {
     "title": "Join a Household",
     "signedInAs": "You're signed in as {{identity}}. Someone has invited you to join their Household.",
     "join": "Join",
     "joining": "Joining…",
-    "yourHouseholds": "Go to your Households"
+    "yourHouseholds": "Go to your Households",
+    "yourRealms": "Go to your Realms"
+  },
+  "realmName": {
+    "label": "Name your Realm",
+    "explanation": "You're the first to join this Realm. Give it a name everyone in it will see.",
+    "required": "Give the Realm a name",
+    "tooLong": "A Realm's name has at most 200 characters"
   }
 }

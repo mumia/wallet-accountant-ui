@@ -6,7 +6,13 @@
 // and UnmatchTransferLegs; adapters/http/cash.go, transferDetails;
 // adapters/http/transactions.go).
 import type { components } from "../api/schema.gen";
-import { mockUserId, type MockDb, type MockState, type StoredTransaction } from "./db";
+import {
+  isHouseholdMember,
+  mockUserId,
+  type MockDb,
+  type MockState,
+  type StoredTransaction,
+} from "./db";
 import { badRequest, http } from "./http";
 import { findTransaction } from "./transaction-handlers";
 
@@ -240,70 +246,78 @@ export function unmatchLegs(
   };
 }
 
-const isMember = (state: MockState, householdId: string) =>
-  state.registered && state.households.some(({ household_id }) => household_id === householdId);
+const isMember = (state: MockState, householdId: string) => isHouseholdMember(state, householdId);
 
 export function matchHandlers(db: MockDb) {
   return [
     // A removed Match (Unmatched, or a leg reversed), or another Household's, is 404.
-    http.get("/households/{household_id}/matches/{match_id}", ({ params, response }) => {
-      const state = db.read();
-      const found = isMember(state, params.household_id)
-        ? matchOf(state, params.household_id, params.match_id)
-        : undefined;
-      return found === undefined
-        ? response.untyped(Response.json(notFound, { status: 404 }))
-        : response(200).json(found);
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/matches/{match_id}",
+      ({ params, response }) => {
+        const state = db.read();
+        const found = isMember(state, params.household_id)
+          ? matchOf(state, params.household_id, params.match_id)
+          : undefined;
+        return found === undefined
+          ? response.untyped(Response.json(notFound, { status: 404 }))
+          : response(200).json(found);
+      },
+    ),
 
     // Unmatching: 204, 404 for a Match unknown or already removed, 409 for an inseparable one.
-    http.delete("/households/{household_id}/matches/{match_id}", ({ params, response }) => {
-      const state = db.read();
-      const unmatched = isMember(state, params.household_id)
-        ? unmatchLegs(state, params.household_id, params.match_id)
-        : "notFound";
-      if (unmatched === "notFound") {
-        return response.untyped(Response.json(notFound, { status: 404 }));
-      }
-      if (unmatched === "inseparable") {
-        return response.untyped(Response.json(matchInseparable, { status: 409 }));
-      }
-      db.write(unmatched.state);
-      return response(204).empty();
-    }),
+    http.delete(
+      "/realms/{realm_id}/households/{household_id}/matches/{match_id}",
+      ({ params, response }) => {
+        const state = db.read();
+        const unmatched = isMember(state, params.household_id)
+          ? unmatchLegs(state, params.household_id, params.match_id)
+          : "notFound";
+        if (unmatched === "notFound") {
+          return response.untyped(Response.json(notFound, { status: 404 }));
+        }
+        if (unmatched === "inseparable") {
+          return response.untyped(Response.json(matchInseparable, { status: 409 }));
+        }
+        db.write(unmatched.state);
+        return response(204).empty();
+      },
+    ),
 
-    http.post("/households/{household_id}/matches", async ({ params, request, response }) => {
-      const state = db.read();
-      if (!isMember(state, params.household_id)) {
-        return response.untyped(Response.json(notFound, { status: 404 }));
-      }
-      const { transaction_ids: ids } = (await request.json()) as { transaction_ids?: unknown };
-      if (
-        !Array.isArray(ids) ||
-        ids.length !== 2 ||
-        !ids.every((id): id is string => typeof id === "string")
-      ) {
-        return response.untyped(badRequest("transaction_ids must hold exactly two IDs."));
-      }
-      const [first = "", second = ""] = ids;
-      const matched = matchLegs(
-        state,
-        params.household_id,
-        [first, second],
-        new Date().toISOString(),
-      );
-      if ("problem" in matched) {
-        return response(422).json(matched.problem);
-      }
-      if ("existing" in matched) {
-        return response(200).json(matched.existing);
-      }
-      db.write(matched.state);
-      return response(201).json(matched.created, {
-        headers: {
-          Location: `/households/${params.household_id}/matches/${matched.created.match_id}`,
-        },
-      });
-    }),
+    http.post(
+      "/realms/{realm_id}/households/{household_id}/matches",
+      async ({ params, request, response }) => {
+        const state = db.read();
+        if (!isMember(state, params.household_id)) {
+          return response.untyped(Response.json(notFound, { status: 404 }));
+        }
+        const { transaction_ids: ids } = (await request.json()) as { transaction_ids?: unknown };
+        if (
+          !Array.isArray(ids) ||
+          ids.length !== 2 ||
+          !ids.every((id): id is string => typeof id === "string")
+        ) {
+          return response.untyped(badRequest("transaction_ids must hold exactly two IDs."));
+        }
+        const [first = "", second = ""] = ids;
+        const matched = matchLegs(
+          state,
+          params.household_id,
+          [first, second],
+          new Date().toISOString(),
+        );
+        if ("problem" in matched) {
+          return response(422).json(matched.problem);
+        }
+        if ("existing" in matched) {
+          return response(200).json(matched.existing);
+        }
+        db.write(matched.state);
+        return response(201).json(matched.created, {
+          headers: {
+            Location: `/realms/${params.realm_id}/households/${params.household_id}/matches/${matched.created.match_id}`,
+          },
+        });
+      },
+    ),
   ];
 }

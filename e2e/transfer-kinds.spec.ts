@@ -7,7 +7,8 @@ import { comboboxListOpen, expectAccessible } from "./axe";
 // statement brings one pending row, Repayment (−€18.00, Nov 19, 2026).
 // Loans and crypto wallets take no part in Transfers (statement-transfers
 // spec, "Which Accounts take part in Transfers").
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const repayment = "Nov 19, 2026, Repayment, -€18.00";
 
 /** The mapping the mock seeds for its Connections (`mockCsvMapping`). */

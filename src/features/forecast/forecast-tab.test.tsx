@@ -14,12 +14,14 @@ import { createApi } from "../../api/client";
 import { ApiContext } from "../../api/context";
 import type { components, Decimal } from "../../api/schema.gen";
 import { initI18n } from "../../app/i18n";
+import { RealmIdProvider } from "../../lib/realm-id";
 import type { Forecast, ForecastPoint } from "./forecast-model";
 import { forecastQuery } from "./forecast-query";
 import { ForecastTab } from "./forecast-tab";
 
 type Account = components["schemas"]["Account"];
 
+const realm = "realm-1";
 const household = "household-1";
 const ids = { main: "main", card: "card", dollars: "dollars" };
 
@@ -91,16 +93,20 @@ const account = (account_id: string, name: string, currency = "EUR"): Account =>
 
 function Tab() {
   const [accountId, setAccountId] = useState<string>();
-  return <ForecastTab householdId={household} accountId={accountId} onAccount={setAccountId} />;
+  return (
+    <RealmIdProvider value={realm}>
+      <ForecastTab householdId={household} accountId={accountId} onAccount={setAccountId} />
+    </RealmIdProvider>
+  );
 }
 
 function renderTab() {
   const api = createApi({ baseUrl: "/api" });
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-  queryClient.setQueryData(forecastQuery(api.api, household).queryKey, forecast);
+  queryClient.setQueryData(forecastQuery(api.api, realm, household).queryKey, forecast);
   queryClient.setQueryData(
-    api.api.queryOptions("get", "/households/{household_id}/accounts", {
-      params: { path: { household_id: household } },
+    api.api.queryOptions("get", "/realms/{realm_id}/households/{household_id}/accounts", {
+      params: { path: { realm_id: realm, household_id: household } },
     }).queryKey,
     {
       items: [

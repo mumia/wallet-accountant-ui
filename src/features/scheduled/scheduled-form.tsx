@@ -39,6 +39,7 @@ import {
 } from "./scheduled-form-model";
 import { refreshAfterScheduledWrite } from "./scheduled-query";
 import { Choice, ErrorLine, PreviewLine, TermFields } from "./scheduled-term-fields";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The page to add a Scheduled transaction (spec, "The create page"): one
@@ -53,6 +54,7 @@ export function ScheduledForm({
   /** The Account to start with: the list's filter. */
   accountId: string | undefined;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { api } = useApi();
   const queryClient = useQueryClient();
@@ -64,14 +66,18 @@ export function ScheduledForm({
   const describedBy = (name: string, error: unknown, ...hints: (string | false)[]) =>
     [...hints, error === undefined ? false : errorId(name)].filter(Boolean).join(" ") || undefined;
 
-  const path = { params: { path: { household_id: householdId } } };
+  const path = { params: { path: { realm_id: realmId, household_id: householdId } } };
   // The route's loader has read them; the Accounts come with the shell.
   const { data: accounts } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts",
+    "/realms/{realm_id}/households/{household_id}/accounts",
     path,
   );
-  const { data: tree } = api.useSuspenseQuery("get", "/households/{household_id}/categories", path);
+  const { data: tree } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/categories",
+    path,
+  );
   const { data: currencies } = api.useSuspenseQuery("get", "/currencies");
   const categories = useMemo(() => flattenCategories(tree.items), [tree]);
 
@@ -111,7 +117,10 @@ export function ScheduledForm({
     }
   }, [autoName, nameTyped, form]);
 
-  const create = api.useMutation("post", "/households/{household_id}/scheduled-transactions");
+  const create = api.useMutation(
+    "post",
+    "/realms/{realm_id}/households/{household_id}/scheduled-transactions",
+  );
   const shown =
     create.error === null
       ? undefined
@@ -135,8 +144,12 @@ export function ScheduledForm({
           infoToast(t("form.added", { name: created.name }));
           leaving.current = true;
           void navigate({
-            to: "/households/$householdId/scheduled/$scheduledTransactionId",
-            params: { householdId, scheduledTransactionId: created.scheduled_transaction_id },
+            to: "/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId",
+            params: {
+              realmId,
+              householdId,
+              scheduledTransactionId: created.scheduled_transaction_id,
+            },
           });
         },
         onError: (error) => {
@@ -172,8 +185,8 @@ export function ScheduledForm({
     <div className="mx-auto grid max-w-2xl gap-6">
       <div className="grid gap-2">
         <Link
-          to="/households/$householdId/scheduled"
-          params={{ householdId }}
+          to="/realms/$realmId/households/$householdId/scheduled"
+          params={{ realmId, householdId }}
           search={{ tab: "scheduled-transactions" }}
           className={buttonVariants({ variant: "link", className: "justify-self-start px-0" })}
         >
@@ -377,8 +390,8 @@ export function ScheduledForm({
                   {t("form.submit")}
                 </Button>
                 <Link
-                  to="/households/$householdId/scheduled"
-                  params={{ householdId }}
+                  to="/realms/$realmId/households/$householdId/scheduled"
+                  params={{ realmId, householdId }}
                   search={{ tab: "scheduled-transactions" }}
                   className={buttonVariants({ variant: "outline" })}
                 >

@@ -13,10 +13,10 @@ export interface paths {
     };
     /**
      * The signed-in User
-     * @description Returns the User the bearer token belongs to, and whether they are
-     *     Instance administrator. An identity that has signed in but not
-     *     redeemed an Invitation is not a User yet and gets 403 with the
-     *     problem type `/problems/registration-required` (ADR-0017).
+     * @description Returns the User the bearer token belongs to. An identity that is
+     *     Unregistered, because it never redeemed an Invitation or has been
+     *     removed from every Realm, gets 403 with the problem type
+     *     `/problems/registration-required` (ADR-0017, ADR-0030).
      */
     get: operations["getMe"];
     put?: never;
@@ -27,7 +27,8 @@ export interface paths {
     /**
      * Change your display name
      * @description Changes the caller's display name, the name other members of their
-     *     Households see. A User who registered before display names existed
+     *     Households and the Operators of their Realms see; it is the same in
+     *     every Realm. A User who registered before display names existed
      *     has none until they set one here. A name of only spaces gets 422
      *     `/problems/invalid-user`, and an empty or too long one 400. Names
      *     needn't be unique. The same name again records nothing.
@@ -45,16 +46,34 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Redeem an Invitation
-     * @description Redeems an Invitation code, making the signed-in identity a User with
-     *     the role the Invitation grants and the display name it gives
-     *     (ADR-0017). An Invitation to a Household also makes the new User a
-     *     member of that Household, in the same step (ADR-0025). An unknown,
-     *     expired, superseded, revoked or already used code gets 422 with one
-     *     generic problem, so codes can't be probed. A display name of only
-     *     spaces gets 422 `/problems/invalid-user`. An identity that is already
-     *     a User gets 409 `/problems/already-registered`, and redeems an
-     *     Invitation to a Household with `createMembership` instead.
+     * Redeem an Invitation to register
+     * @description Redeems an Invitation code of any kind for an Unregistered caller,
+     *     making the signed-in identity a User with the display name it
+     *     gives (ADR-0017), or giving that name to the User of one removed
+     *     from every Realm, and admitting them to the code's Realm
+     *     (ADR-0030):
+     *
+     *     - a bootstrap Invitation also makes them the Realm's first
+     *       Operator, and needs `realm_name`, which names the Realm. Without
+     *       it the answer is 422 `/problems/realm-name-required` and the code
+     *       stays unused;
+     *     - a recovery Invitation also makes them an Operator of the Realm,
+     *       demoting nobody, and tells every Operator (`OPERATOR_PROMOTED`
+     *       with no `promoted_by`);
+     *     - an Invitation to a Household also makes them a member of that
+     *       Household, in the same step (ADR-0025);
+     *     - an Invitation to the Realm admits them only.
+     *
+     *     `realm_name` is ignored for every code but a bootstrap one. It
+     *     answers with the Realm and, for an Invitation to a Household, the
+     *     Household joined.
+     *
+     *     An unknown, expired, superseded, revoked or already used code gets
+     *     422 `/problems/invalid-invitation`, one generic problem, so codes
+     *     can't be probed. A display name of only spaces gets 422
+     *     `/problems/invalid-user`. A caller admitted to any Realm gets 409
+     *     `/problems/already-registered`, and redeems the code with
+     *     `createRedemption` instead.
      *
      *     `display_name` is required since `v0.4.0`.
      */
@@ -65,7 +84,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/memberships": {
+  "/redemptions": {
     parameters: {
       query?: never;
       header?: never;
@@ -75,18 +94,39 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Join a Household
-     * @description Redeems an Invitation to a Household as a User, making them a member
-     *     of that Household (ADR-0025). It answers with the Household joined.
-     *     An unknown, expired, revoked or already used code, and any code that
-     *     names no Household, gets 422 `/problems/invalid-invitation`, one
-     *     generic problem, so codes can't be probed. A User who is already a
-     *     member of the Household gets 409 `/problems/already-a-member`, and
-     *     the code stays unused. An unregistered caller gets 403
-     *     `/problems/registration-required`, and redeems the code with
-     *     `createRegistration` instead.
+     * Redeem an Invitation as a User
+     * @description Redeems an Invitation code of any kind as a User, admitting them to
+     *     the code's Realm unless they already are (ADR-0030):
+     *
+     *     - a bootstrap Invitation also makes them the Realm's first
+     *       Operator, and needs `realm_name`, which names the Realm. Without
+     *       it the answer is 422 `/problems/realm-name-required` and the code
+     *       stays unused;
+     *     - a recovery Invitation also makes them an Operator of the Realm,
+     *       demoting nobody, and tells every Operator (`OPERATOR_PROMOTED`
+     *       with no `promoted_by`);
+     *     - an Invitation to a Household also makes them a member of that
+     *       Household (ADR-0025);
+     *     - an Invitation to the Realm admits them only.
+     *
+     *     `realm_name` is ignored for every code but a bootstrap one. It
+     *     answers with the Realm and, for an Invitation to a Household, the
+     *     Household joined.
+     *
+     *     An unknown, expired, superseded, revoked or already used code gets
+     *     422 `/problems/invalid-invitation`, one generic problem, so codes
+     *     can't be probed. A User who is already a member of the Household
+     *     gets 409 `/problems/already-a-member`, and the code stays unused.
+     *     A User already admitted to the Realm of an Invitation to the Realm
+     *     alone gets 409 `/problems/already-admitted`, and an Operator of the
+     *     Realm of its recovery Invitation 409 `/problems/already-operator`;
+     *     either code stays unused too.
+     *     An Unregistered caller gets 403 `/problems/registration-required`,
+     *     and redeems the code with `createRegistration` instead.
+     *
+     *     It replaces `createMembership` (`POST /memberships`).
      */
-    post: operations["createMembership"];
+    post: operations["createRedemption"];
     delete?: never;
     options?: never;
     head?: never;
@@ -117,7 +157,253 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households": {
+  "/realms": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The caller's Realms
+     * @description Lists the Realms the caller is admitted to, in the order they were
+     *     admitted, with whether the caller is an Operator of each
+     *     (ADR-0030). An Unregistered caller gets 403 with the problem type
+     *     `/problems/registration-required`.
+     */
+    get: operations["listRealms"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/realms/{realm_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A Realm
+     * @description Returns a Realm the caller is admitted to. Any other Realm, and
+     *     every Realm for an Unregistered caller, is 404: a 403 would confirm
+     *     that it exists. So is every operation under it (ADR-0030).
+     */
+    get: operations["getRealm"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rename the Realm
+     * @description Renames the Realm. Operators only: any other User admitted to it
+     *     gets 403 `/problems/operator-required`. A name of only spaces gets
+     *     422 `/problems/invalid-realm`, and an empty or too long one 400.
+     *     The same name again records nothing.
+     */
+    patch: operations["changeRealm"];
+    trace?: never;
+  };
+  "/realms/{realm_id}/admissions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Who is admitted to the Realm
+     * @description Lists every User admitted to the Realm, oldest Admission first,
+     *     with their display name, when they were admitted and whether they
+     *     are an Operator. Operators only: any other User admitted to it gets
+     *     403 `/problems/operator-required`.
+     */
+    get: operations["listAdmissions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/realms/{realm_id}/admissions/{user_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Revoke a User's Admission
+     * @description Revokes the User's Admission to the Realm, which removes them from
+     *     every Household of theirs in it at once (ADR-0030). Each of those
+     *     Households' members gets the usual `MEMBER_REMOVED` Notification,
+     *     with the Operator as `removed_by`, and every Operator gets an
+     *     `ADMISSION_REVOKED` one. The User stays a User, and can be admitted
+     *     again only through a new Invitation.
+     *
+     *     Operators only: any other User admitted to the Realm gets 403
+     *     `/problems/operator-required`. It is refused as a whole, changing
+     *     nothing, for an Operator, who must be demoted first (409
+     *     `/problems/operator-admission`), and for the last member of any
+     *     Household (409 `/problems/last-member`, whose `detail` names the
+     *     Household). A User who isn't admitted gets 404.
+     */
+    delete: operations["revokeAdmission"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/realms/{realm_id}/operators/{user_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Make a User an Operator
+     * @description Promotes a User admitted to the Realm to Operator (ADR-0030). Every
+     *     Operator gets an `OPERATOR_PROMOTED` Notification. Promoting an
+     *     Operator again records nothing. Operators only: any other User
+     *     admitted to the Realm gets 403 `/problems/operator-required`. A
+     *     User who isn't admitted gets 404.
+     */
+    put: operations["promoteOperator"];
+    post?: never;
+    /**
+     * Demote an Operator
+     * @description Demotes an Operator of the Realm, the caller included; they stay
+     *     admitted (ADR-0030). Every Operator gets an `OPERATOR_DEMOTED`
+     *     Notification. The Realm's last Operator gets 409
+     *     `/problems/last-operator`. Operators only: any other User admitted
+     *     to the Realm gets 403 `/problems/operator-required`. A User who
+     *     isn't an Operator gets 404.
+     */
+    delete: operations["demoteOperator"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/realms/{realm_id}/invitations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The Realm's open Invitations
+     * @description Lists the open Invitations to the Realm alone, oldest first: those
+     *     not redeemed, not revoked and not expired. Invitations to its
+     *     Households are not in it. It never returns a code. Operators only:
+     *     any other User admitted to the Realm gets 403
+     *     `/problems/operator-required`.
+     */
+    get: operations["listRealmInvitations"];
+    put?: never;
+    /**
+     * Invite someone to the Realm
+     * @description Issues an Invitation to the Realm alone (ADR-0030). Whoever redeems
+     *     its code is admitted to the Realm, and can then create their own
+     *     Household or join others: someone Unregistered with
+     *     `createRegistration` and a User with `createRedemption`. The code
+     *     is single-use, expires 24 hours after it is issued, and is returned
+     *     only in this response, never in a list. A replay with the same
+     *     Idempotency-Key returns the same code. Operators only: any other
+     *     User admitted to the Realm gets 403 `/problems/operator-required`.
+     */
+    post: operations["createRealmInvitation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/realms/{realm_id}/invitations/{invitation_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Revoke an Invitation to the Realm
+     * @description Revokes an open Invitation to the Realm, whichever Operator issued
+     *     it. Its code then gets the same 422 as any invalid code. An
+     *     Invitation that isn't open (redeemed, revoked or expired) gets 404.
+     *     Operators only: any other User admitted to the Realm gets 403
+     *     `/problems/operator-required`.
+     */
+    delete: operations["revokeRealmInvitation"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/realms/{realm_id}/notifications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The Realm's Notifications
+     * @description Lists every Notification of the Realm, newest first, with whether
+     *     the caller has marked it read. They are about admission:
+     *     `OPERATOR_PROMOTED`, `OPERATOR_DEMOTED` and `ADMISSION_REVOKED`
+     *     (ADR-0030). Operators only: any other User admitted to the Realm
+     *     gets 403 `/problems/operator-required`.
+     */
+    get: operations["listRealmNotifications"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/realms/{realm_id}/notifications/{notification_id}/read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mark a Realm Notification read
+     * @description Marks the Realm Notification read for the caller only; every other
+     *     Operator still sees it unread until they mark it read too. Marking
+     *     it read again changes nothing. Operators only: any other User
+     *     admitted to the Realm gets 403 `/problems/operator-required`.
+     */
+    post: operations["markRealmNotificationRead"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/realms/{realm_id}/households": {
     parameters: {
       query?: never;
       header?: never;
@@ -126,17 +412,20 @@ export interface paths {
     };
     /**
      * The caller's Households
-     * @description Lists the Households the caller is a member of. An unregistered
-     *     caller gets 403 with the problem type `/problems/registration-required`.
+     * @description Lists the Households of the Realm the caller is a member of. An
+     *     Unregistered caller gets 403 with the problem type
+     *     `/problems/registration-required`.
      */
     get: operations["listHouseholds"];
     put?: never;
     /**
      * Create a Household
-     * @description Creates a Household with a name and a Base currency. The caller
-     *     becomes its first member, and its Internal Categories (Opening
-     *     balance, Household transfer, Uncategorised) are created with it.
-     *     An unregistered caller gets 403 with the problem type
+     * @description Creates a Household in the Realm with a name and a Base currency.
+     *     Any User admitted to the Realm may create one, and it belongs to
+     *     that Realm for life (ADR-0030). The caller becomes its first
+     *     member, and its Internal Categories (Opening balance, Household
+     *     transfer, Uncategorised) are created with it. An Unregistered
+     *     caller gets 403 with the problem type
      *     `/problems/registration-required`.
      */
     post: operations["createHousehold"];
@@ -146,7 +435,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}": {
+  "/realms/{realm_id}/households/{household_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -155,9 +444,10 @@ export interface paths {
     };
     /**
      * A Household
-     * @description Returns a Household the caller is a member of. Any other Household,
-     *     and every Household for an unregistered caller, is 404: a 403 would
-     *     confirm that it exists.
+     * @description Returns a Household of the Realm the caller is a member of. Any
+     *     other Household, one in another Realm included, and every Household
+     *     for an Unregistered caller, is 404: a 403 would confirm that it
+     *     exists.
      */
     get: operations["getHousehold"];
     put?: never;
@@ -168,7 +458,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/members": {
+  "/realms/{realm_id}/households/{household_id}/members": {
     parameters: {
       query?: never;
       header?: never;
@@ -190,7 +480,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/members/{user_id}": {
+  "/realms/{realm_id}/households/{household_id}/members/{user_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -214,7 +504,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/invitations": {
+  "/realms/{realm_id}/households/{household_id}/invitations": {
     parameters: {
       query?: never;
       header?: never;
@@ -231,9 +521,10 @@ export interface paths {
     /**
      * Invite someone to the Household
      * @description Issues an Invitation to the Household (ADR-0025). Whoever redeems
-     *     its code becomes a member: someone unregistered with
+     *     its code becomes a member, and is admitted to the Realm if they
+     *     aren't yet (ADR-0030): someone Unregistered with
      *     `createRegistration`, which also makes them a User, and a User with
-     *     `createMembership`. The code is single-use, expires 24 hours after
+     *     `createRedemption`. The code is single-use, expires 24 hours after
      *     it is issued, and is returned only in this response, never in a
      *     list. A replay with the same Idempotency-Key returns the same code.
      */
@@ -244,7 +535,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/invitations/{invitation_id}": {
+  "/realms/{realm_id}/households/{household_id}/invitations/{invitation_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -266,7 +557,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/categories": {
+  "/realms/{realm_id}/households/{household_id}/categories": {
     parameters: {
       query?: never;
       header?: never;
@@ -299,7 +590,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/categories/{category_id}": {
+  "/realms/{realm_id}/households/{household_id}/categories/{category_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -327,7 +618,7 @@ export interface paths {
     patch: operations["changeCategory"];
     trace?: never;
   };
-  "/households/{household_id}/rules": {
+  "/realms/{realm_id}/households/{household_id}/rules": {
     parameters: {
       query?: never;
       header?: never;
@@ -372,7 +663,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/rules/{rule_id}": {
+  "/realms/{realm_id}/households/{household_id}/rules/{rule_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -418,7 +709,7 @@ export interface paths {
     patch: operations["changeRule"];
     trace?: never;
   };
-  "/households/{household_id}/rule-previews": {
+  "/realms/{realm_id}/households/{household_id}/rule-previews": {
     parameters: {
       query?: never;
       header?: never;
@@ -450,7 +741,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/rule-applications": {
+  "/realms/{realm_id}/households/{household_id}/rule-applications": {
     parameters: {
       query?: never;
       header?: never;
@@ -472,7 +763,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/rule-applications/{rule_application_id}/items": {
+  "/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/items": {
     parameters: {
       query?: never;
       header?: never;
@@ -495,7 +786,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/rule-applications/{rule_application_id}/undo": {
+  "/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/undo": {
     parameters: {
       query?: never;
       header?: never;
@@ -523,7 +814,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/budgets": {
+  "/realms/{realm_id}/households/{household_id}/budgets": {
     parameters: {
       query?: never;
       header?: never;
@@ -546,7 +837,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/budgets/{category_id}": {
+  "/realms/{realm_id}/households/{household_id}/budgets/{category_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -571,7 +862,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/budgets/{category_id}/changes": {
+  "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/changes": {
     parameters: {
       query?: never;
       header?: never;
@@ -609,7 +900,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/budgets/{category_id}/overrides/{month}": {
+  "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}": {
     parameters: {
       query?: never;
       header?: never;
@@ -646,7 +937,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/budget-months/{month}": {
+  "/realms/{realm_id}/households/{household_id}/budget-months/{month}": {
     parameters: {
       query?: never;
       header?: never;
@@ -681,7 +972,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/budget-years/{year}": {
+  "/realms/{realm_id}/households/{household_id}/budget-years/{year}": {
     parameters: {
       query?: never;
       header?: never;
@@ -710,7 +1001,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/scheduled-transactions": {
+  "/realms/{realm_id}/households/{household_id}/scheduled-transactions": {
     parameters: {
       query?: never;
       header?: never;
@@ -752,7 +1043,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}": {
+  "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -793,7 +1084,7 @@ export interface paths {
     patch: operations["updateScheduledTransaction"];
     trace?: never;
   };
-  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes": {
+  "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes": {
     parameters: {
       query?: never;
       header?: never;
@@ -823,7 +1114,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences": {
+  "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences": {
     parameters: {
       query?: never;
       header?: never;
@@ -850,7 +1141,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match": {
+  "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match": {
     parameters: {
       query?: never;
       header?: never;
@@ -894,7 +1185,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip": {
+  "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip": {
     parameters: {
       query?: never;
       header?: never;
@@ -928,7 +1219,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/occurrence-matches": {
+  "/realms/{realm_id}/households/{household_id}/occurrence-matches": {
     parameters: {
       query?: never;
       header?: never;
@@ -952,7 +1243,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/occurrences": {
+  "/realms/{realm_id}/households/{household_id}/occurrences": {
     parameters: {
       query?: never;
       header?: never;
@@ -980,7 +1271,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/forecast": {
+  "/realms/{realm_id}/households/{household_id}/forecast": {
     parameters: {
       query?: never;
       header?: never;
@@ -1016,7 +1307,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts": {
+  "/realms/{realm_id}/households/{household_id}/accounts": {
     parameters: {
       query?: never;
       header?: never;
@@ -1052,7 +1343,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1080,7 +1371,7 @@ export interface paths {
     patch: operations["changeAccount"];
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/opening-count": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/opening-count": {
     parameters: {
       query?: never;
       header?: never;
@@ -1109,7 +1400,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/connections": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections": {
     parameters: {
       query?: never;
       header?: never;
@@ -1143,7 +1434,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/connections/{connection_id}": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1169,7 +1460,7 @@ export interface paths {
     patch: operations["changeConnection"];
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping": {
     parameters: {
       query?: never;
       header?: never;
@@ -1193,7 +1484,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/csv-mapping-tests": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/csv-mapping-tests": {
     parameters: {
       query?: never;
       header?: never;
@@ -1221,7 +1512,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/transactions": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions": {
     parameters: {
       query?: never;
       header?: never;
@@ -1285,7 +1576,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/imported-transactions": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions": {
     parameters: {
       query?: never;
       header?: never;
@@ -1312,7 +1603,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/months": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months": {
     parameters: {
       query?: never;
       header?: never;
@@ -1341,7 +1632,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/months/{booking_month}": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1372,7 +1663,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/months/{booking_month}/close": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/close": {
     parameters: {
       query?: never;
       header?: never;
@@ -1425,7 +1716,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen": {
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen": {
     parameters: {
       query?: never;
       header?: never;
@@ -1458,7 +1749,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/imported-transactions/{imported_transaction_id}/accept": {
+  "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/accept": {
     parameters: {
       query?: never;
       header?: never;
@@ -1547,7 +1838,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions": {
+  "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions": {
     parameters: {
       query?: never;
       header?: never;
@@ -1588,7 +1879,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/matches": {
+  "/realms/{realm_id}/households/{household_id}/matches": {
     parameters: {
       query?: never;
       header?: never;
@@ -1631,7 +1922,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/matches/{match_id}": {
+  "/realms/{realm_id}/households/{household_id}/matches/{match_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1669,7 +1960,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/transactions/{transaction_id}": {
+  "/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1707,7 +1998,7 @@ export interface paths {
     patch: operations["changeTransaction"];
     trace?: never;
   };
-  "/households/{household_id}/transactions/{transaction_id}/reverse": {
+  "/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}/reverse": {
     parameters: {
       query?: never;
       header?: never;
@@ -1748,7 +2039,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/imported-transactions/{imported_transaction_id}/keep": {
+  "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/keep": {
     parameters: {
       query?: never;
       header?: never;
@@ -1777,7 +2068,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/imported-transactions/{imported_transaction_id}/discard": {
+  "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/discard": {
     parameters: {
       query?: never;
       header?: never;
@@ -1808,7 +2099,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/connections/{connection_id}/statement-imports/previews": {
+  "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/previews": {
     parameters: {
       query?: never;
       header?: never;
@@ -1862,7 +2153,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/connections/{connection_id}/statement-imports": {
+  "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports": {
     parameters: {
       query?: never;
       header?: never;
@@ -1931,7 +2222,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void": {
+  "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void": {
     parameters: {
       query?: never;
       header?: never;
@@ -1969,7 +2260,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/notifications": {
+  "/realms/{realm_id}/households/{household_id}/notifications": {
     parameters: {
       query?: never;
       header?: never;
@@ -1995,7 +2286,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/households/{household_id}/notifications/{notification_id}/read": {
+  "/realms/{realm_id}/households/{household_id}/notifications/{notification_id}/read": {
     parameters: {
       query?: never;
       header?: never;
@@ -2028,8 +2319,6 @@ export interface components {
        * @description The User's ID (UUIDv7)
        */
       user_id: string;
-      /** @description Whether the User controls who is admitted to the instance */
-      is_instance_administrator: boolean;
       display_name?: components["schemas"]["DisplayNameOut"];
     };
     /**
@@ -2046,16 +2335,80 @@ export interface components {
     MeChange: {
       display_name: components["schemas"]["DisplayName"];
     };
-    /** @description An Invitation code to redeem, and the new User's display name */
+    /** @description An Invitation code to redeem, the new User's display name and, for a bootstrap code, the Realm's name */
     Registration: {
       invitation_code: components["schemas"]["InvitationCode"];
       display_name: components["schemas"]["DisplayName"];
+      realm_name?: components["schemas"]["RealmName"];
     };
     /** @description The Invitation code, exactly as it was handed out */
     InvitationCode: string;
-    /** @description An Invitation code to a Household, redeemed by a User */
-    MembershipCreation: {
+    /** @description An Invitation code redeemed by a User and, for a bootstrap code, the Realm's name */
+    RedemptionCreation: {
       invitation_code: components["schemas"]["InvitationCode"];
+      realm_name?: components["schemas"]["RealmName"];
+    };
+    /** @description What redeeming an Invitation admitted the User to */
+    Redemption: {
+      realm: components["schemas"]["Realm"];
+      household?: components["schemas"]["Household"];
+    };
+    /**
+     * @description The Realm's name, trimmed; not blank
+     * @example The Silvas
+     */
+    RealmName: string;
+    /** @description A Realm the caller is admitted to */
+    Realm: {
+      /**
+       * Format: uuid
+       * @description The Realm's ID
+       */
+      id: string;
+      /**
+       * @description The Realm's name, given by its first Operator
+       * @example The Silvas
+       */
+      name: string;
+      /**
+       * @description Whether the caller is an Operator of the Realm
+       * @example false
+       */
+      is_operator: boolean;
+    };
+    /** @description The Realms the caller is admitted to */
+    RealmList: {
+      /** @description The Realms, in the order the caller was admitted to them */
+      items: components["schemas"]["Realm"][];
+    };
+    /** @description A new name for the Realm */
+    RealmChange: {
+      name: components["schemas"]["RealmName"];
+    };
+    /** @description A User admitted to a Realm */
+    Admission: {
+      /**
+       * Format: uuid
+       * @description The admitted User's ID
+       */
+      user_id: string;
+      display_name?: components["schemas"]["DisplayNameOut"];
+      /**
+       * Format: date-time
+       * @description When they were admitted, by redeeming an Invitation
+       * @example 2026-11-23T10:00:00Z
+       */
+      admitted_at: string;
+      /**
+       * @description Whether they are an Operator of the Realm
+       * @example false
+       */
+      is_operator: boolean;
+    };
+    /** @description A Realm's Admissions */
+    AdmissionList: {
+      /** @description The Admissions, oldest first */
+      items: components["schemas"]["Admission"][];
     };
     /** @description A member of a Household */
     Member: {
@@ -2077,7 +2430,7 @@ export interface components {
       /** @description The members, oldest first */
       items: components["schemas"]["Member"][];
     };
-    /** @description A User, with their display name, who may no longer be a member */
+    /** @description A User, with their display name, who may no longer be a member or admitted */
     UserRef: {
       /**
        * Format: uuid
@@ -2086,7 +2439,7 @@ export interface components {
       user_id: string;
       display_name?: components["schemas"]["DisplayNameOut"];
     };
-    /** @description A new Invitation to a Household, with the code only this response carries */
+    /** @description A new Invitation to a Realm or to a Household, with the code only this response carries */
     IssuedInvitation: {
       /**
        * Format: uuid
@@ -2105,7 +2458,7 @@ export interface components {
        */
       expires_at: string;
     };
-    /** @description An open Invitation to a Household, without its code */
+    /** @description An open Invitation to a Realm or to a Household, without its code */
     Invitation: {
       /**
        * Format: uuid
@@ -2126,7 +2479,7 @@ export interface components {
        */
       expires_at: string;
     };
-    /** @description A Household's open Invitations */
+    /** @description A Realm's or a Household's open Invitations */
     InvitationList: {
       /** @description The open Invitations, oldest first */
       items: components["schemas"]["Invitation"][];
@@ -2801,8 +3154,9 @@ export interface components {
       items: components["schemas"]["StatementImport"][];
     };
     /**
-     * @description A Household-level message every member sees, with read state per
-     *     User. A `SUSPECTED_DUPLICATES_FOUND` one links to the Statement
+     * @description A Household-level message every member sees, or a Realm-level one
+     *     every Operator sees, with read state per User. A
+     *     `SUSPECTED_DUPLICATES_FOUND` one links to the Statement
      *     import whose Suspected duplicates wait to be kept or Discarded, and
      *     carries `statement_import_id`, `connection_id`, `account_id` and
      *     `suspected_duplicates`. A `MEMBER_JOINED`, `MEMBER_LEFT` or
@@ -2810,7 +3164,15 @@ export interface components {
      *     also `removed_by`. A `MISSING_PAYMENT` one is about an Overdue
      *     Occurrence with no suggested Match, and carries
      *     `scheduled_transaction_id`, `account_id`, `occurrence_date`,
-     *     `expected_amount` and `name`. Fields of other kinds are absent.
+     *     `expected_amount` and `name`. Those are Household-level.
+     *
+     *     Realm-level ones are about admission (ADR-0030). An
+     *     `OPERATOR_PROMOTED` one carries `member` and `promoted_by`, which is
+     *     absent when a recovery Invitation promoted them. An
+     *     `OPERATOR_DEMOTED` one carries `member` and `demoted_by`, and an
+     *     `ADMISSION_REVOKED` one `member` and `revoked_by`.
+     *
+     *     Fields of other kinds are absent.
      */
     Notification: {
       /**
@@ -2830,6 +3192,9 @@ export interface components {
         | "MEMBER_LEFT"
         | "MEMBER_REMOVED"
         | "MISSING_PAYMENT"
+        | "OPERATOR_PROMOTED"
+        | "OPERATOR_DEMOTED"
+        | "ADMISSION_REVOKED"
         | `${string}`;
       /**
        * Format: uuid
@@ -2854,6 +3219,9 @@ export interface components {
       suspected_duplicates?: number;
       member?: components["schemas"]["UserRef"];
       removed_by?: components["schemas"]["UserRef"];
+      promoted_by?: components["schemas"]["UserRef"];
+      demoted_by?: components["schemas"]["UserRef"];
+      revoked_by?: components["schemas"]["UserRef"];
       /**
        * Format: uuid
        * @description The Scheduled transaction whose Occurrence is Overdue
@@ -2883,7 +3251,7 @@ export interface components {
        */
       read: boolean;
     };
-    /** @description A Household's Notifications */
+    /** @description A Household's or a Realm's Notifications */
     NotificationList: {
       /** @description The Notifications, newest first */
       items: components["schemas"]["Notification"][];
@@ -5192,6 +5560,8 @@ export interface components {
      *     Keys are scoped to the caller.
      */
     IdempotencyKey: string;
+    /** @description The Realm's ID */
+    RealmID: string;
     /** @description The Household's ID */
     HouseholdID: string;
     /** @description The User's ID */
@@ -5313,13 +5683,13 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The new User */
+      /** @description The Realm the new User was admitted to, and the Household they joined, if any */
       201: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Me"];
+          "application/json": components["schemas"]["Redemption"];
         };
       };
       401: components["responses"]["Unauthorized"];
@@ -5328,7 +5698,7 @@ export interface operations {
       default: components["responses"]["Problem"];
     };
   };
-  createMembership: {
+  createRedemption: {
     parameters: {
       query?: never;
       header?: {
@@ -5345,17 +5715,17 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["MembershipCreation"];
+        "application/json": components["schemas"]["RedemptionCreation"];
       };
     };
     responses: {
-      /** @description The Household joined */
+      /** @description The Realm the User is admitted to, and the Household they joined, if any */
       201: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Household"];
+          "application/json": components["schemas"]["Redemption"];
         };
       };
       401: components["responses"]["Unauthorized"];
@@ -5387,11 +5757,358 @@ export interface operations {
       default: components["responses"]["Problem"];
     };
   };
-  listHouseholds: {
+  listRealms: {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The caller's Realms */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RealmList"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  getRealm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Realm */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Realm"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  changeRealm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RealmChange"];
+      };
+    };
+    responses: {
+      /** @description The Realm, renamed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Realm"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["UnprocessableEntity"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listAdmissions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Realm's Admissions */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdmissionList"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  revokeAdmission: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+        /** @description The User's ID */
+        user_id: components["parameters"]["UserID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Admission was revoked */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  promoteOperator: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+        /** @description The User's ID */
+        user_id: components["parameters"]["UserID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The User is an Operator */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  demoteOperator: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+        /** @description The User's ID */
+        user_id: components["parameters"]["UserID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The User is no longer an Operator */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listRealmInvitations: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The open Invitations */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvitationList"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  createRealmInvitation: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The new Invitation, with its code */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IssuedInvitation"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  revokeRealmInvitation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+        /** @description The Invitation's ID */
+        invitation_id: components["parameters"]["InvitationID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Invitation was revoked */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listRealmNotifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Realm's Notifications */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotificationList"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  markRealmNotificationRead: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description A key the client chooses for one request, such as a UUID. Sending the
+         *     request again with the same key and body returns the stored response
+         *     without repeating it; the same key with a different body gets 422.
+         *     Keys are scoped to the caller.
+         */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+        /** @description The Notification's ID */
+        notification_id: components["parameters"]["NotificationID"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The Notification, read by the caller */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Notification"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listHouseholds: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+      };
       cookie?: never;
     };
     requestBody?: never;
@@ -5407,6 +6124,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
       default: components["responses"]["Problem"];
     };
   };
@@ -5422,7 +6140,10 @@ export interface operations {
          */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
-      path?: never;
+      path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
+      };
       cookie?: never;
     };
     requestBody: {
@@ -5442,6 +6163,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
       422: components["responses"]["UnprocessableEntity"];
       default: components["responses"]["Problem"];
     };
@@ -5451,6 +6173,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5477,6 +6201,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5503,6 +6229,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The User's ID */
@@ -5530,6 +6258,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5564,6 +6294,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5590,6 +6322,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Invitation's ID */
@@ -5616,6 +6350,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5650,6 +6386,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5682,6 +6420,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Category's ID */
@@ -5721,6 +6461,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5756,6 +6498,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5789,6 +6533,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Rule's ID */
@@ -5825,6 +6571,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Rule's ID */
@@ -5859,6 +6607,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Rule's ID */
@@ -5907,6 +6657,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5946,6 +6698,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -5978,6 +6732,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Rule application's ID */
@@ -6015,6 +6771,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Rule application's ID */
@@ -6049,6 +6807,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -6076,6 +6836,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Category's ID */
@@ -6112,6 +6874,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Category's ID */
@@ -6146,6 +6910,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Category's ID */
@@ -6190,6 +6956,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Category's ID */
@@ -6220,6 +6988,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The month, written YYYY-MM */
@@ -6249,6 +7019,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The year, written YYYY */
@@ -6285,6 +7057,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -6320,6 +7094,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -6352,6 +7128,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Scheduled transaction's ID */
@@ -6388,6 +7166,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Scheduled transaction's ID */
@@ -6423,6 +7203,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Scheduled transaction's ID */
@@ -6465,6 +7247,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Scheduled transaction's ID */
@@ -6504,6 +7288,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Scheduled transaction's ID */
@@ -6541,6 +7327,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Scheduled transaction's ID */
@@ -6586,6 +7374,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Scheduled transaction's ID */
@@ -6624,6 +7414,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Scheduled transaction's ID */
@@ -6665,6 +7457,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Scheduled transaction's ID */
@@ -6703,6 +7497,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -6741,6 +7537,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -6768,6 +7566,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -6794,6 +7594,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -6828,6 +7630,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -6859,6 +7663,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -6887,6 +7693,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -6928,6 +7736,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -6962,6 +7772,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -6998,6 +7810,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7031,6 +7845,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7066,6 +7882,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7109,6 +7927,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7151,6 +7971,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7188,6 +8010,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7231,6 +8055,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7260,6 +8086,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7288,6 +8116,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7327,6 +8157,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7372,6 +8204,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Account's ID */
@@ -7412,6 +8246,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Imported transaction's ID */
@@ -7449,6 +8285,8 @@ export interface operations {
       };
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Imported transaction's ID */
@@ -7487,6 +8325,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -7510,7 +8350,7 @@ export interface operations {
       /** @description The new Match */
       201: {
         headers: {
-          /** @description The new Match, `/households/{household_id}/matches/{match_id}` */
+          /** @description The new Match, `/realms/{realm_id}/households/{household_id}/matches/{match_id}` */
           Location: string;
           [name: string]: unknown;
         };
@@ -7520,6 +8360,7 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
+      404: components["responses"]["NotFound"];
       422: components["responses"]["TransferRefused"];
       default: components["responses"]["Problem"];
     };
@@ -7529,6 +8370,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Match's ID */
@@ -7565,6 +8408,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Match's ID */
@@ -7592,6 +8437,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Transaction's ID */
@@ -7634,6 +8481,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Transaction's ID */
@@ -7672,6 +8521,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Imported transaction's ID */
@@ -7709,6 +8560,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Imported transaction's ID */
@@ -7746,6 +8599,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Connection's ID */
@@ -7780,6 +8635,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Connection's ID */
@@ -7816,6 +8673,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Connection's ID */
@@ -7858,6 +8717,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Connection's ID */
@@ -7889,6 +8750,8 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
       };
@@ -7923,6 +8786,8 @@ export interface operations {
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
       path: {
+        /** @description The Realm's ID */
+        realm_id: components["parameters"]["RealmID"];
         /** @description The Household's ID */
         household_id: components["parameters"]["HouseholdID"];
         /** @description The Notification's ID */

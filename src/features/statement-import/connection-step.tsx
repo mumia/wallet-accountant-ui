@@ -16,6 +16,7 @@ import {
 import { Label } from "../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { useLatestImportConnection } from "./statement-import-query";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * Step 1, with several Connections: a radio list by name. It preselects the
@@ -36,6 +37,7 @@ export function ConnectionStep({
   chosenId: string | undefined;
   onContinue: (connectionId: string) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("statementImport");
   const titleId = useId();
   const usable = connections.filter(({ connection }) => connection.csv_mapping !== undefined);
@@ -89,8 +91,13 @@ export function ConnectionStep({
                 </Label>
                 {disabled && (
                   <Link
-                    to="/households/$householdId/accounts/$accountId/connections/$connectionId"
-                    params={{ householdId, accountId, connectionId: connection.connection_id }}
+                    to="/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId"
+                    params={{
+                      realmId,
+                      householdId,
+                      accountId,
+                      connectionId: connection.connection_id,
+                    }}
                     search={{ from: "statement-import" }}
                     aria-label={t("connection.editNamed", { connection: name })}
                     className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -127,6 +134,7 @@ export function NoConnection({
   householdId: string;
   accountId: string;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("statementImport");
   return (
     <Card>
@@ -138,8 +146,8 @@ export function NoConnection({
       </CardHeader>
       <CardFooter>
         <Link
-          to="/households/$householdId/accounts/$accountId/connections/new"
-          params={{ householdId, accountId }}
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/connections/new"
+          params={{ realmId, householdId, accountId }}
           search={{ from: "statement-import" }}
           className={buttonVariants()}
         >

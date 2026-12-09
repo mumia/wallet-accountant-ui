@@ -5,7 +5,7 @@
 import { parseExactJson } from "../api/exact-json";
 import type { components, Decimal } from "../api/schema.gen";
 import { categoryDirection } from "./category-direction";
-import type { MockDb, MockState, StoredTransaction } from "./db";
+import { isHouseholdMember, type MockDb, type MockState, type StoredTransaction } from "./db";
 import { http, withExactAmounts } from "./http";
 import { monthOf, monthWords } from "./months";
 import { currencyPlaces, fromUnits, toUnits } from "./statement-files";
@@ -244,8 +244,7 @@ export function findTransaction(
   householdId: string,
   transactionId: string,
 ): { account: Account; transaction: StoredTransaction } | undefined {
-  const isMember =
-    state.registered && state.households.some(({ household_id }) => household_id === householdId);
+  const isMember = isHouseholdMember(state, householdId);
   if (!isMember) {
     return undefined;
   }
@@ -407,12 +406,10 @@ function recordLegs(
 export function transactionHandlers(db: MockDb) {
   return [
     http.post(
-      "/households/{household_id}/accounts/{account_id}/transactions",
+      "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions",
       async ({ params, request, response }) => {
         const state = db.read();
-        const isMember =
-          state.registered &&
-          state.households.some(({ household_id }) => household_id === params.household_id);
+        const isMember = isHouseholdMember(state, params.household_id);
         const accounts = isMember ? (state.accounts[params.household_id] ?? []) : [];
         const account = accounts.find(({ account_id }) => account_id === params.account_id);
         if (account === undefined) {
@@ -595,7 +592,7 @@ export function transactionHandlers(db: MockDb) {
     ),
 
     http.patch(
-      "/households/{household_id}/transactions/{transaction_id}",
+      "/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}",
       async ({ params, request, response }) => {
         const state = db.read();
         const found = findTransaction(state, params.household_id, params.transaction_id);
@@ -714,7 +711,7 @@ export function transactionHandlers(db: MockDb) {
     ),
 
     http.post(
-      "/households/{household_id}/transactions/{transaction_id}/reverse",
+      "/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}/reverse",
       async ({ params, response }) => {
         const state = db.read();
         const found = findTransaction(state, params.household_id, params.transaction_id);

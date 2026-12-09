@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../components/ui/table";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The Connections tab (spec, "CSV mapping editor"): each Connection by name,
@@ -26,14 +27,15 @@ export function ConnectionsTab({
   householdId: string;
   accountId: string;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("connections");
   const { api } = useApi();
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
   // The route's loader has fetched it.
   const { data } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}/connections",
-    { params: { path: { household_id: householdId, account_id: accountId } } },
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections",
+    { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
   );
   const connections = connectionsByName(data.items);
 
@@ -44,7 +46,7 @@ export function ConnectionsTab({
           <CardContent className="grid justify-items-start gap-3">
             <p>{t("tab.empty")}</p>
             <Link
-              to="/households/$householdId/accounts/$accountId/connections/new"
+              to="/realms/$realmId/households/$householdId/accounts/$accountId/connections/new"
               params={params}
               className={buttonVariants()}
             >
@@ -60,7 +62,7 @@ export function ConnectionsTab({
     <section aria-label={t("tab.title")} className="grid gap-3">
       <div className="flex justify-end">
         <Link
-          to="/households/$householdId/accounts/$accountId/connections/new"
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/connections/new"
           params={params}
           className={buttonVariants({ variant: "outline" })}
         >
@@ -90,7 +92,7 @@ export function ConnectionsTab({
                   <TableCell className="pr-4">
                     <div className="flex flex-wrap justify-end gap-2">
                       <Link
-                        to="/households/$householdId/accounts/$accountId/connections/$connectionId"
+                        to="/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId"
                         params={{ ...params, connectionId: connection.connection_id }}
                         aria-label={t("tab.editNamed", { connection: name })}
                         className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -99,7 +101,7 @@ export function ConnectionsTab({
                       </Link>
                       {connection.csv_mapping !== undefined && (
                         <Link
-                          to="/households/$householdId/accounts/$accountId/statement-imports/new"
+                          to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new"
                           params={params}
                           search={{ connection_id: connection.connection_id }}
                           aria-label={t("tab.importNamed", { connection: name })}

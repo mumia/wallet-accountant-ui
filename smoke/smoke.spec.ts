@@ -2,11 +2,15 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // The real-stack smoke test (`make local-smoke`, smoke/smoke.sh): this UI's
 // image on a fresh local cluster, with wallet-accountant and Zitadel. Everything
-// goes through the UI, nothing is seeded through the API: sign in, redeem the
-// bootstrap Invitation code, create a Household and a bank Account, give it a
-// Connection with a CSV mapping, import a statement, Accept its rows, and close
-// the month. Then a second User joins the Household through an Invitation
-// link, in a browser context of their own. Then cash and an ATM Transfer: a
+// goes through the UI, nothing is seeded through the API. First the Realm
+// (v0.18.0, ADR-0030): sign in, redeem the bootstrap Invitation code of the
+// Realm `make local-bootstrap` created, naming it, and land in Realm settings;
+// issue a Realm Invitation, which a second User, in a browser context of their
+// own, redeems; make them an Operator, remove them as one, and revoke their
+// Admission, which sends them to /register. Then create a Household and a bank
+// Account, give it a Connection with a CSV mapping, import a statement, Accept
+// its rows, and close the month. Then the second User, Unregistered since the revoke, joins the
+// Household through an Invitation link. Then cash and an ATM Transfer: a
 // cash Account whose Opening count is corrected, a cash purchase, an ATM
 // withdrawal noted In transit, the bank's row Accepted as that Transfer (in
 // last month, which is reopened for it), a cash month closed by a count after
@@ -35,7 +39,10 @@ const base = env("WA_UI_BASE_URL");
 const firstUser = { login: env("WA_UI_USER"), password: env("WA_UI_PASSWORD") };
 const secondUser = { login: env("WA_UI_SECOND_USER"), password: env("WA_UI_SECOND_PASSWORD") };
 type ZitadelUser = typeof firstUser;
-const invitationCode = env("WA_INVITATION_CODE");
+const bootstrapCode = env("WA_BOOTSTRAP_CODE");
+/** The Realm `make local-bootstrap` created, whose code bootstrapCode is. */
+const realmId = env("WA_REALM_ID");
+const realmPath = `/realms/${realmId}`;
 
 const now = new Date();
 const dayOfLastMonth = (day: number) =>
@@ -60,6 +67,7 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const euros = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(cents / 100);
 
+const realm = "Smoke realm";
 const household = "Smoke home";
 const firstName = "Smoke tester";
 const secondName = "Smoke joiner";
@@ -242,10 +250,11 @@ async function createCategory(page: Page, kind: "Expense" | "Income", name: stri
 const accountNav = (page: Page, tab: string) =>
   page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: tab }).click();
 
-/** The Account page's path, /households/…/accounts/…, from the page's URL. */
+/** The Account page's path, /realms/…/households/…/accounts/…, from the page's URL. */
 const accountPath = (page: Page) =>
-  /^\/households\/[0-9a-f-]{36}\/accounts\/[0-9a-f-]{36}/.exec(new URL(page.url()).pathname)?.[0] ??
-  "";
+  /^\/realms\/[0-9a-f-]{36}\/households\/[0-9a-f-]{36}\/accounts\/[0-9a-f-]{36}/.exec(
+    new URL(page.url()).pathname,
+  )?.[0] ?? "";
 
 /** A Transactions row, but not a reversal's. */
 const transactionRow = (page: Page, text: string) =>
@@ -398,21 +407,157 @@ const openMembers = (page: Page) =>
 const memberNames = (page: Page) =>
   page.getByRole("table", { name: "Members" }).getByRole("row").locator("td:first-child");
 
-test("a new User signs in, imports a statement and closes last month; a second User joins; cash and an ATM Transfer; a card's names and repayment; Match and Unmatch", async ({
+/** A section of Realm settings, from its nav. */
+const realmSettingsNav = (page: Page, section: string) =>
+  page
+    .getByRole("navigation", { name: "Realm settings" })
+    .getByRole("link", { name: section, exact: true })
+    .click();
+
+const admissionsTable = (page: Page) => page.getByRole("table", { name: "Admissions" });
+const admissionRow = (page: Page, name: string) =>
+  admissionsTable(page).getByRole("row").filter({ hasText: name });
+/** A row's action button, named "{action}: {member}". */
+const admissionAction = (page: Page, action: string, member: string) =>
+  page.getByRole("button", { name: `${action}: ${member}`, exact: true });
+const operatorBadge = (page: Page, name: string) =>
+  admissionRow(page, name).getByText("Operator", { exact: true });
+
+test("a new User founds a Realm and admits, promotes, demotes and revokes a second; imports a statement and closes last month; the second joins the Household; cash and an ATM Transfer; a card's names and repayment; Match and Unmatch", async ({
   page,
   browser,
 }) => {
-  let householdPath = "";
-  await test.step("sign in, redeem the bootstrap code and create a Household", async () => {
+  await test.step("sign in, redeem the bootstrap code naming the Realm, and land in Realm settings", async () => {
     await page.goto(`${base}/`);
     await signInAtZitadel(page, firstUser);
 
     await expect(page).toHaveURL(`${base}/register`);
-    await page.getByRole("textbox", { name: "Invitation code" }).fill(invitationCode);
+    await page.getByRole("textbox", { name: "Invitation code" }).fill(bootstrapCode);
     await page.getByRole("textbox", { name: "Display name" }).fill(firstName);
     await page.getByRole("button", { name: "Redeem" }).click();
 
-    await expect(page).toHaveURL(`${base}/households/new`);
+    // The backend's 422 realm-name-required asks for the Realm's name, keeping the code.
+    const realmName = page.getByRole("textbox", { name: "Name your Realm" });
+    await expect(realmName).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Invitation code" })).toHaveValue(bootstrapCode);
+    await realmName.fill(realm);
+    await page.getByRole("button", { name: "Redeem" }).click();
+
+    // The Realm's first Operator, with no Household yet.
+    await expect(page).toHaveURL(`${base}${realmPath}/settings/general`);
+    await expect(page.getByRole("heading", { level: 1, name: "General" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Realm name" })).toHaveValue(realm);
+    await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
+  });
+
+  let realmInvitationLink = "";
+  await test.step("issue a Realm Invitation, and read the link once", async () => {
+    await realmSettingsNav(page, "Invitations");
+    await expect(page.getByRole("heading", { level: 1, name: "Invitations" })).toBeVisible();
+    await page
+      .getByRole("region", { name: "Open Invitations" })
+      .getByRole("button", { name: "Invite someone" })
+      .click();
+    const dialog = page.getByRole("dialog", { name: `Invite someone to ${realm}` });
+    await dialog.getByRole("button", { name: "Create Invitation" }).click();
+    const link = dialog.getByRole("textbox", { name: "Invitation link" });
+    await expect(link).not.toHaveValue("");
+    realmInvitationLink = await link.inputValue();
+    expect(realmInvitationLink.startsWith(`${base}/join?invitation_code=`)).toBe(true);
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(dialog).toBeHidden();
+    const invitations = page.getByRole("table", { name: "Open Invitations" }).getByRole("row");
+    await expect(invitations).toHaveCount(2);
+    await expect(invitations.nth(1).getByRole("cell").first()).toHaveText("you");
+  });
+
+  const realmJoiner = await newContext(browser);
+  try {
+    const joiner = await realmJoiner.newPage();
+    const admissions = `${base}${realmPath}/settings/admissions`;
+
+    await test.step("a second User opens the Realm Invitation link, Redeems on /register and lands in the Realm", async () => {
+      await joiner.goto(realmInvitationLink);
+      await signInAtZitadel(joiner, secondUser);
+
+      // Never a User: /join forwards to /register with the code.
+      const code = new URL(realmInvitationLink).searchParams.get("invitation_code") ?? "";
+      await expect(joiner).toHaveURL(`${base}/register?invitation_code=${code}`);
+      await joiner.getByRole("textbox", { name: "Display name" }).fill(secondName);
+      await joiner.getByRole("button", { name: "Redeem" }).click();
+
+      // Admitted to the Realm only: offered to create a Household there.
+      await expect(joiner).toHaveURL(`${base}${realmPath}`);
+      await expect(
+        joiner.getByRole("heading", { level: 1, name: "No Households yet" }),
+      ).toBeVisible();
+      await expect(joiner.getByText(realm, { exact: true }).first()).toBeVisible();
+      await expect(joiner.getByRole("link", { name: "Realm settings" })).toHaveCount(0);
+    });
+
+    await test.step("the Operator sees both Admissions, and makes the second User an Operator", async () => {
+      await page.goto(admissions);
+      await expect(page.getByRole("heading", { level: 1, name: "Admissions" })).toBeVisible();
+      const rows = admissionsTable(page).getByRole("row");
+      await expect(rows).toHaveCount(3);
+      await expect(rows.nth(1)).toContainText(`${firstName} (you)`);
+      await expect(rows.nth(2)).toContainText(secondName);
+      await expect(operatorBadge(page, firstName)).toBeVisible();
+      await expect(operatorBadge(page, secondName)).toHaveCount(0);
+      // The only Operator can't be removed as one.
+      await expect(admissionAction(page, "Remove as Operator", firstName)).toBeDisabled();
+
+      await admissionAction(page, "Make Operator", secondName).click();
+      await expect(operatorBadge(page, secondName)).toBeVisible();
+      await expect(admissionAction(page, "Revoke Admission", secondName)).toBeDisabled();
+      await expect(admissionAction(page, "Remove as Operator", firstName)).toBeEnabled();
+
+      // The new Operator can open Realm settings.
+      await joiner.goto(`${base}${realmPath}/settings/general`);
+      await expect(joiner.getByRole("heading", { level: 1, name: "General" })).toBeVisible();
+      await expect(joiner.getByRole("textbox", { name: "Realm name" })).toHaveValue(realm);
+    });
+
+    await test.step("the Operator removes the second User as an Operator: Realm settings is closed to them", async () => {
+      await admissionAction(page, "Remove as Operator", secondName).click();
+      await expect(admissionAction(page, "Make Operator", secondName)).toBeVisible();
+      await expect(operatorBadge(page, secondName)).toHaveCount(0);
+      await expect(admissionAction(page, "Remove as Operator", firstName)).toBeDisabled();
+
+      await joiner.goto(`${base}${realmPath}/settings/general`);
+      await expect(joiner).toHaveURL(`${base}${realmPath}`);
+      await expect(
+        joiner.getByRole("heading", { level: 1, name: "No Households yet" }),
+      ).toBeVisible();
+    });
+
+    await test.step("the Operator revokes the second User's Admission: they're sent to /register", async () => {
+      await admissionAction(page, "Revoke Admission", secondName).click();
+      const dialog = page.getByRole("alertdialog", { name: `Revoke ${secondName}'s Admission?` });
+      await expect(dialog).toContainText(`every Household of theirs in ${realm}`);
+      await dialog.getByRole("button", { name: "Revoke Admission" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(admissionRow(page, secondName)).toHaveCount(0);
+      await expect(admissionsTable(page).getByRole("row")).toHaveCount(2);
+
+      // Admitted nowhere now: wherever they were, the app sends them to redeem a new code.
+      await joiner.reload();
+      await expect(joiner).toHaveURL(`${base}/register?reason=no-admission`);
+      await expect(joiner.getByRole("main")).toContainText(
+        "You're no longer admitted to any Realm. Redeem a new Invitation to get back in.",
+      );
+    });
+  } finally {
+    await realmJoiner.close();
+  }
+
+  let householdPath = "";
+  await test.step("create a Household in the Realm", async () => {
+    await page.goto(`${base}${realmPath}`);
+    await expect(page.getByRole("heading", { level: 1, name: "No Households yet" })).toBeVisible();
+    await page.getByRole("link", { name: "Create Household" }).click();
+
+    await expect(page).toHaveURL(`${base}${realmPath}/households/new`);
     // The form can render once more as the page's loader settles, dropping
     // what was typed: type again until both values hold.
     const name = page.getByRole("textbox", { name: "Name" });
@@ -426,7 +571,7 @@ test("a new User signs in, imports a statement and closes last month; a second U
     }).toPass({ timeout: 15_000 });
     await page.getByRole("button", { name: "Create Household" }).click();
 
-    await expect(page).toHaveURL(/\/households\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(new RegExp(`${realmPath}/households/[0-9a-f-]{36}$`));
     householdPath = new URL(page.url()).pathname;
     await expect(main(page).getByText("Add your first Account.")).toBeVisible();
   });
@@ -563,6 +708,7 @@ test("a new User signs in, imports a statement and closes last month; a second U
       .getByRole("button", { name: "Invite someone" })
       .click();
     const dialog = page.getByRole("dialog", { name: `Invite someone to ${household}` });
+    await expect(dialog).toContainText(`They'll also be admitted to ${realm}.`);
     await dialog.getByRole("button", { name: "Create Invitation" }).click();
     const link = dialog.getByRole("textbox", { name: "Invitation link" });
     await expect(link).not.toHaveValue("");
@@ -578,11 +724,11 @@ test("a new User signs in, imports a statement and closes last month; a second U
   const second = await newContext(browser);
   try {
     const joiner = await second.newPage();
-    await test.step("a second User opens the link, is sent to /register and Redeems", async () => {
+    await test.step("the second User, Unregistered since the revoke, opens the link, is sent to /register and Redeems", async () => {
       await joiner.goto(invitationLink);
       await signInAtZitadel(joiner, secondUser);
 
-      // Not a User yet: /join forwards to /register with the code.
+      // Admitted to no Realm: /join forwards to /register with the code.
       const code = new URL(invitationLink).searchParams.get("invitation_code") ?? "";
       await expect(joiner).toHaveURL(`${base}/register?invitation_code=${code}`);
       await expect(joiner.getByRole("textbox", { name: "Invitation code" })).toHaveValue(code);

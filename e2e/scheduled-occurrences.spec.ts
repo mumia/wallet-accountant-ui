@@ -8,7 +8,8 @@ import { expectAccessible } from "./axe";
 // suggestion) and Rent (Dec 1, its bank row suggested); Due, Gym (Dec 14,
 // yesterday's Basic-Fit row suggested); Upcoming, Salary, Phone, To Savings,
 // Rent and Gym. Car insurance falls on Jan 29, 2027.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const scheduled = `${home}/scheduled`;
 const fixed = (n: number) => `0190f5f2-7c00-7000-8000-${n.toString(16).padStart(12, "0")}`;
 const ids = { rent: fixed(0xf01), salary: fixed(0xf02), gym: fixed(0xf04) };

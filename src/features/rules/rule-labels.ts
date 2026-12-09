@@ -8,6 +8,7 @@ import { useApi } from "../../api/context";
 import type { components } from "../../api/schema.gen";
 import { useRules } from "../../components/rules";
 import { flattenCategories } from "../../lib/categories";
+import { useRealmId } from "../../lib/realm-id";
 
 type CategorySource = components["schemas"]["CategorySource"];
 
@@ -37,12 +38,17 @@ export const isSkipped = (outcome: string) => outcome.startsWith("SKIPPED_");
  * read both.
  */
 export function useRuleLabels(householdId: string) {
+  const realmId = useRealmId();
   const { t } = useTranslation("rules");
   const { api } = useApi();
   const rules = useRules(householdId);
-  const { data: tree } = api.useSuspenseQuery("get", "/households/{household_id}/categories", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: tree } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/categories",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
   const categoryPaths = useMemo(
     () => new Map(flattenCategories(tree.items).map(({ id, path }) => [id, path.join(" › ")])),
     [tree],
@@ -84,11 +90,16 @@ export function useRuleLabels(householdId: string) {
  * member".
  */
 export function useMemberNames(householdId: string): (userId: string) => string {
+  const realmId = useRealmId();
   const { t } = useTranslation("rules");
   const { api } = useApi();
-  const { data: members } = api.useSuspenseQuery("get", "/households/{household_id}/members", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: members } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/members",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
   return (userId) => {
     const member = members.items.find(({ user_id }) => user_id === userId);
     if (member === undefined) {

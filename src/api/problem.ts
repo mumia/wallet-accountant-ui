@@ -28,6 +28,11 @@ export function isRegistrationRequired(error: unknown): boolean {
   );
 }
 
+/** The 403 of a Realm's Operator-only operations to someone admitted who isn't one of its Operators. */
+export function isOperatorRequired(error: unknown): boolean {
+  return isProblem(error) && error.status === 403 && error.type === "/problems/operator-required";
+}
+
 /** A problem about a month: which one, and whose (`account_id`, which can be another Account's). */
 export type MonthProblem = components["schemas"]["MonthProblem"];
 

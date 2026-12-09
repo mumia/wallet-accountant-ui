@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { useApi } from "../api/context";
+import { useRealmId } from "../lib/realm-id";
 import { FormAlert } from "./form-alert";
 import { Button } from "./ui/button";
 import { CurrencyCombobox } from "./currency-combobox";
@@ -16,10 +17,11 @@ import { Input } from "./ui/input";
 /**
  * A new Household's name and Base currency (spec, "First run"): the currency has
  * no default and is chosen from `GET /currencies`. On success it opens the new
- * Household. Used on `/households/new` and in the switcher's Create Household
- * dialog.
+ * Household. Used on `/realms/$realmId/households/new` and in the switcher's
+ * Create Household dialog, and creates it in the current Realm.
  */
 export function HouseholdForm({ onCreated }: { onCreated?: () => void }) {
+  const realmId = useRealmId();
   const { t } = useTranslation();
   const { api } = useApi();
   const queryClient = useQueryClient();
@@ -41,12 +43,18 @@ export function HouseholdForm({ onCreated }: { onCreated?: () => void }) {
     resolver: zodResolver(schema),
     defaultValues: { name: "", baseCurrency: "" },
   });
-  const create = api.useMutation("post", "/households");
+  const create = api.useMutation("post", "/realms/{realm_id}/households");
+  const realmPath = { params: { path: { realm_id: realmId } } };
 
   const openHousehold = async (householdId: string) => {
     onCreated?.();
-    await queryClient.invalidateQueries({ queryKey: ["get", "/households"] });
-    await navigate({ to: "/households/$householdId", params: { householdId } });
+    await queryClient.invalidateQueries({
+      queryKey: ["get", "/realms/{realm_id}/households", realmPath],
+    });
+    await navigate({
+      to: "/realms/$realmId/households/$householdId",
+      params: { realmId, householdId },
+    });
   };
 
   const nameError = form.formState.errors.name?.message;
@@ -60,7 +68,7 @@ export function HouseholdForm({ onCreated }: { onCreated?: () => void }) {
       onSubmit={(event) => {
         void form.handleSubmit(({ name, baseCurrency }) => {
           create.mutate(
-            { body: { name, base_currency: baseCurrency } },
+            { ...realmPath, body: { name, base_currency: baseCurrency } },
             {
               onSuccess: (household) => void openHousehold(household.household_id),
             },

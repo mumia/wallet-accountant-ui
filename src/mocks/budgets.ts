@@ -3,7 +3,7 @@
 // month on, with Month overrides, and the month and year views worked out from
 // the mock's own booked Transactions. Pure functions over the mock state.
 import type { components, Decimal } from "../api/schema.gen";
-import type { MockState, StoredTransaction } from "./db";
+import { findHousehold, type MockState, type StoredTransaction } from "./db";
 import { addMonth, monthOf } from "./months";
 import { currencyPlaces, fromUnits, toUnits } from "./statement-files";
 
@@ -621,7 +621,7 @@ export function mergedOnMove(
   for (let up = parentOf.get(rootId); up !== undefined; up = parentOf.get(rootId)) {
     rootId = up;
   }
-  const household = state.households.find(({ household_id }) => household_id === householdId);
+  const household = findHousehold(state, householdId);
   if (rootId === movedId || !parentOf.has(rootId) || household === undefined) {
     return state;
   }

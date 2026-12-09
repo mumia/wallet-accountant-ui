@@ -11,13 +11,15 @@ import type { Connection } from "../../components/connection-names";
 import { useRefetchAccountReads } from "../../lib/account-query";
 import type { Decimal } from "../../lib/money";
 import { pollNotificationsSoon } from "../../lib/notifications";
+import { useRealmId } from "../../lib/realm-id";
 
 export type StatementImport = components["schemas"]["StatementImport"];
 export type StatementImportPreview = components["schemas"]["StatementImportPreview"];
 
 const previewPath =
-  "/households/{household_id}/connections/{connection_id}/statement-imports/previews";
-const importsPath = "/households/{household_id}/connections/{connection_id}/statement-imports";
+  "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/previews";
+const importsPath =
+  "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports";
 
 /** What the User gave on the file step; it stays in page memory until a reload. */
 export interface StatementInput {
@@ -39,13 +41,16 @@ function multipart(fields: Record<string, Blob | string | undefined>): FormData 
 
 /** The Opening balance preview of an Account's first import. */
 export function usePreview(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ connectionId, input }: { connectionId: string; input: StatementInput }) =>
       unwrap(
         await fetchClient.POST(previewPath, {
-          params: { path: { household_id: householdId, connection_id: connectionId } },
+          params: {
+            path: { realm_id: realmId, household_id: householdId, connection_id: connectionId },
+          },
           body: {
             file: input.file,
             export_balance: input.exportBalance,
@@ -58,7 +63,7 @@ export function usePreview(householdId: string, accountId: string) {
         }),
       ),
     // "Opening balance already recorded": the Account read turns the flow into a later import.
-    onError: () => invalidateAccount(queryClient, householdId, accountId),
+    onError: () => invalidateAccount(queryClient, realmId, householdId, accountId),
   });
 }
 
@@ -67,6 +72,7 @@ export function usePreview(householdId: string, accountId: string) {
  * Afterwards every read it changes is refetched.
  */
 export function useUpload(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
@@ -81,7 +87,9 @@ export function useUpload(householdId: string, accountId: string) {
     }) =>
       unwrap(
         await fetchClient.POST(importsPath, {
-          params: { path: { household_id: householdId, connection_id: connectionId } },
+          params: {
+            path: { realm_id: realmId, household_id: householdId, connection_id: connectionId },
+          },
           body: {
             file: input.file,
             export_balance: input.exportBalance,
@@ -91,23 +99,28 @@ export function useUpload(householdId: string, accountId: string) {
         }),
       ),
     onSuccess: () => {
-      pollNotificationsSoon(queryClient, householdId);
-      return invalidateAfterImport(queryClient, householdId, accountId);
+      pollNotificationsSoon(queryClient, realmId, householdId);
+      return invalidateAfterImport(queryClient, realmId, householdId, accountId);
     },
     // A refusal may mean the Account changed under the flow (its Opening balance
     // recorded since the page opened): the Account read decides first or later.
-    onError: () => invalidateAccount(queryClient, householdId, accountId),
+    onError: () => invalidateAccount(queryClient, realmId, householdId, accountId),
   });
 }
 
 type QueryClient = ReturnType<typeof useQueryClient>;
 
-function invalidateAccount(queryClient: QueryClient, householdId: string, accountId: string) {
+function invalidateAccount(
+  queryClient: QueryClient,
+  realmId: string,
+  householdId: string,
+  accountId: string,
+) {
   return queryClient.invalidateQueries({
     queryKey: [
       "get",
-      "/households/{household_id}/accounts/{account_id}",
-      { params: { path: { household_id: householdId, account_id: accountId } } },
+      "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+      { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
     ],
   });
 }
@@ -117,29 +130,44 @@ function invalidateAccount(queryClient: QueryClient, householdId: string, accoun
  * Accounts overview, the months (their counts, and months it adds), To review,
  * the Transactions (a first import's Opening balance) and the Statement imports.
  */
-function invalidateAfterImport(queryClient: QueryClient, householdId: string, accountId: string) {
-  const account = { params: { path: { household_id: householdId, account_id: accountId } } };
+function invalidateAfterImport(
+  queryClient: QueryClient,
+  realmId: string,
+  householdId: string,
+  accountId: string,
+) {
+  const account = {
+    params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+  };
   return Promise.all([
-    invalidateAccount(queryClient, householdId, accountId),
+    invalidateAccount(queryClient, realmId, householdId, accountId),
     queryClient.invalidateQueries({
       queryKey: [
         "get",
-        "/households/{household_id}/accounts",
-        { params: { path: { household_id: householdId } } },
+        "/realms/{realm_id}/households/{household_id}/accounts",
+        { params: { path: { realm_id: realmId, household_id: householdId } } },
       ],
     }),
     queryClient.invalidateQueries({
-      queryKey: ["get", "/households/{household_id}/accounts/{account_id}/months", account],
-    }),
-    queryClient.invalidateQueries({
       queryKey: [
         "get",
-        "/households/{household_id}/accounts/{account_id}/imported-transactions",
+        "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months",
         account,
       ],
     }),
     queryClient.invalidateQueries({
-      queryKey: ["get", "/households/{household_id}/accounts/{account_id}/transactions", account],
+      queryKey: [
+        "get",
+        "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions",
+        account,
+      ],
+    }),
+    queryClient.invalidateQueries({
+      queryKey: [
+        "get",
+        "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions",
+        account,
+      ],
     }),
     queryClient.invalidateQueries({ queryKey: ["get", importsPath] }),
   ]);
@@ -153,12 +181,17 @@ export function useLatestImportConnection(
   householdId: string,
   connections: readonly Connection[],
 ): string | undefined {
+  const realmId = useRealmId();
   const { api } = useApi();
   const reads = useSuspenseQueries({
     queries: connections.map((connection) =>
       api.queryOptions("get", importsPath, {
         params: {
-          path: { household_id: householdId, connection_id: connection.connection_id },
+          path: {
+            realm_id: realmId,
+            household_id: householdId,
+            connection_id: connection.connection_id,
+          },
         },
       }),
     ),
@@ -185,12 +218,17 @@ export function useAccountStatementImports(
   householdId: string,
   connections: readonly Connection[],
 ): StatementImport[] {
+  const realmId = useRealmId();
   const { api } = useApi();
   return useSuspenseQueries({
     queries: connections.map((connection) =>
       api.queryOptions("get", importsPath, {
         params: {
-          path: { household_id: householdId, connection_id: connection.connection_id },
+          path: {
+            realm_id: realmId,
+            household_id: householdId,
+            connection_id: connection.connection_id,
+          },
         },
       }),
     ),
@@ -207,6 +245,7 @@ export function useAccountStatementImports(
  * Transactions and the Statement imports.
  */
 export function useVoid(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const queryClient = useQueryClient();
   const refetchAccount = useRefetchAccountReads(householdId, accountId);
@@ -216,6 +255,7 @@ export function useVoid(householdId: string, accountId: string) {
         await fetchClient.POST(`${importsPath}/{statement_import_id}/void`, {
           params: {
             path: {
+              realm_id: realmId,
               household_id: householdId,
               connection_id: item.connection_id,
               statement_import_id: item.statement_import_id,
@@ -229,8 +269,12 @@ export function useVoid(householdId: string, accountId: string) {
         queryClient.invalidateQueries({
           queryKey: [
             "get",
-            "/households/{household_id}/accounts/{account_id}/transactions",
-            { params: { path: { household_id: householdId, account_id: accountId } } },
+            "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions",
+            {
+              params: {
+                path: { realm_id: realmId, household_id: householdId, account_id: accountId },
+              },
+            },
           ],
         }),
       ]),

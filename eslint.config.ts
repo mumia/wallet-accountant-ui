@@ -23,6 +23,8 @@ export default defineConfig(
     "src/api/schema.gen.ts",
     ".scratch/",
     "prototypes/",
+    // Agent worktrees (.claude/worktrees/) are other checkouts, linted there.
+    ".claude/",
   ]),
 
   js.configs.recommended,

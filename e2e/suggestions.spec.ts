@@ -9,7 +9,8 @@ import { expectAccessible } from "./axe";
 // Housing from Bol.com household); Café de Jaren has three Similar (Eating
 // out, Food, Groceries); NS Reizigers one Similar (Transport); the salary one
 // Rule (Salary). Ikea, Tikkie, Cafe Lua and Vattenfall have none.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 const toReview = `${main}/to-review`;
 
@@ -130,7 +131,9 @@ test("select all, Accept with each row's Category: each sends its own", async ({
   const accepts = await sentAccepts(page);
   const bodyOf = (id: string) => accepts.find(({ row }) => row.endsWith(id))?.body;
   const sent = await page.evaluate(async () => {
-    const response = await fetch("/api/households/0190f5f2-7c00-7000-8000-000000000001/categories");
+    const response = await fetch(
+      "/api/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001/categories",
+    );
     const { items } = (await response.json()) as {
       items: {
         category_id: string;

@@ -11,40 +11,50 @@ export type ScheduledTransaction = components["schemas"]["ScheduledTransaction"]
 export type ScheduledTerm = components["schemas"]["ScheduledTerm"];
 export type Occurrence = components["schemas"]["Occurrence"];
 
-const path = "/households/{household_id}/scheduled-transactions";
+const path = "/realms/{realm_id}/households/{household_id}/scheduled-transactions";
 const pageSize = 200;
 
 /**
  * The key every read of the Household's Scheduled transactions starts with
  * (openapi-react-query's), so invalidating it refreshes the list and each one's page.
  */
-export const scheduledKey = (householdId: string) =>
-  ["get", path, { params: { path: { household_id: householdId } } }] as const;
+export const scheduledKey = (realmId: string, householdId: string) =>
+  ["get", path, { params: { path: { realm_id: realmId, household_id: householdId } } }] as const;
 
 export { refreshAfterScheduledWrite } from "../../lib/scheduled-reads";
 
 /** One Scheduled transaction's read (`getScheduledTransaction`). */
 export const scheduledTransactionQuery = (
   api: Api["api"],
+  realmId: string,
   householdId: string,
   scheduledTransactionId: string,
 ) =>
   api.queryOptions("get", `${path}/{scheduled_transaction_id}`, {
     params: {
-      path: { household_id: householdId, scheduled_transaction_id: scheduledTransactionId },
+      path: {
+        realm_id: realmId,
+        household_id: householdId,
+        scheduled_transaction_id: scheduledTransactionId,
+      },
     },
   });
 
 /** Its Occurrences dated `from` to `until`, both included, in every state. */
 export const scheduledOccurrencesQuery = (
   api: Api["api"],
+  realmId: string,
   householdId: string,
   scheduledTransactionId: string,
   range: { from: string; until: string },
 ) =>
   api.queryOptions("get", `${path}/{scheduled_transaction_id}/occurrences`, {
     params: {
-      path: { household_id: householdId, scheduled_transaction_id: scheduledTransactionId },
+      path: {
+        realm_id: realmId,
+        household_id: householdId,
+        scheduled_transaction_id: scheduledTransactionId,
+      },
       query: range,
     },
   });
@@ -56,12 +66,13 @@ export const scheduledOccurrencesQuery = (
  */
 export const householdOccurrencesQuery = (
   api: Api["api"],
+  realmId: string,
   householdId: string,
   until: string | undefined,
 ) =>
-  api.queryOptions("get", "/households/{household_id}/occurrences", {
+  api.queryOptions("get", "/realms/{realm_id}/households/{household_id}/occurrences", {
     params: {
-      path: { household_id: householdId },
+      path: { realm_id: realmId, household_id: householdId },
       ...(until === undefined ? {} : { query: { until } }),
     },
   });
@@ -73,11 +84,12 @@ export const householdOccurrencesQuery = (
  */
 export function scheduledTransactionsQuery(
   fetchClient: Api["fetchClient"],
+  realmId: string,
   householdId: string,
   accountId?: string,
 ) {
   return queryOptions({
-    queryKey: [...scheduledKey(householdId), "all-pages", accountId ?? null],
+    queryKey: [...scheduledKey(realmId, householdId), "all-pages", accountId ?? null],
     queryFn: async () => {
       const items: ScheduledTransaction[] = [];
       let cursor: string | undefined;
@@ -85,7 +97,7 @@ export function scheduledTransactionsQuery(
         const page = unwrap(
           await fetchClient.GET(path, {
             params: {
-              path: { household_id: householdId },
+              path: { realm_id: realmId, household_id: householdId },
               query: {
                 limit: pageSize,
                 ...(accountId === undefined ? {} : { account_id: accountId }),

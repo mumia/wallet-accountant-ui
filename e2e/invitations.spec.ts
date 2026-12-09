@@ -7,7 +7,8 @@ import { expectAccessible } from "./axe";
 // Sam issued an hour ago; `?mock-invitation=Ana` one issued by the member Ana
 // (added with `?mock-member=Ana`), and `?mock-invitation=` one by a member with
 // no name.
-const homePath = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const homePath =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const members = `${homePath}/members`;
 const emptyText =
   "No open Invitations. An Invitation works once and expires 24 hours after it's issued.";
@@ -65,6 +66,7 @@ test("Invite someone issues an Invitation, shows its link and code once, then li
   await expect(dialog).toContainText(
     "Whoever opens the link becomes a member and sees all of this Household's Accounts, Transactions and history. Send it only to the person you mean.",
   );
+  await expect(dialog).toContainText("They'll also be admitted to The Examples.");
   await expectAccessible(page);
 
   await dialog.getByRole("button", { name: "Create Invitation" }).click();

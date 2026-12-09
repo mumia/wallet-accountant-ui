@@ -1,6 +1,6 @@
 # 07: Admissions and Operators
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 06
 Waits on backend: no.
 
@@ -25,3 +25,12 @@ Waits on backend: no.
 [spec.md](../spec.md): stories 16–18, 20–21; "Realm settings" (Admissions).
 
 ## Comments
+
+**Implemented (2026-12-09).** Notes for 09, 10 and later:
+
+- **Page:** `features/realm-settings/admissions-page.tsx` (route `settings/admissions.tsx`; its loader reads `listAdmissions` and `/me`, redirects on `operator-required`). Which buttons a row gets is `admissionActions()` in `admission-actions.ts` (unit-tested). Buttons are named "{action}: {member}" (e.g. "Make Operator: Rui"); a disabled one is described by its visible reason. Make Operator and Remove as Operator for someone else need no confirm; a refusal (`last-operator`, 404, …) shows as an alert above the table and the list is read again. `DemoteSelfDialog` invalidates `listRealms` and `getRealm` (not the Admissions list, which would answer 403 and trigger the "no longer an Operator" toast), toasts, and goes to `/realms/$realmId`. `RevokeAdmissionDialog` shows any refusal (`last-member` with its `detail`, `operator-admission`) as the dialog's alert.
+- **Mocks:** `src/mocks/admission-handlers.ts` (`admissionHandlers`, registered after `realmHandlers`): `listAdmissions`, `promoteOperator`, `demoteOperator`, `revokeAdmission`, in the backend's order (Realm 404, `operatorRefusal` 403, then the target's 404, then the 409s). The mock User's own Admission is implied (`mockAdmittedAt`, 2026-01-01T08:00Z, `realmAdmissions()`). Revoking removes the User from every known Household of the Realm they're in and raises `MEMBER_REMOVED` there.
+- **For 09:** each operation raises its Realm Notification through `withRealmNotification(state, realmId, …)` (exported from `admission-handlers.ts`) into the Realm's `realmNotifications`, newest first, unread: `OPERATOR_PROMOTED` (`member`, `promoted_by`; promoting an Operator again raises nothing), `OPERATOR_DEMOTED` (`demoted_by`), `ADMISSION_REVOKED` (`revoked_by`). The seeded Realm has none.
+- **Seed:** "The Examples" now also admits Ana (2026-05-20, in no Household), so a revoke can succeed; Rui (only member of Beach house) gives `last-member`.
+- **E2e** is in its own file, `e2e/realm-settings-admissions.spec.ts`, so 08 and 09 editing `realm-settings.spec.ts` in parallel don't conflict.
+- `SectionPlaceholder` still lists `"admissions"` in its type, untouched to avoid conflicts with 08/09; whoever removes the last placeholder can delete it.

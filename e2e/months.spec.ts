@@ -7,7 +7,8 @@ import { expectAccessible } from "./axe";
 // with a €200.00 deposit Accepted and €2.10 Interest pending (computed balance
 // €1,600.00); November not open yet, with a deposit pending and, from a second
 // import, a Suspected duplicate of it.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const savings = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000103`;
 const creditCard = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000102`;
 const interest = "Oct 31, 2026, Interest, €2.10";

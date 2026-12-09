@@ -8,7 +8,7 @@ import { expectAccessible } from "./axe";
 // Accepted rows include October's Eetcafé de Jaren (Food) and De Jaren Deli
 // (Groceries), which a description "jaren" Rule in Eating out recategorises.
 const homeId = "0190f5f2-7c00-7000-8000-000000000001";
-const home = `/households/${homeId}`;
+const home = `/realms/0190f5f2-7c00-7000-8000-000000000a01/households/${homeId}`;
 const applications = `${home}/rules/applications`;
 
 const toasts = (page: Page) => page.getByRole("region", { name: /Notifications/ });
@@ -173,14 +173,16 @@ test("Undo of an application undone elsewhere says so and hides Undo", async ({ 
 
   // Another tab undoes it first.
   await page.evaluate(async (householdId) => {
-    const response = await fetch(`/api/households/${householdId}/rule-applications`);
+    const response = await fetch(
+      `/api/realms/0190f5f2-7c00-7000-8000-000000000a01/households/${householdId}/rule-applications`,
+    );
     const { items } = (await response.json()) as { items: { rule_application_id: string }[] };
     const [latest] = items;
     if (latest === undefined) {
       throw new Error("No Rule application");
     }
     await fetch(
-      `/api/households/${householdId}/rule-applications/${latest.rule_application_id}/undo`,
+      `/api/realms/0190f5f2-7c00-7000-8000-000000000a01/households/${householdId}/rule-applications/${latest.rule_application_id}/undo`,
       { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } },
     );
   }, homeId);

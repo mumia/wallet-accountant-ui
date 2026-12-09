@@ -5,8 +5,10 @@ import { lastWrite, recordRuleWrites, writeCount } from "./rule-writes";
 
 // "Home" in the default mock scenario (src/mocks/db.ts) has four Rules:
 // Bol.com, Bol.com household, Online shops and Salary. "Cabin" has none.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
-const cabin = "/households/0190f5f2-7c00-7000-8000-000000000002";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
+const cabin =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000002";
 
 const navigation = (page: Page) => page.getByRole("navigation", { name: "Household" });
 const rowOf = (page: Page, name: string) =>

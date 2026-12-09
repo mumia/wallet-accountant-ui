@@ -43,17 +43,19 @@ import {
 } from "./scheduled-query";
 import { ExpectsCell } from "./expects-cell";
 import { isEnded, type TextContext } from "./scheduled-text";
+import { useRealmId } from "../../lib/realm-id";
 
 /** "This Scheduled transaction was deleted.", with the way back to the list. */
 export function ScheduledGone({ householdId }: { householdId: string }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   return (
     <div className="mx-auto grid max-w-2xl gap-3">
       <h1 className="text-2xl font-semibold tracking-tight">{t("detail.gone")}</h1>
       <p>
         <Link
-          to="/households/$householdId/scheduled"
-          params={{ householdId }}
+          to="/realms/$realmId/households/$householdId/scheduled"
+          params={{ realmId, householdId }}
           search={{ tab: "scheduled-transactions" }}
           className="underline underline-offset-4"
         >
@@ -79,6 +81,7 @@ export function ScheduledDetail({
   /** The first month of Occurrences shown. */
   from: Month | undefined;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { api, fetchClient } = useApi();
   const navigate = useNavigate();
@@ -88,13 +91,13 @@ export function ScheduledDetail({
   const short = (date: string) => formatDateShort(date as IsoDate, currentYear);
   const range = occurrenceRange(from, today);
 
-  const params = { params: { path: { household_id: householdId } } };
+  const params = { params: { path: { realm_id: realmId, household_id: householdId } } };
   // The route's loader has read these; the Accounts come with the shell.
   const { data: scheduled } = useSuspenseQuery(
-    scheduledTransactionQuery(api, householdId, scheduledTransactionId),
+    scheduledTransactionQuery(api, realmId, householdId, scheduledTransactionId),
   );
   const { data: occurrenceList } = useSuspenseQuery(
-    scheduledOccurrencesQuery(api, householdId, scheduledTransactionId, {
+    scheduledOccurrencesQuery(api, realmId, householdId, scheduledTransactionId, {
       from: range.fromDate,
       until: range.untilDate,
     }),
@@ -102,12 +105,12 @@ export function ScheduledDetail({
   const occurrences = occurrenceList.items;
   const { data: accounts } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts",
+    "/realms/{realm_id}/households/{household_id}/accounts",
     params,
   );
   const { data: tree } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/categories",
+    "/realms/{realm_id}/households/{household_id}/categories",
     params,
   );
   const accountNames = useMemo(
@@ -137,7 +140,7 @@ export function ScheduledDetail({
   const monthsRead = useQueries({
     queries: ledgers.flatMap((accountId) =>
       matchedMonths(occurrences, window).map((month) =>
-        monthTransactionsQuery(fetchClient, householdId, accountId, month),
+        monthTransactionsQuery(fetchClient, realmId, householdId, accountId, month),
       ),
     ),
   });
@@ -169,8 +172,8 @@ export function ScheduledDetail({
 
   const showFrom = (month: Month) => {
     void navigate({
-      to: "/households/$householdId/scheduled/$scheduledTransactionId",
-      params: { householdId, scheduledTransactionId },
+      to: "/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId",
+      params: { realmId, householdId, scheduledTransactionId },
       search: { from: month },
       replace: true,
     });
@@ -180,8 +183,8 @@ export function ScheduledDetail({
     <div className="mx-auto grid max-w-5xl gap-6">
       <div className="grid gap-2">
         <Link
-          to="/households/$householdId/scheduled"
-          params={{ householdId }}
+          to="/realms/$realmId/households/$householdId/scheduled"
+          params={{ realmId, householdId }}
           search={{ tab: "scheduled-transactions" }}
           className={buttonVariants({ variant: "link", className: "justify-self-start px-0" })}
         >

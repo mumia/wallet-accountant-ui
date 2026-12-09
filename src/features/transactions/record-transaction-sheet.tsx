@@ -41,6 +41,7 @@ import { formatDecimal, formatMoney, type Decimal } from "../../lib/money";
 import { canTakeLegOn, takesPartInTransfers } from "../../lib/transfers";
 import { formatMonth, type Month } from "../../lib/month";
 import { transactionsKey } from "./transactions-query";
+import { useRealmId } from "../../lib/realm-id";
 
 type Account = components["schemas"]["Account"];
 
@@ -59,12 +60,13 @@ export function RecordTransactionProvider({
   accountId: string;
   children: ReactNode;
 }) {
+  const realmId = useRealmId();
   const { api } = useApi();
   // The route's loader has fetched it already.
   const { data: account } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}",
-    { params: { path: { household_id: householdId, account_id: accountId } } },
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+    { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
   );
   return isCash(account) ? (
     <CashRecording householdId={householdId} account={account}>
@@ -138,6 +140,7 @@ function RecordForm({
   prefill: RecordPrefill;
   onClose: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const { api } = useApi();
   const queryClient = useQueryClient();
@@ -152,12 +155,16 @@ function RecordForm({
   const currencies = api.useQuery("get", "/currencies");
   const decimalPlaces =
     currencies.data?.items.find(({ code }) => code === account.currency)?.decimal_places ?? 2;
-  const categories = api.useQuery("get", "/households/{household_id}/categories", {
-    params: { path: { household_id: householdId } },
-  });
+  const categories = api.useQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/categories",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
   const flat = useMemo(() => flattenCategories(categories.data?.items ?? []), [categories.data]);
-  const accounts = api.useQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
+  const accounts = api.useQuery("get", "/realms/{realm_id}/households/{household_id}/accounts", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   });
   // A Transfer's Counterpart: any other Household Account in the same currency
   // that takes part in Transfers: never a loan or crypto wallet (statement-transfers spec).
@@ -173,7 +180,7 @@ function RecordForm({
   );
   const record = api.useMutation(
     "post",
-    "/households/{household_id}/accounts/{account_id}/transactions",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions",
   );
   const range = cashDateRange(account);
   // The Category a sign change cleared, named until another is picked.
@@ -281,7 +288,11 @@ function RecordForm({
           record.mutate(
             {
               params: {
-                path: { household_id: householdId, account_id: account.account_id },
+                path: {
+                  realm_id: realmId,
+                  household_id: householdId,
+                  account_id: account.account_id,
+                },
               },
               body: {
                 date: values.date,
@@ -306,15 +317,15 @@ function RecordForm({
                 );
                 void Promise.all([
                   queryClient.invalidateQueries({
-                    queryKey: transactionsKey(householdId, account.account_id),
+                    queryKey: transactionsKey(realmId, householdId, account.account_id),
                   }),
                   refetchAccount(),
                   ...(counterpartId !== undefined && counterpartIsCash
                     ? [
                         queryClient.invalidateQueries({
-                          queryKey: transactionsKey(householdId, counterpartId),
+                          queryKey: transactionsKey(realmId, householdId, counterpartId),
                         }),
-                        refetchAccountReads(queryClient, householdId, counterpartId),
+                        refetchAccountReads(queryClient, realmId, householdId, counterpartId),
                       ]
                     : []),
                 ]);

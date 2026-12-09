@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 
 import type { components } from "../api/schema.gen";
 import { mockDb } from "../test/server";
-import { invitingHousehold, mockUserId, seededHousehold, withInvitation, withMember } from "./db";
+import {
+  invitingHousehold,
+  mockUserId,
+  seededHousehold,
+  withInvitation,
+  withMember,
+  withoutHousehold,
+  seededRealm,
+} from "./db";
 
 const api = "http://localhost/api";
 const home = seededHousehold.household_id;
@@ -27,14 +35,17 @@ async function call(method: string, path: string, options: { body?: unknown; key
 async function issue(key?: string) {
   const { status, body } = await call(
     "POST",
-    `/households/${home}/invitations`,
+    `/realms/${seededRealm.id}/households/${home}/invitations`,
     key === undefined ? {} : { key },
   );
   return { status, body: body as IssuedInvitation };
 }
 
 async function list(householdId = home) {
-  const { status, body } = await call("GET", `/households/${householdId}/invitations`);
+  const { status, body } = await call(
+    "GET",
+    `/realms/${seededRealm.id}/households/${householdId}/invitations`,
+  );
   return { status, body: body as InvitationList };
 }
 
@@ -82,13 +93,18 @@ describe("the mock's Invitations", () => {
 
   it("revokes an open one, and answers 404 for one that isn't open", async () => {
     const { body } = await issue();
-    const path = `/households/${home}/invitations/${body.invitation_id}`;
+    const path = `/realms/${seededRealm.id}/households/${home}/invitations/${body.invitation_id}`;
 
     expect((await call("DELETE", path)).status).toBe(204);
     expect((await list()).body.items).toEqual([]);
     expect((await call("DELETE", path)).status).toBe(404);
     expect(
-      (await call("DELETE", `/households/${home}/invitations/${crypto.randomUUID()}`)).status,
+      (
+        await call(
+          "DELETE",
+          `/realms/${seededRealm.id}/households/${home}/invitations/${crypto.randomUUID()}`,
+        )
+      ).status,
     ).toBe(404);
   });
 
@@ -107,34 +123,35 @@ describe("the mock's Invitations", () => {
 
     expect((await list()).body.items).toEqual([]);
     expect(
-      (await call("DELETE", `/households/${home}/invitations/${body.invitation_id}`)).status,
+      (
+        await call(
+          "DELETE",
+          `/realms/${seededRealm.id}/households/${home}/invitations/${body.invitation_id}`,
+        )
+      ).status,
     ).toBe(404);
   });
 
   it("marks one redeemed when its code is used to join: it leaves the list and works once", async () => {
     const { body } = await issue();
     // The mock User left Home, so its code lets them back in.
-    const state = mockDb.read();
-    mockDb.write({
-      ...state,
-      households: state.households.filter(({ household_id }) => household_id !== home),
-    });
+    mockDb.write(withoutHousehold(mockDb.read(), home));
 
-    const joined = await call("POST", "/memberships", { body: { invitation_code: body.code } });
-    expect(joined).toEqual({ status: 201, body: seededHousehold });
+    const joined = await call("POST", "/redemptions", { body: { invitation_code: body.code } });
+    expect(joined).toMatchObject({ status: 201, body: { household: seededHousehold } });
     expect((await list()).body.items).toEqual([]);
 
-    mockDb.write({
-      ...mockDb.read(),
-      households: mockDb.read().households.filter(({ household_id }) => household_id !== home),
-    });
-    const again = await call("POST", "/memberships", { body: { invitation_code: body.code } });
+    mockDb.write(withoutHousehold(mockDb.read(), home));
+    const again = await call("POST", "/redemptions", { body: { invitation_code: body.code } });
     expect(again.status).toBe(422);
   });
 
   it("answers 404 for a Household the caller isn't a member of", async () => {
     const householdId = invitingHousehold.household_id;
     expect((await list(householdId)).status).toBe(404);
-    expect((await call("POST", `/households/${householdId}/invitations`)).status).toBe(404);
+    expect(
+      (await call("POST", `/realms/${seededRealm.id}/households/${householdId}/invitations`))
+        .status,
+    ).toBe(404);
   });
 });

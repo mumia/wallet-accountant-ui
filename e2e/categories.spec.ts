@@ -4,7 +4,8 @@ import { comboboxListOpen, expectAccessible } from "./axe";
 
 // "Home" in the default mock scenario (src/mocks/db.ts): Food › Eating out,
 // Food › Groceries, Housing › Rent, Transport; Salary; and the Internal three.
-const categories = "/households/0190f5f2-7c00-7000-8000-000000000001/categories";
+const categories =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001/categories";
 
 const section = (page: Page, name: string) => page.getByRole("region", { name });
 const row = (page: Page, name: string) =>

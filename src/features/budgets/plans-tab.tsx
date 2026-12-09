@@ -12,6 +12,7 @@ import { useClearOverride, type BudgetCategory, type BudgetDialog } from "./budg
 import { useBudgets } from "../../lib/budget-query";
 import { nowAndNext, timeline, type Budget, type TimelineEntry } from "./plan";
 import { useBaseCurrency, usePlanText } from "./plan-text";
+import { useRealmId } from "../../lib/realm-id";
 
 export const badgeClass =
   "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium";
@@ -198,6 +199,7 @@ function TimelineRow({
   entry: TimelineEntry;
   currency: string;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("budgets");
   const text = usePlanText(currency);
   const textId = useId();
@@ -239,6 +241,7 @@ function TimelineRow({
             {
               params: {
                 path: {
+                  realm_id: realmId,
                   household_id: householdId,
                   category_id: category.category_id,
                   month: entry.month,

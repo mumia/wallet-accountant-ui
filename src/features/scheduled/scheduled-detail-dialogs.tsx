@@ -63,10 +63,12 @@ import {
   type ScheduledTransaction,
 } from "./scheduled-query";
 import { ErrorLine, PreviewLine, TermFields } from "./scheduled-term-fields";
+import { useRealmId } from "../../lib/realm-id";
 
 export type DetailDialog = "change" | "edit" | "end" | "delete";
 
-const path = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}";
+const path =
+  "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}";
 
 interface DialogProps {
   householdId: string;
@@ -138,16 +140,17 @@ export function DetailDialogs({
 
 /** The Account, Categories and currency the term fields need; the route's loader read them. */
 function useTermData(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { api } = useApi();
-  const params = { params: { path: { household_id: householdId } } };
+  const params = { params: { path: { realm_id: realmId, household_id: householdId } } };
   const { data: accounts } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts",
+    "/realms/{realm_id}/households/{household_id}/accounts",
     params,
   );
   const { data: tree } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/categories",
+    "/realms/{realm_id}/households/{household_id}/categories",
     params,
   );
   const { data: currencies } = api.useSuspenseQuery("get", "/currencies");
@@ -184,6 +187,7 @@ const termKeys = [
  * force at From and refilled when From changes.
  */
 function ChangeForm({ householdId, scheduled, settled, onDone }: DialogProps) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { api } = useApi();
   const queryClient = useQueryClient();
@@ -255,6 +259,7 @@ function ChangeForm({ householdId, scheduled, settled, onDone }: DialogProps) {
       {
         params: {
           path: {
+            realm_id: realmId,
             household_id: householdId,
             scheduled_transaction_id: scheduled.scheduled_transaction_id,
           },
@@ -360,6 +365,7 @@ function ChangeForm({ householdId, scheduled, settled, onDone }: DialogProps) {
 
 /** Edit name, window and end: sends only what changed; a blank end removes it. */
 function EditForm({ householdId, scheduled, settled, onDone }: DialogProps) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { api } = useApi();
   const queryClient = useQueryClient();
@@ -401,6 +407,7 @@ function EditForm({ householdId, scheduled, settled, onDone }: DialogProps) {
       {
         params: {
           path: {
+            realm_id: realmId,
             household_id: householdId,
             scheduled_transaction_id: scheduled.scheduled_transaction_id,
           },
@@ -533,6 +540,7 @@ function EndDateField({
 
 /** End: the last date an Occurrence can fall on, from today or after the settled date. */
 function EndForm({ householdId, scheduled, settled, onDone }: DialogProps) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { api } = useApi();
   const queryClient = useQueryClient();
@@ -564,6 +572,7 @@ function EndForm({ householdId, scheduled, settled, onDone }: DialogProps) {
       {
         params: {
           path: {
+            realm_id: realmId,
             household_id: householdId,
             scheduled_transaction_id: scheduled.scheduled_transaction_id,
           },
@@ -635,6 +644,7 @@ function DeleteForm({
   onDone,
   onEndInstead,
 }: DialogProps & { onEndInstead: () => void }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { api } = useApi();
   const queryClient = useQueryClient();
@@ -644,6 +654,7 @@ function DeleteForm({
   const refused = remove.isError && isSettledRefusal(remove.error);
   const params = {
     path: {
+      realm_id: realmId,
       household_id: householdId,
       scheduled_transaction_id: scheduled.scheduled_transaction_id,
     },
@@ -688,14 +699,15 @@ function DeleteForm({
                   infoToast(t("detail.delete.deleted", { name: scheduled.name }));
                   onDone();
                   void navigate({
-                    to: "/households/$householdId/scheduled",
-                    params: { householdId },
+                    to: "/realms/$realmId/households/$householdId/scheduled",
+                    params: { realmId, householdId },
                     search: { tab: "scheduled-transactions" },
                   }).then(() => {
                     // Its page reads 404 now: dropped, not read again.
                     queryClient.removeQueries({
                       queryKey: scheduledTransactionQuery(
                         api,
+                        realmId,
                         householdId,
                         scheduled.scheduled_transaction_id,
                       ).queryKey,

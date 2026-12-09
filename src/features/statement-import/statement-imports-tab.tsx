@@ -19,6 +19,7 @@ import { addMonths, formatMonth, type Month } from "../../lib/month";
 import { formatMoney } from "../../lib/money";
 import { useAccountStatementImports, type StatementImport } from "./statement-import-query";
 import { VoidDialog, importedOn } from "./void-dialog";
+import { useRealmId } from "../../lib/realm-id";
 
 /** The Balance check values the contract lists. It is an extensible enum: an unknown value is shown as sent. */
 const checks = ["PASSED", "WAITING", "FAILED"] as const;
@@ -47,18 +48,21 @@ export function StatementImportsTab({
   accountId: string;
   highlighted: string | undefined;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("statementImport");
   const { api } = useApi();
-  const path = { params: { path: { household_id: householdId, account_id: accountId } } };
+  const path = {
+    params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+  };
   // The route's loaders have fetched these.
   const { data: account } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
     path,
   );
   const { data: connectionList } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}/connections",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections",
     path,
   );
   const names = new Map(
@@ -91,8 +95,8 @@ export function StatementImportsTab({
           <CardContent className="grid justify-items-start gap-3">
             <p>{t("list.empty")}</p>
             <Link
-              to="/households/$householdId/accounts/$accountId/statement-imports/new"
-              params={{ householdId, accountId }}
+              to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new"
+              params={{ realmId, householdId, accountId }}
               className={buttonVariants()}
             >
               {t("void.importStatement")}
@@ -252,10 +256,11 @@ function VoidAction({
   openMonth: Month;
   onVoid: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("statementImport");
   const reasonsId = useId();
   const blocked = item.void_blocked_by.length > 0;
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
   const linkClass = "text-xs font-medium underline underline-offset-4";
   const latestClosed = addMonths(openMonth, -1);
   return (
@@ -277,7 +282,7 @@ function VoidAction({
               <span>{isKnownBlock(block) ? t(`list.blocked.${block}`) : block}</span>
               {block === "HAS_ACCEPTED_ROWS" && (
                 <Link
-                  to="/households/$householdId/accounts/$accountId/transactions"
+                  to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
                   params={params}
                   search={{ booking_month: openMonth }}
                   className={linkClass}
@@ -287,7 +292,7 @@ function VoidAction({
               )}
               {block === "TOUCHES_CLOSED_MONTH" && (
                 <Link
-                  to="/households/$householdId/accounts/$accountId/months/$bookingMonth"
+                  to="/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth"
                   params={{ ...params, bookingMonth: latestClosed }}
                   className={linkClass}
                 >

@@ -3,7 +3,8 @@
 // is put where oidc-client-ts keeps it, so the app starts without Zitadel or a
 // backend. Only a `--mode mock` build includes this file.
 //
-// `?mock-scenario=new-user` (or `registered`, `household`, `unnamed`) on any page starts the
+// `?mock-scenario=new-user` (or `registered`, `household`, `unnamed`, `multi-realm`,
+// `member-only`) on any page starts the
 // tab's mock data over from that scenario (src/mocks/db.ts); the parameter is
 // then removed from the address. `?mock-fail=<path end>:<count>` makes the next
 // <count> API requests whose path ends that way fail with a 503;
@@ -17,6 +18,12 @@
 // User. It can be repeated.
 // `?mock-remove-me=<household ID>:<count>` has a member remove the User from that
 // Household after the next <count> reads of it, as if from another browser.
+// `?mock-revoke-me` revokes the User's Admission to the Realm in the page's
+// path (`/realms/<ID>/…`), as an Operator would from another browser; with no
+// Realm left, they are Unregistered and every call under a Realm answers 403
+// `registration-required`.
+// `?mock-demote-me` has an Operator demote the User from another browser just
+// before their next Operator-only call, which answers 403 `operator-required`.
 // `?mock-others-leave` has the other members of a Household leave just before
 // the User's next Remove or Leave in it: Remove gets 404, Leave 409 last-member.
 // `?mock-old-rows` lists Transactions without `match_inseparable`, as a backend
@@ -27,7 +34,15 @@ import { HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
 import { User } from "oidc-client-ts";
 
-import { createMockDb, isScenario, withHistory, withInvitation, withMember } from "./db";
+import {
+  createMockDb,
+  isScenario,
+  withHistory,
+  withInvitation,
+  withDemotion,
+  withMember,
+  withoutAdmission,
+} from "./db";
 import { createHandlers } from "./handlers";
 import { http } from "./http";
 
@@ -72,6 +87,8 @@ const failureParameter = "mock-fail";
 const memberParameter = "mock-member";
 const removalParameter = "mock-remove-me";
 const invitationParameter = "mock-invitation";
+const revocationParameter = "mock-revoke-me";
+const demotionParameter = "mock-demote-me";
 const othersLeaveParameter = "mock-others-leave";
 const historyParameter = "mock-history";
 const oldRowsParameter = "mock-old-rows";
@@ -117,6 +134,19 @@ export async function startMockApi(): Promise<void> {
       removal: { householdId: removal[1], remaining: Number(removal[2]) },
     });
     url.searchParams.delete(removalParameter);
+    window.history.replaceState(window.history.state, "", url);
+  }
+  if (url.searchParams.has(revocationParameter)) {
+    const realmId = /^\/realms\/([^/]+)/.exec(url.pathname)?.[1];
+    if (realmId !== undefined) {
+      db.write(withoutAdmission(db.read(), decodeURIComponent(realmId)));
+    }
+    url.searchParams.delete(revocationParameter);
+    window.history.replaceState(window.history.state, "", url);
+  }
+  if (url.searchParams.has(demotionParameter)) {
+    db.write(withDemotion(db.read()));
+    url.searchParams.delete(demotionParameter);
     window.history.replaceState(window.history.state, "", url);
   }
   const history = Number(url.searchParams.get(historyParameter) ?? "0");

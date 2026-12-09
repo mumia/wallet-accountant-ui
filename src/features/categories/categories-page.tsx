@@ -13,6 +13,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import type { CategoryNode } from "../../lib/categories";
 import { CategoryDialogs, type CategoryDialog } from "./category-dialogs";
+import { useRealmId } from "../../lib/realm-id";
 
 const sections = ["EXPENSE", "INCOME", "INTERNAL"] as const;
 type Section = (typeof sections)[number];
@@ -23,12 +24,17 @@ type Section = (typeof sections)[number];
  * system and have no actions.
  */
 export function CategoriesPage({ householdId }: { householdId: string }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("categories");
   const { api } = useApi();
   // The route's loader has fetched it already.
-  const { data: tree } = api.useSuspenseQuery("get", "/households/{household_id}/categories", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: tree } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/categories",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
   const [dialog, setDialog] = useState<CategoryDialog | null>(null);
 
   return (

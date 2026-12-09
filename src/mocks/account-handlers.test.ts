@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseExactJson } from "../api/exact-json";
 import type { components } from "../api/schema.gen";
+import { seededRealm } from "./db";
 
 const api = "http://localhost/api";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
@@ -24,7 +25,7 @@ async function call(method: string, path: string, body?: string) {
 const addAccount = (fields: string, startDate = "2026-11-26") =>
   call(
     "POST",
-    `/households/${home}/accounts`,
+    `/realms/${seededRealm.id}/households/${home}/accounts`,
     `{"name":"Wallet","currency":"EUR","start_date":"${startDate}",${fields}}`,
   );
 
@@ -40,14 +41,18 @@ async function addWallet(startDate?: string) {
 const recount = (accountId: string, count: string, again = count) =>
   call(
     "POST",
-    `/households/${home}/accounts/${accountId}/opening-count`,
+    `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}/opening-count`,
     `{"opening_count":{"amount":${count},"currency":"EUR"},"opening_count_confirmation":{"amount":${again},"currency":"EUR"}}`,
   );
 
 const transactionsOf = async (accountId: string) =>
   (
-    (await call("GET", `/households/${home}/accounts/${accountId}/transactions`))
-      .body as TransactionList
+    (
+      await call(
+        "GET",
+        `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}/transactions`,
+      )
+    ).body as TransactionList
   ).items;
 
 describe("POST …/accounts", () => {
@@ -66,7 +71,7 @@ describe("POST …/accounts", () => {
     });
     const transactions = await call(
       "GET",
-      `/households/${home}/accounts/${account.account_id}/transactions`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${account.account_id}/transactions`,
     );
     expect((transactions.body as TransactionList).items).toMatchObject([
       {
@@ -115,7 +120,7 @@ describe("POST …/accounts", () => {
 
     const { status, body: problem } = await call(
       "POST",
-      `/households/${home}/accounts/${(body as Account).account_id}/connections`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${(body as Account).account_id}/connections`,
       `{"name":"Statements","kind":"STATEMENT_FILE_IMPORT"}`,
     );
     expect(status).toBe(422);
@@ -148,7 +153,10 @@ describe("POST …/accounts/{id}/opening-count", () => {
       },
     ]);
     expect(items[0]?.reversed_by_transaction_id).toBe(items[1]?.transaction_id);
-    const account = await call("GET", `/households/${home}/accounts/${wallet.account_id}`);
+    const account = await call(
+      "GET",
+      `/realms/${seededRealm.id}/households/${home}/accounts/${wallet.account_id}`,
+    );
     expect(account.body).toMatchObject({ balance: { amount: "45.50" } });
   });
 
@@ -186,7 +194,7 @@ describe("POST …/accounts/{id}/opening-count", () => {
     const wallet = await addWallet("2025-01-15");
     const closed = await call(
       "POST",
-      `/households/${home}/accounts/${wallet.account_id}/months/2025-01/close`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${wallet.account_id}/months/2025-01/close`,
       `{"statement_balance":{"amount":40.00,"currency":"EUR"},"counted_on":"2025-02-01"}`,
     );
     expect(closed.status).toBe(200);

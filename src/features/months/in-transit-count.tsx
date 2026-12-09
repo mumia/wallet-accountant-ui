@@ -3,6 +3,7 @@ import { ArrowLeftRightIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { Month } from "../../lib/month";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * A month's Transfer legs In transit (cash-accounts-and-transfers spec,
@@ -21,6 +22,7 @@ export function InTransitCount({
   month: Month;
   count: number;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("months");
   if (count <= 0) {
     return null;
@@ -29,8 +31,8 @@ export function InTransitCount({
     <p className="flex items-center gap-2 text-sm">
       <ArrowLeftRightIcon aria-hidden="true" className="size-4" />
       <Link
-        to="/households/$householdId/accounts/$accountId/transactions"
-        params={{ householdId, accountId }}
+        to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
+        params={{ realmId, householdId, accountId }}
         search={{ booking_month: month, in_transit: true }}
         className="underline underline-offset-4"
       >

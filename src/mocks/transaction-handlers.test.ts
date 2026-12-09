@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseExactJson } from "../api/exact-json";
 import type { components } from "../api/schema.gen";
 import { mockDb } from "../test/server";
+import { seededRealm } from "./db";
 
 const api = "http://localhost/api";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
@@ -36,20 +37,25 @@ const today = () => new Date().toISOString().slice(0, 10);
 async function addWallet(startDate = today(), name = "Wallet") {
   const { body } = await call(
     "POST",
-    `/households/${home}/accounts`,
+    `/realms/${seededRealm.id}/households/${home}/accounts`,
     `{"name":"${name}","kind":"CASH","currency":"EUR","start_date":"${startDate}","opening_count":{"amount":40.00,"currency":"EUR"},"opening_count_confirmation":{"amount":40.00,"currency":"EUR"}}`,
   );
   return body as Account;
 }
 
 const record = (accountId: string, fields: string, key?: string) =>
-  call("POST", `/households/${home}/accounts/${accountId}/transactions`, `{${fields}}`, key);
+  call(
+    "POST",
+    `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}/transactions`,
+    `{${fields}}`,
+    key,
+  );
 
 const coffee = (date = today(), amount = "-2.50") =>
   `"date":"${date}","amount":{"amount":${amount},"currency":"EUR"},"description":"Coffee"`;
 
 async function categoryId(name: string) {
-  const { body } = await call("GET", `/households/${home}/categories`);
+  const { body } = await call("GET", `/realms/${seededRealm.id}/households/${home}/categories`);
   const find = (nodes: CategoryTree["items"]): string | undefined => {
     for (const node of nodes) {
       const found = node.name === name ? node.category_id : find(node.children ?? []);
@@ -64,12 +70,19 @@ async function categoryId(name: string) {
 
 const transactionsOf = async (accountId: string) =>
   (
-    (await call("GET", `/households/${home}/accounts/${accountId}/transactions`))
-      .body as TransactionList
+    (
+      await call(
+        "GET",
+        `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}/transactions`,
+      )
+    ).body as TransactionList
   ).items;
 
 const balanceOf = async (accountId: string) =>
-  ((await call("GET", `/households/${home}/accounts/${accountId}`)).body as Account).balance;
+  (
+    (await call("GET", `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}`))
+      .body as Account
+  ).balance;
 
 describe("POST …/accounts/{id}/transactions", () => {
   it("records a Transaction in a Category, and the balance follows", async () => {
@@ -187,7 +200,7 @@ describe("POST …/accounts/{id}/transactions", () => {
     const wallet = await addWallet("2025-01-15");
     const closed = await call(
       "POST",
-      `/households/${home}/accounts/${wallet.account_id}/months/2025-01/close`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${wallet.account_id}/months/2025-01/close`,
       `{"statement_balance":{"amount":40.00,"currency":"EUR"},"counted_on":"2025-02-01"}`,
     );
     expect(closed.status).toBe(200);
@@ -219,7 +232,7 @@ describe("the Category direction rule", () => {
   async function mainNovember(description: string) {
     const { body } = await call(
       "GET",
-      `/households/${home}/accounts/${main}/transactions?booking_month=2026-11`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${main}/transactions?booking_month=2026-11`,
     );
     const found = (body as TransactionList).items.find(
       (transaction) => transaction.description === description,
@@ -277,7 +290,7 @@ describe("the Category direction rule", () => {
 
     const { status, body } = await call(
       "PATCH",
-      `/households/${home}/transactions/${bol.transaction_id}`,
+      `/realms/${seededRealm.id}/households/${home}/transactions/${bol.transaction_id}`,
       `{"category_id":"${salary}"}`,
     );
 
@@ -293,7 +306,7 @@ describe("the Category direction rule", () => {
 
   it("refuses Accept with the wrong kind, leaving the row To review", async () => {
     const salary = await categoryId("Salary");
-    const path = `/households/${home}/imported-transactions/${cafeRow}`;
+    const path = `/realms/${seededRealm.id}/households/${home}/imported-transactions/${cafeRow}`;
 
     const { status, body } = await call("POST", `${path}/accept`, `{"category_id":"${salary}"}`);
 
@@ -316,8 +329,12 @@ describe("Transfer legs", () => {
     `"date":"${today()}","amount":{"amount":${amount},"currency":"EUR"},"description":"ATM","counterpart_account_id":"${counterpart}"`;
   const inTransit = async (accountId: string) =>
     (
-      (await call("GET", `/households/${home}/accounts/${accountId}/transactions?in_transit=true`))
-        .body as TransactionList
+      (
+        await call(
+          "GET",
+          `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}/transactions?in_transit=true`,
+        )
+      ).body as TransactionList
     ).items;
 
   it("records a leg to a statement Account In transit, against Account transfer", async () => {
@@ -357,7 +374,7 @@ describe("Transfer legs", () => {
         (
           await call(
             "GET",
-            `/households/${home}/accounts/${wallet.account_id}/transactions?in_transit=true${query}`,
+            `/realms/${seededRealm.id}/households/${home}/accounts/${wallet.account_id}/transactions?in_transit=true${query}`,
           )
         ).body as TransactionList
       ).items.map(({ transaction_id }) => transaction_id);
@@ -419,7 +436,7 @@ describe("Transfer legs", () => {
     const wallet = await addWallet();
     const { body: dollars } = await call(
       "POST",
-      `/households/${home}/accounts`,
+      `/realms/${seededRealm.id}/households/${home}/accounts`,
       `{"name":"Dollars","kind":"BANK_ACCOUNT","currency":"USD","start_date":"${today()}"}`,
     );
 
@@ -482,7 +499,7 @@ describe("Transfer legs", () => {
     const purse = await addWallet("2026-01-05", "Purse");
     await call(
       "POST",
-      `/households/${home}/accounts/${purse.account_id}/months/2026-01/close`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${purse.account_id}/months/2026-01/close`,
       `{"statement_balance":{"amount":40.00,"currency":"EUR"},"counted_on":"2026-02-01"}`,
     );
 
@@ -503,7 +520,7 @@ describe("Transfer legs", () => {
 
     const { status, body: refused } = await call(
       "PATCH",
-      `/households/${home}/transactions/${(body as Transaction).transaction_id}`,
+      `/realms/${seededRealm.id}/households/${home}/transactions/${(body as Transaction).transaction_id}`,
       `{"category_id":"${await categoryId("Salary")}"}`,
     );
 
@@ -527,12 +544,12 @@ describe("a cash Transaction's Other party", () => {
     const replayed = await record(wallet.account_id, withCafe(coffee()), key);
     const changed = await call(
       "PATCH",
-      `/households/${home}/transactions/${recorded.transaction_id}`,
+      `/realms/${seededRealm.id}/households/${home}/transactions/${recorded.transaction_id}`,
       `{"category_id":"${await categoryId("Groceries")}"}`,
     );
     const reversed = await call(
       "POST",
-      `/households/${home}/transactions/${recorded.transaction_id}/reverse`,
+      `/realms/${seededRealm.id}/households/${home}/transactions/${recorded.transaction_id}/reverse`,
     );
 
     expect(replayed.body).toMatchObject({ party: "Café Central" });

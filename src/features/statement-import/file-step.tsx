@@ -23,6 +23,7 @@ import { hasBalanceColumn } from "../../lib/csv-mapping";
 import type { Decimal } from "../../lib/money";
 import { Refusal } from "./refusal";
 import type { StatementInput } from "./statement-import-query";
+import { useRealmId } from "../../lib/realm-id";
 
 /** A hint for the file chooser only: any file can be picked. */
 const accept = ".csv,.txt,text/csv,text/plain";
@@ -120,6 +121,7 @@ export function FileStep({
   onBack: (() => void) | undefined;
   onSubmit: (input: StatementInput) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("statementImport");
   const fileId = useId();
   const balanceColumn = hasBalanceColumn(connection.connection.csv_mapping);
@@ -175,7 +177,7 @@ export function FileStep({
   const dropZone = useRef<HTMLDivElement>(null);
   const dragging = useFileDrop(dropZone, chooseFile);
 
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
   const fileError = errors.file?.message;
 
   return (
@@ -207,7 +209,7 @@ export function FileStep({
               <>
                 {" · "}
                 <Link
-                  to="/households/$householdId/accounts/$accountId/statement-imports/new"
+                  to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new"
                   params={params}
                   className="font-medium text-foreground underline underline-offset-4"
                 >

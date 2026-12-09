@@ -8,7 +8,8 @@ import { expectAccessible } from "./axe";
 // (unread), Ana joined (read), Main's import found 1 Suspected duplicate
 // (unread), a kind this build doesn't know, BALANCE_CHECK_FAILED (unread), and
 // an older Suspected duplicates one (read).
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 
 const bell = (page: Page) => page.getByRole("button", { name: /^Notifications/ });

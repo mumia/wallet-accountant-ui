@@ -11,6 +11,7 @@ import { refetchAccountReads } from "../../lib/account-query";
 import type { Month } from "../../lib/month";
 import { notificationsKey } from "../../lib/notifications";
 import { settleEach } from "../../lib/pool";
+import { useRealmId } from "../../lib/realm-id";
 
 export type ImportedTransaction = components["schemas"]["ImportedTransaction"];
 
@@ -24,22 +25,26 @@ export interface TransferChoice {
 type Page = components["schemas"]["ImportedTransactionPage"];
 type ReviewState = "PENDING" | "SUSPECTED_DUPLICATE";
 
-const path = "/households/{household_id}/accounts/{account_id}/imported-transactions";
+const path =
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions";
 const pageSize = 200;
 /** How many row requests a bulk action sends at once. */
 const concurrency = 4;
 
-function accountParams(householdId: string, accountId: string) {
-  return { params: { path: { household_id: householdId, account_id: accountId } } };
+function accountParams(realmId: string, householdId: string, accountId: string) {
+  return {
+    params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+  };
 }
 
 function usePage(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   return async (query: { state: ReviewState; booking_month?: Month; cursor?: string }) =>
     unwrap(
       await fetchClient.GET(path, {
         params: {
-          path: { household_id: householdId, account_id: accountId },
+          path: { realm_id: realmId, household_id: householdId, account_id: accountId },
           query: { ...query, limit: pageSize },
         },
       }),
@@ -54,13 +59,14 @@ export function useAllRows(
   month: Month | undefined,
   enabled: boolean,
 ) {
+  const realmId = useRealmId();
   const page = usePage(householdId, accountId);
   const query = { state, ...(month === undefined ? {} : { booking_month: month }) };
   return useQuery({
     queryKey: [
       "get",
       path,
-      { params: { ...accountParams(householdId, accountId).params, query } },
+      { params: { ...accountParams(realmId, householdId, accountId).params, query } },
       "all-pages",
     ],
     queryFn: async () => {
@@ -79,12 +85,18 @@ export function useAllRows(
 
 /** Pending rows of all months, a page at a time. */
 export function usePendingPages(householdId: string, accountId: string, enabled: boolean) {
+  const realmId = useRealmId();
   const page = usePage(householdId, accountId);
   return useInfiniteQuery({
     queryKey: [
       "get",
       path,
-      { params: { ...accountParams(householdId, accountId).params, query: { state: "PENDING" } } },
+      {
+        params: {
+          ...accountParams(realmId, householdId, accountId).params,
+          query: { state: "PENDING" },
+        },
+      },
       "infinite",
     ],
     queryFn: ({ pageParam }) =>
@@ -116,13 +128,18 @@ export function acceptance(value: string | undefined, matchTransactionId?: strin
 }
 
 export const suggestionsPath =
-  "/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions";
+  "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions";
 
 /** `GET …/transfer-suggestions`: what on the counterpart could be this row's other side. */
-export function suggestionsParams(householdId: string, rowId: string, counterpartId: string) {
+export function suggestionsParams(
+  realmId: string,
+  householdId: string,
+  rowId: string,
+  counterpartId: string,
+) {
   return {
     params: {
-      path: { household_id: householdId, imported_transaction_id: rowId },
+      path: { realm_id: realmId, household_id: householdId, imported_transaction_id: rowId },
       query: { account_id: counterpartId },
     },
   };
@@ -134,48 +151,61 @@ export function suggestionsParams(householdId: string, rowId: string, counterpar
  * Transactions, balance and months.
  */
 function useRefetchAfterDecision(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const queryClient = useQueryClient();
   return (counterpartIds: readonly string[] = []) => {
-    const account = accountParams(householdId, accountId);
+    const account = accountParams(realmId, householdId, accountId);
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["get", path, account] }),
       queryClient.invalidateQueries({
-        queryKey: ["get", "/households/{household_id}/accounts/{account_id}/transactions", account],
-      }),
-      queryClient.invalidateQueries({
-        queryKey: ["get", "/households/{household_id}/accounts/{account_id}", account],
+        queryKey: [
+          "get",
+          "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions",
+          account,
+        ],
       }),
       queryClient.invalidateQueries({
         queryKey: [
           "get",
-          "/households/{household_id}/accounts",
-          { params: { path: { household_id: householdId } } },
+          "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+          account,
         ],
       }),
-      queryClient.invalidateQueries({ queryKey: notificationsKey(householdId) }),
+      queryClient.invalidateQueries({
+        queryKey: [
+          "get",
+          "/realms/{realm_id}/households/{household_id}/accounts",
+          { params: { path: { realm_id: realmId, household_id: householdId } } },
+        ],
+      }),
+      queryClient.invalidateQueries({ queryKey: notificationsKey(realmId, householdId) }),
       // The months' counts.
       queryClient.invalidateQueries({
-        queryKey: ["get", "/households/{household_id}/accounts/{account_id}/months", account],
+        queryKey: [
+          "get",
+          "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months",
+          account,
+        ],
       }),
       // Deciding the last Suspected duplicate runs its import's Balance check.
       queryClient.invalidateQueries({
         queryKey: [
           "get",
-          "/households/{household_id}/connections/{connection_id}/statement-imports",
+          "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports",
         ],
       }),
       ...[...new Set(counterpartIds)].flatMap((counterpart) => [
         queryClient.invalidateQueries({
-          queryKey: ["get", path, accountParams(householdId, counterpart)],
+          queryKey: ["get", path, accountParams(realmId, householdId, counterpart)],
         }),
         queryClient.invalidateQueries({
           queryKey: [
             "get",
-            "/households/{household_id}/accounts/{account_id}/transactions",
-            accountParams(householdId, counterpart),
+            "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions",
+            accountParams(realmId, householdId, counterpart),
           ],
         }),
-        refetchAccountReads(queryClient, householdId, counterpart),
+        refetchAccountReads(queryClient, realmId, householdId, counterpart),
       ]),
     ]);
   };
@@ -200,6 +230,7 @@ export type AcceptNote =
  * the caller's to show. Afterwards every read it changed is refetched.
  */
 export function useAcceptTransfer(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const refetch = useRefetchAfterDecision(householdId, accountId);
   const { mutateAsync } = useMutation({
@@ -214,10 +245,11 @@ export function useAcceptTransfer(householdId: string, accountId: string) {
     }) =>
       unwrap(
         await fetchClient.POST(
-          "/households/{household_id}/imported-transactions/{imported_transaction_id}/accept",
+          "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/accept",
           {
             params: {
               path: {
+                realm_id: realmId,
                 household_id: householdId,
                 imported_transaction_id: row.imported_transaction_id,
               },
@@ -259,6 +291,7 @@ export type Outcome =
  * changes is refetched; the promise resolves once they are.
  */
 export function useDecide(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const { mutateAsync } = useMutation({
     mutationFn: async ({
@@ -272,9 +305,14 @@ export function useDecide(householdId: string, accountId: string) {
       categoryId?: string;
     }) => {
       const params = {
-        path: { household_id: householdId, imported_transaction_id: row.imported_transaction_id },
+        path: {
+          realm_id: realmId,
+          household_id: householdId,
+          imported_transaction_id: row.imported_transaction_id,
+        },
       };
-      const prefix = "/households/{household_id}/imported-transactions/{imported_transaction_id}";
+      const prefix =
+        "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}";
       switch (decision) {
         case "accept":
           return unwrap(

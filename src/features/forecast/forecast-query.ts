@@ -3,7 +3,7 @@
 // (src/features/scheduled/scheduled-query.ts lists its path).
 import type { Api } from "../../api/client";
 
-export const forecastQuery = (api: Api["api"], householdId: string) =>
-  api.queryOptions("get", "/households/{household_id}/forecast", {
-    params: { path: { household_id: householdId } },
+export const forecastQuery = (api: Api["api"], realmId: string, householdId: string) =>
+  api.queryOptions("get", "/realms/{realm_id}/households/{household_id}/forecast", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   });

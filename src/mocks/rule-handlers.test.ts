@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { components } from "../api/schema.gen";
-import { fixtureRuleIds } from "./db";
+import { fixtureRuleIds, seededRealm } from "./db";
 import { normalise } from "./rule-handlers";
 
 const api = "http://localhost/api";
@@ -32,9 +32,10 @@ async function call(method: string, path: string, body?: unknown): Promise<Reply
 
 /** Home's Category ID by name. */
 async function category(name: string): Promise<string> {
-  const { body } = await (call("GET", `/households/${home}/categories`) as Promise<
-    Reply<{ items: (Category & { children?: Category[] })[] }>
-  >);
+  const { body } = await (call(
+    "GET",
+    `/realms/${seededRealm.id}/households/${home}/categories`,
+  ) as Promise<Reply<{ items: (Category & { children?: Category[] })[] }>>);
   const flat = body.items.flatMap((node) => [node, ...(node.children ?? [])]);
   const found = flat.find((candidate) => candidate.name === name);
   if (found === undefined) {
@@ -43,7 +44,7 @@ async function category(name: string): Promise<string> {
   return found.category_id;
 }
 
-const rules = `/households/${home}/rules`;
+const rules = `/realms/${seededRealm.id}/households/${home}/rules`;
 const names = async () =>
   (await (call("GET", `${rules}?limit=200`) as Promise<Reply<RulePage>>)).body.items.map(
     ({ name }) => name,
@@ -80,7 +81,10 @@ describe("GET …/rules", () => {
   });
 
   it("is 404 for a Household the User isn't a member of", async () => {
-    const { status } = await call("GET", "/households/0190f5f2-7c00-7000-8000-0000000000ff/rules");
+    const { status } = await call(
+      "GET",
+      `/realms/${seededRealm.id}/households/0190f5f2-7c00-7000-8000-0000000000ff/rules`,
+    );
     expect(status).toBe(404);
   });
 });

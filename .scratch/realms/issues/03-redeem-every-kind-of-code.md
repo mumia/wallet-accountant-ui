@@ -1,6 +1,6 @@
 # 03: Redeem every kind of code
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 Waits on backend: no.
 
@@ -26,3 +26,12 @@ Waits on backend: no.
 [spec.md](../spec.md): stories 7–13; "Redeeming codes".
 
 ## Comments
+
+**Implemented (2026-12-09).** Notes for later tickets:
+
+- **Name your Realm** lives in `features/first-run/realm-name-step.tsx`: `useRealmNameStep()` (whether it was asked, the `realmName` schema, `realm_name` for the body, `handle(error, form)` for `realm-name-required` and `invalid-realm`) and `RealmNameField`, shared by `/register` and `/join`. The field is required (1–200 characters) but not trimmed client-side, so a blank name reaches the backend and its `invalid-realm` shows on the field.
+- **Strings** went into `firstRun` (`realmName.*`, `join.yourRealms`) and `members` (`invitations.inviteDialog.admitted`), not a new `realms` namespace: 04 and 05 run in parallel and would each add the same new file. Whoever creates `realms` can move them.
+- **Landing:** `landAfterRedemption` is unchanged; the Operator branch still lands on `/realms/$realmId`. Ticket 06 points it at Realm settings (one test in `redemption-destination.test.ts` to flip).
+- **Refusals on `/join`** map the problem type to its link (`refusalLinks` in `join-page.tsx`): `already-a-member` keeps Go to your Households, `already-admitted` and `already-operator` get Go to your Realms; both link to `/`.
+- The mocks already had every problem from ticket 02; this ticket only added assertions (the refusals leave the code unused and admit to nothing; `invalid-realm` on `/registrations`).
+- E2e: `e2e/redeem.spec.ts`; the invite dialog's Realm line is asserted in `e2e/invitations.spec.ts`.

@@ -19,6 +19,7 @@ import { cn } from "cn";
 import { ForecastChart } from "./forecast-chart";
 import { headlineOf, type AccountForecast, type ForecastPoint } from "./forecast-model";
 import { forecastQuery } from "./forecast-query";
+import { useRealmId } from "../../lib/realm-id";
 
 const dateText = (date: string) => formatDateShort(date as IsoDate);
 
@@ -48,13 +49,18 @@ export function ForecastTab({
   accountId: string | undefined;
   onAccount: (accountId: string | undefined) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { api } = useApi();
   const showingId = useId();
-  const { data: forecast } = useSuspenseQuery(forecastQuery(api, householdId));
-  const { data: accounts } = api.useSuspenseQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: forecast } = useSuspenseQuery(forecastQuery(api, realmId, householdId));
+  const { data: accounts } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/accounts",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
   const accountNames = useMemo(
     () => new Map(accounts.items.map(({ account_id, name }) => [account_id, name])),
     [accounts],

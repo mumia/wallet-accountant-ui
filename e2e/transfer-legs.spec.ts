@@ -5,7 +5,8 @@ import { comboboxListOpen, expectAccessible } from "./axe";
 // Home in the default mock scenario (src/mocks/db.ts), with its statement
 // Accounts Main, Credit card and Savings, all in EUR. Each test adds its own
 // cash Accounts, counted at €40.00 on November 1, 2026.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 
 const sheetOf = (page: Page) => page.getByRole("dialog", { name: "Record a Transaction" });
 const rowOf = (page: Page, text: string) => page.locator("tbody tr").filter({ hasText: text });

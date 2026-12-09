@@ -9,7 +9,8 @@ import { expectAccessible } from "./axe";
 // Uncategorised rows and USD 19.99 out leave it not final; on the pinned clock
 // the Scheduled transaction fixtures (src/mocks/scheduled-fixtures.ts) add
 // December's Rent bank row (€1,150.00) and yesterday's Basic-Fit row.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const budgets = `${home}/budgets`;
 const foodId = "0190f5f2-7c00-7000-8000-000000000300";
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { parseExactJson } from "../api/exact-json";
 import type { components } from "../api/schema.gen";
+import { seededRealm } from "./db";
 
 const api = "http://localhost/api";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
@@ -36,7 +37,10 @@ async function call<T>(method: string, path: string, body?: string): Promise<Rep
 const ids: Record<string, string> = {};
 
 beforeEach(async () => {
-  const { body } = await call<{ items: CategoryNode[] }>("GET", `/households/${home}/categories`);
+  const { body } = await call<{ items: CategoryNode[] }>(
+    "GET",
+    `/realms/${seededRealm.id}/households/${home}/categories`,
+  );
   const walk = (nodes: CategoryNode[]) => {
     for (const node of nodes) {
       ids[node.name] = node.category_id;
@@ -47,7 +51,7 @@ beforeEach(async () => {
 });
 
 const eur = (amount: string) => ({ amount, currency: "EUR" });
-const budgets = `/households/${home}/budgets`;
+const budgets = `/realms/${seededRealm.id}/households/${home}/budgets`;
 const budgetOf = (name: string) => `${budgets}/${ids[name] ?? ""}`;
 const changeBudget = (name: string, body: string) =>
   call<BudgetChanged & BudgetProblem>("POST", `${budgetOf(name)}/changes`, body);
@@ -60,9 +64,19 @@ const setOverride = (name: string, month: string, amount: string, currency = "EU
 const clearOverride = (name: string, month: string) =>
   call<BudgetProblem | undefined>("DELETE", `${budgetOf(name)}/overrides/${month}`);
 const month = async (text: string) =>
-  (await call<BudgetMonth>("GET", `/households/${home}/budget-months/${text}`)).body;
+  (
+    await call<BudgetMonth>(
+      "GET",
+      `/realms/${seededRealm.id}/households/${home}/budget-months/${text}`,
+    )
+  ).body;
 const year = async (text: string) =>
-  (await call<BudgetYear>("GET", `/households/${home}/budget-years/${text}`)).body;
+  (
+    await call<BudgetYear>(
+      "GET",
+      `/realms/${seededRealm.id}/households/${home}/budget-years/${text}`,
+    )
+  ).body;
 const root = (roots: BudgetRoot[], name: string) => roots.find((item) => item.name === name);
 
 describe("GET …/budgets", () => {
@@ -86,7 +100,7 @@ describe("GET …/budgets", () => {
   it("is 404 for another Household", async () => {
     const { status } = await call(
       "GET",
-      `/households/0190f5f2-7c00-7000-8000-000000000009/budgets`,
+      `/realms/${seededRealm.id}/households/0190f5f2-7c00-7000-8000-000000000009/budgets`,
     );
     expect(status).toBe(404);
   });
@@ -380,10 +394,17 @@ describe("GET …/budget-months/{month}", () => {
 
   it("is 404 for another Household and 400 for a malformed month", async () => {
     expect(
-      (await call("GET", `/households/0190f5f2-7c00-7000-8000-000000000009/budget-months/2026-11`))
-        .status,
+      (
+        await call(
+          "GET",
+          `/realms/${seededRealm.id}/households/0190f5f2-7c00-7000-8000-000000000009/budget-months/2026-11`,
+        )
+      ).status,
     ).toBe(404);
-    expect((await call("GET", `/households/${home}/budget-months/2026-1`)).status).toBe(400);
+    expect(
+      (await call("GET", `/realms/${seededRealm.id}/households/${home}/budget-months/2026-1`))
+        .status,
+    ).toBe(400);
   });
 
   it("is empty for a month with nothing planned or spent", async () => {
@@ -418,7 +439,9 @@ describe("GET …/budget-years/{year}", () => {
   });
 
   it("is 400 for a malformed year", async () => {
-    expect((await call("GET", `/households/${home}/budget-years/26`)).status).toBe(400);
+    expect(
+      (await call("GET", `/realms/${seededRealm.id}/households/${home}/budget-years/26`)).status,
+    ).toBe(400);
   });
 });
 
@@ -427,12 +450,12 @@ describe("the month view against the Ledger", () => {
     const before = root((await month("2026-11")).expense.categories, "Housing")?.actual.amount;
     const { body } = await call<{ items: { transaction_id: string; category_name?: string }[] }>(
       "GET",
-      `/households/${home}/accounts/${main}/transactions?booking_month=2026-11&limit=200`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${main}/transactions?booking_month=2026-11&limit=200`,
     );
     const rent = body.items.find(({ category_name }) => category_name === "Rent");
     await call(
       "PATCH",
-      `/households/${home}/transactions/${rent?.transaction_id ?? ""}`,
+      `/realms/${seededRealm.id}/households/${home}/transactions/${rent?.transaction_id ?? ""}`,
       `{"category_id":"${ids["Transport"] ?? ""}"}`,
     );
     const after = root((await month("2026-11")).expense.categories, "Housing");

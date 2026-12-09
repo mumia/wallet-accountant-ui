@@ -16,6 +16,7 @@ import {
   type StatementImportPreview,
   type StatementInput,
 } from "./statement-import-query";
+import { useRealmId } from "../../lib/realm-id";
 
 type Step = "connection" | "file" | "preview" | "result";
 
@@ -35,18 +36,21 @@ export function StatementImportPage({
   /** `?connection_id=`, which skips choosing the Connection. */
   linkedConnectionId: string | undefined;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("statementImport");
   const { api } = useApi();
-  const path = { params: { path: { household_id: householdId, account_id: accountId } } };
+  const path = {
+    params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+  };
   // The route's loaders have fetched these.
   const { data: account } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
     path,
   );
   const { data: connectionList } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}/connections",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections",
     path,
   );
   const { data: currencies } = api.useSuspenseQuery("get", "/currencies");

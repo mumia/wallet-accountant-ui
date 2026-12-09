@@ -4,7 +4,7 @@ import { expectAccessible } from "./axe";
 
 // Main in "Home", the default mock scenario (src/mocks/db.ts).
 const main =
-  "/households/0190f5f2-7c00-7000-8000-000000000001/accounts/0190f5f2-7c00-7000-8000-000000000101";
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001/accounts/0190f5f2-7c00-7000-8000-000000000101";
 
 async function openRename(page: Page) {
   await page.getByRole("button", { name: "More Account actions" }).click();

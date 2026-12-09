@@ -23,6 +23,7 @@ import { BudgetView, categoryOf, type ViewRows } from "./budget-view";
 import type { BudgetRoot } from "./month-view";
 import { recurringAt } from "./plan";
 import { badgeClass } from "./plans-tab";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The Month tab (budgets spec, "The Month tab"): one month's Budgets against
@@ -45,13 +46,14 @@ export function MonthTab({
   onMonth: (month: Month | undefined) => void;
   onDialog: (dialog: BudgetDialog) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("budgets");
   const { api } = useApi();
   // The route's loader has fetched it.
   const { data: view } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/budget-months/{month}",
-    { params: { path: { household_id: householdId, month } } },
+    "/realms/{realm_id}/households/{household_id}/budget-months/{month}",
+    { params: { path: { realm_id: realmId, household_id: householdId, month } } },
   );
   const year = month.slice(0, 4);
   const rows: ViewRows = {
@@ -60,8 +62,8 @@ export function MonthTab({
       <>
         {root.period === "YEARLY" && (
           <Link
-            to="/households/$householdId/budgets"
-            params={{ householdId }}
+            to="/realms/$realmId/households/$householdId/budgets"
+            params={{ realmId, householdId }}
             // Keeps the month, for going back to it in the year chosen.
             search={{ tab: "year", year: Number(year), month }}
             className={cn(badgeClass, "underline-offset-2 hover:underline")}
@@ -218,11 +220,12 @@ function useRecurringAmount(
   month: Month,
   wanted: boolean,
 ) {
+  const realmId = useRealmId();
   const { api } = useApi();
   const budget = api.useQuery(
     "get",
-    "/households/{household_id}/budgets/{category_id}",
-    { params: { path: { household_id: householdId, category_id: categoryId } } },
+    "/realms/{realm_id}/households/{household_id}/budgets/{category_id}",
+    { params: { path: { realm_id: realmId, household_id: householdId, category_id: categoryId } } },
     { enabled: wanted },
   );
   const recurring = budget.data === undefined ? undefined : recurringAt(budget.data, month)?.amount;
@@ -247,6 +250,7 @@ function RowMenu({
   month: Month;
   onDialog: (dialog: BudgetDialog) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("budgets");
   const { t: tCommon } = useTranslation();
   const [opened, setOpened] = useState(false);
@@ -268,7 +272,12 @@ function RowMenu({
     clear.mutate(
       {
         params: {
-          path: { household_id: householdId, category_id: root.category_id, month },
+          path: {
+            realm_id: realmId,
+            household_id: householdId,
+            category_id: root.category_id,
+            month,
+          },
         },
       },
       {

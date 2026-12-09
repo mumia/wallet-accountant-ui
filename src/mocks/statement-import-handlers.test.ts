@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { components } from "../api/schema.gen";
 import { mockDb } from "../test/server";
-import { mainConnections } from "./db";
+import { mainConnections, seededRealm } from "./db";
 
 // Main's "ING export" (src/mocks/db.ts) reads `Date;Description;Amount;Id`;
 // these tests give it a Balance column. Main already has its Opening balance,
@@ -50,7 +50,7 @@ async function upload(
   );
   form.append("export_balance", exportBalance);
   const response = await fetch(
-    `http://localhost/api/households/${home}/connections/${ingExport?.connection_id ?? ""}/statement-imports`,
+    `http://localhost/api/realms/${seededRealm.id}/households/${home}/connections/${ingExport?.connection_id ?? ""}/statement-imports`,
     { method: "POST", body: form, headers: { "Idempotency-Key": crypto.randomUUID() } },
   );
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };

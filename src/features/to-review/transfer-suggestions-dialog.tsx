@@ -32,6 +32,7 @@ import {
   type TransferChoice,
   type TransferMatch,
 } from "./to-review-query";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The last radio: Match nothing. For a cash Account that records a new cash
@@ -154,6 +155,7 @@ function Suggestions({
   suggesting: Suggesting;
   onAccepted: (row: ImportedTransaction, note?: AcceptNote) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("toReview");
   const { api } = useApi();
   const queryClient = useQueryClient();
@@ -164,7 +166,7 @@ function Suggestions({
   const suggestions = api.useQuery(
     "get",
     suggestionsPath,
-    suggestionsParams(householdId, row.imported_transaction_id, counterpart.account_id),
+    suggestionsParams(realmId, householdId, row.imported_transaction_id, counterpart.account_id),
   );
   const legs = suggestions.data?.legs ?? [];
   // A row booked after the counterpart's Open month can't be paired yet.
@@ -222,8 +224,8 @@ function Suggestions({
           queryClient.invalidateQueries({
             queryKey: [
               "get",
-              "/households/{household_id}/accounts",
-              { params: { path: { household_id: householdId } } },
+              "/realms/{realm_id}/households/{household_id}/accounts",
+              { params: { path: { realm_id: realmId, household_id: householdId } } },
             ],
           }),
         ]);

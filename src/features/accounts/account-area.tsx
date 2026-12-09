@@ -17,6 +17,7 @@ import { canCorrectOpeningCount, isCash } from "../../lib/account-query";
 import { AccountOccurrencesLink } from "./account-occurrences-link";
 import { CorrectOpeningCountDialog } from "./correct-opening-count-dialog";
 import { RenameAccountDialog } from "./rename-account-dialog";
+import { useRealmId } from "../../lib/realm-id";
 
 const tabClass =
   "inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground data-[status=active]:border-primary data-[status=active]:text-foreground";
@@ -47,18 +48,19 @@ export function AccountArea({
   accountId: string;
   children: ReactNode;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("accounts");
   const { api } = useApi();
   const labels = useAccountLabels();
   // The route's loader has fetched it already.
   const { data: account } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}",
-    { params: { path: { household_id: householdId, account_id: accountId } } },
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+    { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
   );
   // To review and Transactions share the month being looked at.
   const { booking_month } = useSearch({ strict: false });
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
   const month = { booking_month };
   const [renaming, setRenaming] = useState(false);
   const [recounting, setRecounting] = useState(false);
@@ -80,7 +82,7 @@ export function AccountArea({
         <div className="flex items-center gap-2">
           {statements && (
             <Link
-              to="/households/$householdId/accounts/$accountId/statement-imports/new"
+              to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new"
               params={params}
               className={buttonVariants()}
             >
@@ -124,8 +126,8 @@ export function AccountArea({
               <DropdownMenuItem
                 onClick={() => {
                   void navigate({
-                    to: "/households/$householdId/scheduled",
-                    params: { householdId },
+                    to: "/realms/$realmId/households/$householdId/scheduled",
+                    params: { realmId, householdId },
                     search: { tab: "scheduled-transactions", account: accountId },
                   });
                 }}
@@ -135,8 +137,8 @@ export function AccountArea({
               <DropdownMenuItem
                 onClick={() => {
                   void navigate({
-                    to: "/households/$householdId/scheduled",
-                    params: { householdId },
+                    to: "/realms/$realmId/households/$householdId/scheduled",
+                    params: { realmId, householdId },
                     search: { tab: "occurrences", account: accountId },
                   });
                 }}
@@ -165,7 +167,7 @@ export function AccountArea({
       <nav aria-label={t("area.tabs")} className="flex overflow-x-auto border-b">
         {statements && (
           <Link
-            to="/households/$householdId/accounts/$accountId/to-review"
+            to="/realms/$realmId/households/$householdId/accounts/$accountId/to-review"
             params={params}
             search={month}
             className={tabClass}
@@ -174,7 +176,7 @@ export function AccountArea({
           </Link>
         )}
         <Link
-          to="/households/$householdId/accounts/$accountId/transactions"
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
           params={params}
           search={month}
           className={tabClass}
@@ -182,7 +184,7 @@ export function AccountArea({
           {t("area.transactions")}
         </Link>
         <Link
-          to="/households/$householdId/accounts/$accountId/months"
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/months"
           params={params}
           className={tabClass}
         >
@@ -191,7 +193,7 @@ export function AccountArea({
         {statements && (
           <>
             <Link
-              to="/households/$householdId/accounts/$accountId/statement-imports"
+              to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports"
               params={params}
               activeOptions={{ exact: true }}
               className={tabClass}
@@ -199,7 +201,7 @@ export function AccountArea({
               {t("area.statementImports")}
             </Link>
             <Link
-              to="/households/$householdId/accounts/$accountId/connections"
+              to="/realms/$realmId/households/$householdId/accounts/$accountId/connections"
               params={params}
               className={tabClass}
             >

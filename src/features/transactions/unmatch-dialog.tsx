@@ -20,6 +20,7 @@ import {
 } from "../../components/ui/dialog";
 import { unmatchBlock } from "../../lib/transfers";
 import { useUnmatch, type AccountTransaction } from "./transactions-query";
+import { useRealmId } from "../../lib/realm-id";
 
 /** A 409 `/problems/match-inseparable`: the Match can't be removed. */
 const isInseparable = (error: unknown) =>
@@ -44,14 +45,15 @@ export function UnmatchDialog({
   leg: AccountTransaction | undefined;
   onClose: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const { t: tCommon } = useTranslation();
   const toast = useInfoToast();
   const errorToast = useErrorToast();
   const unmatch = useUnmatch(householdId, accountId);
   const { api } = useApi();
-  const accounts = api.useQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
+  const accounts = api.useQuery("get", "/realms/{realm_id}/households/{household_id}/accounts", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   }).data?.items;
   const accountOf = (id: string | undefined) =>
     accounts?.find(({ account_id }) => account_id === id);

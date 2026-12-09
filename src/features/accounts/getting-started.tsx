@@ -8,6 +8,7 @@ import { connectionsByName } from "../../components/connection-names";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import { formatDateLong, type IsoDate } from "../../lib/date";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The getting-started checklist (spec, "First run"), while an Account awaits
@@ -21,24 +22,27 @@ export function GettingStarted({
   householdId: string;
   accountId: string;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("accounts");
   const { api } = useApi();
   const headingId = useId();
   const blockedId = useId();
-  const path = { params: { path: { household_id: householdId, account_id: accountId } } };
+  const path = {
+    params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+  };
   // The routes' loaders have fetched both already.
   const { data: account } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
     path,
   );
   const { data: connections } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}/connections",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections",
     path,
   );
   const connection = connectionsByName(connections.items)[0]?.connection;
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
 
   return (
     <section aria-labelledby={headingId}>
@@ -56,7 +60,7 @@ export function GettingStarted({
             >
               {connection === undefined ? (
                 <Link
-                  to="/households/$householdId/accounts/$accountId/connections/new"
+                  to="/realms/$realmId/households/$householdId/accounts/$accountId/connections/new"
                   params={params}
                   search={{ from: "getting-started" }}
                   className={buttonVariants()}
@@ -88,7 +92,7 @@ export function GettingStarted({
                 </>
               ) : (
                 <Link
-                  to="/households/$householdId/accounts/$accountId/statement-imports/new"
+                  to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new"
                   params={params}
                   search={{ connection_id: connection.connection_id }}
                   className={buttonVariants()}

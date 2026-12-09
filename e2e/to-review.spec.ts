@@ -9,7 +9,8 @@ import { forceCategory } from "./force-category";
 // NS Reizigers and Tikkie from Sam (Nov 17–20), then three with the bank's
 // names: Cafe Lua (Nov 21), ACME LDA (Nov 25) and Vattenfall (Nov 26).
 // November is Main's open month.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 const toReview = `${main}/to-review`;
 const cafeId = "0190f5f2-7c00-7000-8000-000000000507";

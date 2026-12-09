@@ -5,7 +5,8 @@ import { expectAccessible } from "./axe";
 // Main in the default mock scenario (src/mocks/db.ts). Ikea has no Party and
 // no suggestion; Vattenfall is a direct debit's Party, with no suggestion;
 // Tikkie from Sam is money in, without a Party; Jumbo is Learned (Groceries).
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 const toReview = `${main}/to-review`;
 

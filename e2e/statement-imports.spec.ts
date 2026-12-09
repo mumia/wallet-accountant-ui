@@ -7,7 +7,8 @@ import { expectAccessible } from "./axe";
 // Accepted on 2026-11-14), 2026-11-20 (failed, voided), 2026-10-15, and its
 // first of 2026-01-03. Its open month is November 2026. Credit card (start
 // date 2026-11-01) awaits its first import.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 const creditCard = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000102`;
 const latestImport = "0190f5f2-7c00-7000-8000-000000000401";

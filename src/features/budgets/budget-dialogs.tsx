@@ -40,6 +40,7 @@ import {
   type Period,
 } from "./plan";
 import { useBaseCurrency, usePlanText } from "./plan-text";
+import { useRealmId } from "../../lib/realm-id";
 
 /** The root Category a Budget dialog is about. */
 export interface BudgetCategory {
@@ -285,6 +286,7 @@ function ConfirmDrops({
 
 /** Sends a change, then says what happened, dropped overrides included. */
 function useChangeBudget(householdId: string, category: BudgetCategory, currency: string) {
+  const realmId = useRealmId();
   const { t } = useTranslation("budgets");
   const { api } = useApi();
   const refresh = useRefreshBudgets(householdId);
@@ -293,7 +295,7 @@ function useChangeBudget(householdId: string, category: BudgetCategory, currency
   const text = usePlanText(currency);
   const mutation = api.useMutation(
     "post",
-    "/households/{household_id}/budgets/{category_id}/changes",
+    "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/changes",
   );
   const send = (
     body: { from_month: Month; period: string; amount?: Decimal },
@@ -301,7 +303,9 @@ function useChangeBudget(householdId: string, category: BudgetCategory, currency
   ) => {
     mutation.mutate(
       {
-        params: { path: { household_id: householdId, category_id: category.category_id } },
+        params: {
+          path: { realm_id: realmId, household_id: householdId, category_id: category.category_id },
+        },
         body: {
           from_month: body.from_month,
           period: body.period,
@@ -648,7 +652,7 @@ export function useClearOverride(householdId: string) {
   const refresh = useRefreshBudgets(householdId);
   return api.useMutation(
     "delete",
-    "/households/{household_id}/budgets/{category_id}/overrides/{month}",
+    "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}",
     { onSuccess: () => void refresh() },
   );
 }
@@ -668,6 +672,7 @@ function OverrideForm({
   fixedMonth: boolean;
   onDone: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("budgets");
   const { api } = useApi();
   const { currency, decimalPlaces, currencies } = useCurrency(householdId);
@@ -676,7 +681,7 @@ function OverrideForm({
   const toast = useInfoToast();
   const set = api.useMutation(
     "put",
-    "/households/{household_id}/budgets/{category_id}/overrides/{month}",
+    "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}",
   );
   const clear = useClearOverride(householdId);
   const schema = z.object({ month: z.custom<Month>(), amount: useAmountSchema() });
@@ -693,6 +698,7 @@ function OverrideForm({
   const override = overrideAt(budget, month);
   const names = { category: category.name, month: text.month(month) };
   const path = {
+    realm_id: realmId,
     household_id: householdId,
     category_id: category.category_id,
     month,

@@ -15,6 +15,7 @@ import {
 } from "../../components/ui/table";
 import { formatMonth, type Month } from "../../lib/month";
 import { useMonths } from "./months-query";
+import { useRealmId } from "../../lib/realm-id";
 
 /** The month states the contract lists. It is an extensible enum: an unknown value is shown as sent. */
 export const monthStates = ["OPEN", "CLOSED", "NOT_OPEN_YET"] as const;
@@ -46,14 +47,15 @@ export function AwaitingFirstImport({
   householdId: string;
   accountId: string;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("months");
   return (
     <Card>
       <CardContent className="grid justify-items-start gap-3">
         <p>{t("awaiting")}</p>
         <Link
-          to="/households/$householdId/accounts/$accountId/statement-imports/new"
-          params={{ householdId, accountId }}
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new"
+          params={{ realmId, householdId, accountId }}
           className={buttonVariants()}
         >
           {t("importFirst")}
@@ -68,13 +70,14 @@ export function AwaitingFirstImport({
  * first, with its state and counts, each linking to its screen.
  */
 export function MonthsTab({ householdId, accountId }: { householdId: string; accountId: string }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("months");
   const { api } = useApi();
   // The Account area's loader has fetched it.
   const { data: account } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}",
-    { params: { path: { household_id: householdId, account_id: accountId } } },
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+    { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
   );
   const { data } = useMonths(householdId, accountId);
   if (account.awaiting_first_statement_import) {
@@ -99,8 +102,13 @@ export function MonthsTab({ householdId, accountId }: { householdId: string; acc
                 <TableRow key={month.booking_month}>
                   <TableCell className="pl-4">
                     <Link
-                      to="/households/$householdId/accounts/$accountId/months/$bookingMonth"
-                      params={{ householdId, accountId, bookingMonth: month.booking_month }}
+                      to="/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth"
+                      params={{
+                        realmId,
+                        householdId,
+                        accountId,
+                        bookingMonth: month.booking_month,
+                      }}
                       className="font-medium underline-offset-4 hover:underline"
                     >
                       {formatMonth(month.booking_month as Month)}

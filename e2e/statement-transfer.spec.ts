@@ -8,7 +8,8 @@ import { expectAccessible } from "./axe";
 // statements". Accepting a row as a Transfer to a bank or card Account
 // records only the row's leg (statement-transfers spec, "Accept as Transfer
 // to a bank or card Account").
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const mainId = "0190f5f2-7c00-7000-8000-000000000101";
 const cardId = "0190f5f2-7c00-7000-8000-000000000102";
 const cardConnection = "0190f5f2-7c00-7000-8000-000000000201";

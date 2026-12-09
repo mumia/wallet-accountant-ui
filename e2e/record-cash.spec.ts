@@ -5,7 +5,8 @@ import { forceCategory } from "./force-category";
 
 // Home in the default mock scenario (src/mocks/db.ts). Each test adds its own
 // cash Account, Wallet, counted at €40.00.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 
 const toast = (page: Page, text: string) => page.getByRole("dialog").filter({ hasText: text });
 const sheetOf = (page: Page) => page.getByRole("dialog", { name: "Record a Transaction" });

@@ -8,6 +8,7 @@ import type { components } from "../api/schema.gen";
 import { fixtureToday, mockDb } from "../test/server";
 import { fixtureScheduledIds as ids, missingPaymentNotificationId } from "./scheduled-fixtures";
 import { occurrenceUnmatchDelay } from "./transaction-handlers";
+import { seededRealm } from "./db";
 
 type Occurrence = components["schemas"]["Occurrence"];
 type OccurrenceList = components["schemas"]["OccurrenceList"];
@@ -18,7 +19,7 @@ type NotificationList = components["schemas"]["NotificationList"];
 type Forecast = components["schemas"]["Forecast"];
 
 const api = "http://localhost/api";
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home = `/realms/${seededRealm.id}/households/0190f5f2-7c00-7000-8000-000000000001`;
 const main = "0190f5f2-7c00-7000-8000-000000000101";
 const creditCard = "0190f5f2-7c00-7000-8000-000000000102";
 const savings = "0190f5f2-7c00-7000-8000-000000000103";

@@ -12,6 +12,7 @@ import { MonthTab } from "./month-tab";
 import { PlansTab } from "./plans-tab";
 import { januaryOf, searchForTab, tabOf, type BudgetsTab } from "./view-search";
 import { YearTab } from "./year-tab";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The Budgets page (budgets spec, "The Budgets page and the Plans tab"): its
@@ -25,14 +26,15 @@ export function BudgetsPage({
   householdId: string;
   search: BudgetsSearch;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("budgets");
   const { api } = useApi();
   const navigate = useNavigate();
   // The route's loader has fetched it.
   const { data: categories } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/categories",
-    { params: { path: { household_id: householdId } } },
+    "/realms/{realm_id}/households/{household_id}/categories",
+    { params: { path: { realm_id: realmId, household_id: householdId } } },
   );
   const [dialog, setDialog] = useState<BudgetDialog | null>(null);
   const currentMonth = monthOf(new Date());
@@ -46,8 +48,8 @@ export function BudgetsPage({
     tab === "month" ? viewedMonth : tab === "year" ? januaryOf(viewedYear) : currentMonth;
   const show = (next: BudgetsSearch) => {
     void navigate({
-      to: "/households/$householdId/budgets",
-      params: { householdId },
+      to: "/realms/$realmId/households/$householdId/budgets",
+      params: { realmId, householdId },
       search: next,
     });
   };

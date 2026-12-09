@@ -51,6 +51,7 @@ import { MatchDialog } from "./match-dialog";
 import { ReverseDialog } from "./reverse-dialog";
 import { UnmatchDialog } from "./unmatch-dialog";
 import { transactionsKey, useChangeCategory, type AccountTransaction } from "./transactions-query";
+import { useRealmId } from "../../lib/realm-id";
 
 const features = tableFeatures({});
 const column = createColumnHelper<typeof features, AccountTransaction>();
@@ -140,6 +141,7 @@ export function TransactionsTable({
   /** Called when the last rows come near the viewport, to load more. */
   onNearEnd?: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const { mutate: changeCategory } = useChangeCategory(householdId, accountId);
   const [reversing, setReversing] = useState<AccountTransaction | undefined>();
@@ -204,8 +206,9 @@ export function TransactionsTable({
                 )}
                 {scheduled !== undefined && (
                   <Link
-                    to="/households/$householdId/scheduled/$scheduledTransactionId"
+                    to="/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId"
                     params={{
+                      realmId,
                       householdId,
                       scheduledTransactionId: scheduled.scheduled_transaction_id,
                     }}
@@ -320,7 +323,7 @@ export function TransactionsTable({
           },
         }),
       ]),
-    [accountId, categories, changeCategory, householdId, kinds, openMonth, t],
+    [accountId, categories, changeCategory, householdId, kinds, openMonth, realmId, t],
   );
 
   const table = useTable({
@@ -464,11 +467,12 @@ function RowMenu({
   onUnmatch: (leg: AccountTransaction) => void;
   onReverse: (transaction: AccountTransaction) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const { api } = useApi();
   const reasonId = useId();
-  const accounts = api.useQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
+  const accounts = api.useQuery("get", "/realms/{realm_id}/households/{household_id}/accounts", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   }).data?.items;
   const accountOf = (id: string | undefined) =>
     accounts?.find(({ account_id }) => account_id === id);
@@ -570,10 +574,11 @@ function TransactionLink({
   badge?: boolean;
   children: string;
 }) {
+  const realmId = useRealmId();
   return (
     <Link
-      to="/households/$householdId/accounts/$accountId/transactions"
-      params={{ householdId, accountId }}
+      to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
+      params={{ realmId, householdId, accountId }}
       search={(previous) => ({ ...previous, transaction_id: transactionId })}
       className={badge ? badgeClass : cn(linkClass, "underline")}
     >
@@ -598,10 +603,11 @@ function TransferLegCell({
   accountId: string;
   transaction: AccountTransaction;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const { api } = useApi();
-  const accounts = api.useQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
+  const accounts = api.useQuery("get", "/realms/{realm_id}/households/{household_id}/accounts", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   });
   const counterpartId = transaction.counterpart_account_id ?? "";
   const counterpart = accounts.data?.items.find(({ account_id }) => account_id === counterpartId);
@@ -619,8 +625,8 @@ function TransferLegCell({
             components={{
               account: (
                 <Link
-                  to="/households/$householdId/accounts/$accountId/transactions"
-                  params={{ householdId, accountId: counterpartId }}
+                  to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
+                  params={{ realmId, householdId, accountId: counterpartId }}
                   search={{ booking_month: monthOf(transaction.booking_date) }}
                   className="font-medium underline underline-offset-4"
                 />
@@ -666,6 +672,7 @@ function MatchedBadge({
   transaction: AccountTransaction;
   counterpartName: string;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const { t: tCommon } = useTranslation();
   const { fetchClient } = useApi();
@@ -683,8 +690,8 @@ function MatchedBadge({
     opening.current = true;
     try {
       const match = unwrap(
-        await fetchClient.GET("/households/{household_id}/matches/{match_id}", {
-          params: { path: { household_id: householdId, match_id: matchId } },
+        await fetchClient.GET("/realms/{realm_id}/households/{household_id}/matches/{match_id}", {
+          params: { path: { realm_id: realmId, household_id: householdId, match_id: matchId } },
         }),
       );
       const other = match.legs.find(({ account_id }) => account_id !== accountId);
@@ -692,8 +699,8 @@ function MatchedBadge({
         return;
       }
       await navigate({
-        to: "/households/$householdId/accounts/$accountId/transactions",
-        params: { householdId, accountId: other.account_id },
+        to: "/realms/$realmId/households/$householdId/accounts/$accountId/transactions",
+        params: { realmId, householdId, accountId: other.account_id },
         search: {
           booking_month: monthOf(other.booking_date),
           transaction_id: other.transaction_id,
@@ -703,7 +710,7 @@ function MatchedBadge({
       if (errorStatus(error) === 404) {
         errorToast(t("match.removed"));
         void queryClient.invalidateQueries({
-          queryKey: transactionsKey(householdId, accountId),
+          queryKey: transactionsKey(realmId, householdId, accountId),
         });
         return;
       }
@@ -716,8 +723,8 @@ function MatchedBadge({
 
   return (
     <Link
-      to="/households/$householdId/accounts/$accountId/transactions"
-      params={{ householdId, accountId: counterpartId }}
+      to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
+      params={{ realmId, householdId, accountId: counterpartId }}
       search={{ booking_month: monthOf(transaction.booking_date) }}
       aria-label={t("match.badgeLabel", { account: counterpartName })}
       className={badgeClass}

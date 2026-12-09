@@ -8,6 +8,7 @@ import type { components } from "../../api/schema.gen";
 import { useErrorText } from "../../components/error-text";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { formatMoney, type Money } from "../../lib/money";
+import { useRealmId } from "../../lib/realm-id";
 
 type RowError = components["schemas"]["RowError"];
 
@@ -81,14 +82,15 @@ export function Refusal({
   connectionId: string;
   children?: ReactNode;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("statementImport");
   const { title, detail } = useErrorText(error);
   const shape = refusalShape(error);
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
   const linkClass = "font-medium text-foreground underline underline-offset-4";
   const editMapping = (
     <Link
-      to="/households/$householdId/accounts/$accountId/connections/$connectionId"
+      to="/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId"
       params={{ ...params, connectionId }}
       search={{ from: "statement-import" }}
       className={linkClass}
@@ -150,7 +152,7 @@ export function Refusal({
             <p className="flex flex-wrap gap-x-4 gap-y-1">
               {editMapping}
               <Link
-                to="/households/$householdId/accounts/$accountId/statement-imports"
+                to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports"
                 params={params}
                 className={linkClass}
               >
@@ -162,7 +164,7 @@ export function Refusal({
         {shape.kind === "earlier-import" && (
           <p>
             <Link
-              to="/households/$householdId/accounts/$accountId/statement-imports"
+              to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports"
               params={params}
               search={{ statement_import_id: shape.statementImportId }}
               className={linkClass}

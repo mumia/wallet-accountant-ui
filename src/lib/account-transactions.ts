@@ -10,19 +10,29 @@ import type { Month } from "./month";
 export type AccountTransaction = components["schemas"]["AccountTransaction"];
 type Page = components["schemas"]["AccountTransactionPage"];
 
-const path = "/households/{household_id}/accounts/{account_id}/transactions";
+const path = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions";
 const pageSize = 200;
 
 /**
  * Every Transactions read of the Account starts with this key, in the shape
  * openapi-react-query uses, so a write elsewhere can invalidate it by path.
  */
-export function transactionsKey(householdId: string, accountId: string) {
-  return ["get", path, { params: { path: { household_id: householdId, account_id: accountId } } }];
+export function transactionsKey(realmId: string, householdId: string, accountId: string) {
+  return [
+    "get",
+    path,
+    { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
+  ];
 }
 
-function monthKey(householdId: string, accountId: string, month: Month, inTransit: boolean) {
-  const pathParams = { household_id: householdId, account_id: accountId };
+function monthKey(
+  realmId: string,
+  householdId: string,
+  accountId: string,
+  month: Month,
+  inTransit: boolean,
+) {
+  const pathParams = { realm_id: realmId, household_id: householdId, account_id: accountId };
   const query = inTransit ? { booking_month: month, in_transit: true } : { booking_month: month };
   return ["get", path, { params: { path: pathParams, query } }, "all-pages"];
 }
@@ -30,6 +40,7 @@ function monthKey(householdId: string, accountId: string, month: Month, inTransi
 /** A page of the Account's Transactions. */
 export async function readPage(
   fetchClient: Api["fetchClient"],
+  realmId: string,
   householdId: string,
   accountId: string,
   query: { booking_month?: Month; in_transit?: true; cursor?: string },
@@ -37,7 +48,7 @@ export async function readPage(
   return unwrap(
     await fetchClient.GET(path, {
       params: {
-        path: { household_id: householdId, account_id: accountId },
+        path: { realm_id: realmId, household_id: householdId, account_id: accountId },
         query: { ...query, limit: pageSize },
       },
     }),
@@ -51,13 +62,14 @@ export async function readPage(
  */
 export function monthTransactionsQuery(
   fetchClient: Api["fetchClient"],
+  realmId: string,
   householdId: string,
   accountId: string,
   month: Month,
   inTransit = false,
 ) {
   return queryOptions({
-    queryKey: [...monthKey(householdId, accountId, month, inTransit)],
+    queryKey: [...monthKey(realmId, householdId, accountId, month, inTransit)],
     queryFn: async () => {
       const items: AccountTransaction[] = [];
       let cursor: string | undefined;
@@ -65,7 +77,7 @@ export function monthTransactionsQuery(
         const next: Page = unwrap(
           await fetchClient.GET(path, {
             params: {
-              path: { household_id: householdId, account_id: accountId },
+              path: { realm_id: realmId, household_id: householdId, account_id: accountId },
               query: {
                 booking_month: month,
                 limit: pageSize,
@@ -91,10 +103,11 @@ export function monthTransactionsQuery(
  */
 export function inTransitLegsQuery(
   fetchClient: Api["fetchClient"],
+  realmId: string,
   householdId: string,
   accountId: string,
 ) {
-  const pathParams = { household_id: householdId, account_id: accountId };
+  const pathParams = { realm_id: realmId, household_id: householdId, account_id: accountId };
   return queryOptions({
     queryKey: [
       "get",

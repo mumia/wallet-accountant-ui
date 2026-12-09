@@ -8,23 +8,29 @@ import { unwrap } from "../../api/unwrap";
 import { useRefetchAccountReads } from "../../lib/account-query";
 import type { IsoDate } from "../../lib/date";
 import type { Decimal } from "../../lib/money";
+import { useRealmId } from "../../lib/realm-id";
 
 export type AccountMonth = components["schemas"]["AccountMonth"];
 
-const listPath = "/households/{household_id}/accounts/{account_id}/months";
-const monthPath = "/households/{household_id}/accounts/{account_id}/months/{booking_month}";
+const listPath = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months";
+const monthPath =
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}";
 
-function accountInit(householdId: string, accountId: string) {
-  return { params: { path: { household_id: householdId, account_id: accountId } } };
+function accountInit(realmId: string, householdId: string, accountId: string) {
+  return {
+    params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+  };
 }
 
 /** Every month of the Account, newest first; the route's loader fetches it. */
 export function useMonths(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { api } = useApi();
-  return api.useSuspenseQuery("get", listPath, accountInit(householdId, accountId));
+  return api.useSuspenseQuery("get", listPath, accountInit(realmId, householdId, accountId));
 }
 
 export function useCloseMonth(householdId: string, accountId: string, currency: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const refetch = useRefetchAccountReads(householdId, accountId);
   return useMutation({
@@ -41,7 +47,12 @@ export function useCloseMonth(householdId: string, accountId: string, currency: 
       unwrap(
         await fetchClient.POST(`${monthPath}/close`, {
           params: {
-            path: { household_id: householdId, account_id: accountId, booking_month: month },
+            path: {
+              realm_id: realmId,
+              household_id: householdId,
+              account_id: accountId,
+              booking_month: month,
+            },
           },
           body: {
             statement_balance: { amount: statementBalance, currency },
@@ -54,6 +65,7 @@ export function useCloseMonth(householdId: string, accountId: string, currency: 
 }
 
 export function useReopenMonth(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const refetch = useRefetchAccountReads(householdId, accountId);
   return useMutation({
@@ -61,7 +73,12 @@ export function useReopenMonth(householdId: string, accountId: string) {
       unwrap(
         await fetchClient.POST(`${monthPath}/reopen`, {
           params: {
-            path: { household_id: householdId, account_id: accountId, booking_month: month },
+            path: {
+              realm_id: realmId,
+              household_id: householdId,
+              account_id: accountId,
+              booking_month: month,
+            },
           },
         }),
       ),
