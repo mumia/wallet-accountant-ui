@@ -23,6 +23,13 @@
     "signedInAs": "You're signed in as {{identity}}. Someone has invited you to join their Household.",
     "join": "Join",
     "joining": "Joining…",
-    "yourHouseholds": "Go to your Households"
+    "yourHouseholds": "Go to your Households",
+    "yourRealms": "Go to your Realms"
+  },
+  "realmName": {
+    "label": "Name your Realm",
+    "explanation": "You're the first to join this Realm. Give it a name everyone in it will see.",
+    "required": "Give the Realm a name",
+    "tooLong": "A Realm's name has at most 200 characters"
   }
 }

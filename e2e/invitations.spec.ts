@@ -66,6 +66,7 @@ test("Invite someone issues an Invitation, shows its link and code once, then li
   await expect(dialog).toContainText(
     "Whoever opens the link becomes a member and sees all of this Household's Accounts, Transactions and history. Send it only to the person you mean.",
   );
+  await expect(dialog).toContainText("They'll also be admitted to The Examples.");
   await expectAccessible(page);
 
   await dialog.getByRole("button", { name: "Create Invitation" }).click();

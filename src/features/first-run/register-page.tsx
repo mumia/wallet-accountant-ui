@@ -18,6 +18,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "../../components/ui/f
 import { Input } from "../../components/ui/input";
 import { displayNameSchema } from "../../lib/display-name";
 import { FirstRunCard } from "./first-run-card";
+import { isRealmNameProblem, RealmNameField, useRealmNameStep } from "./realm-name-step";
 import { landAfterRedemption } from "./redemption-destination";
 
 type Redemption = components["schemas"]["Redemption"];
@@ -43,6 +44,7 @@ export function RegisterPage({
   const navigate = useNavigate();
   const codeId = useId();
   const nameId = useId();
+  const realmName = useRealmNameStep();
 
   const schema = z.object({
     invitationCode: z
@@ -54,10 +56,11 @@ export function RegisterPage({
       required: tCommon("displayName.required"),
       tooLong: tCommon("displayName.tooLong"),
     }),
+    realmName: realmName.schema,
   });
   const form = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { invitationCode: invitationCode ?? "", displayName: "" },
+    defaultValues: { invitationCode: invitationCode ?? "", displayName: "", realmName: "" },
   });
   const redeem = api.useMutation("post", "/registrations");
 
@@ -80,19 +83,31 @@ export function RegisterPage({
   const identity = profile?.email ?? profile?.preferred_username ?? profile?.sub ?? "";
   const codeError = form.formState.errors.invitationCode?.message;
   const nameError = form.formState.errors.displayName?.message;
-  const failure = redeem.isError && errorStatus(redeem.error) !== 409 ? redeem.error : undefined;
+  const failure =
+    redeem.isError && errorStatus(redeem.error) !== 409 && !isRealmNameProblem(redeem.error)
+      ? redeem.error
+      : undefined;
 
   return (
     <FirstRunCard title={t("register.title")} description={t("register.signedInAs", { identity })}>
       <form
         noValidate
         onSubmit={(event) => {
-          void form.handleSubmit(({ invitationCode: code, displayName }) => {
+          void form.handleSubmit(({ invitationCode: code, displayName, realmName: name }) => {
             redeem.mutate(
-              { body: { invitation_code: code, display_name: displayName } },
+              {
+                body: {
+                  invitation_code: code,
+                  display_name: displayName,
+                  ...realmName.body(name),
+                },
+              },
               {
                 onSuccess: (redemption) => void land(redemption),
                 onError: (error) => {
+                  if (realmName.handle(error, form)) {
+                    return;
+                  }
                   if (errorStatus(error) === 409) {
                     void goJoin(code);
                   }
@@ -133,6 +148,7 @@ export function RegisterPage({
             />
             {nameError !== undefined && <FieldError id={`${nameId}-error`}>{nameError}</FieldError>}
           </Field>
+          {realmName.asked && <RealmNameField form={form} />}
           <Button type="submit" disabled={redeem.isPending}>
             {redeem.isPending ? t("register.redeeming") : t("register.redeem")}
           </Button>

@@ -26,7 +26,7 @@ type IssuedInvitation = components["schemas"]["IssuedInvitation"];
 
 /**
  * Invite someone (spec, "Invite dialog"): step 1 asks before issuing an
- * Invitation; step 2 shows its link and code, the only time the code is ever
+ * Invitation, saying it admits to the Realm too (realms spec); step 2 shows its link and code, the only time the code is ever
  * shown. Closing the dialog refreshes the open Invitations. The request goes
  * through the client's write middleware, so it carries an Idempotency-Key and a
  * retry gets the same code.
@@ -47,6 +47,10 @@ export function InviteDialog({
   const { api } = useApi();
   const queryClient = useQueryClient();
   const params = { path: { realm_id: realmId, household_id: householdId } };
+  // Read by the Realm's layout route already.
+  const { data: realm } = api.useQuery("get", "/realms/{realm_id}", {
+    params: { path: { realm_id: realmId } },
+  });
   const invitationsKey = api.queryOptions(
     "get",
     "/realms/{realm_id}/households/{household_id}/invitations",
@@ -89,7 +93,12 @@ export function InviteDialog({
           </DialogTitle>
           <DialogDescription>
             {create.data === undefined
-              ? t("invitations.inviteDialog.description")
+              ? [
+                  t("invitations.inviteDialog.description"),
+                  ...(realm === undefined
+                    ? []
+                    : [t("invitations.inviteDialog.admitted", { realm: realm.name })]),
+                ].join(" ")
               : t("invitations.inviteDialog.warning", {
                   expires: dateAndTime(create.data.expires_at),
                 })}
