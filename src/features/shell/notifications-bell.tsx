@@ -15,15 +15,18 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "../../com
 import { useSidebar } from "../../components/ui/sidebar";
 import { formatDateShort, type IsoDate } from "../../lib/date";
 import { formatSignedMoney } from "../../lib/money";
+import { isRealmNotificationKind, memberNotificationText } from "../../lib/notification-text";
 import { notificationsInterval, notificationsKey } from "../../lib/notifications";
 import { occurrenceKey } from "../../lib/search";
 import { useRealmId } from "../../lib/realm-id";
 
 type Notification = components["schemas"]["Notification"];
 type NotificationList = components["schemas"]["NotificationList"];
-type UserRef = components["schemas"]["UserRef"];
 
-/** The kinds this build knows. `kind` is an extensible enum: others are shown as sent, with no link. */
+/**
+ * The kinds this build knows. `kind` is an extensible enum: others are shown
+ * as sent, with no link. The member kinds' text is `memberNotificationText`'s.
+ */
 export const notificationKinds = [
   "SUSPECTED_DUPLICATES_FOUND",
   "MEMBER_JOINED",
@@ -31,8 +34,7 @@ export const notificationKinds = [
   "MEMBER_REMOVED",
   "MISSING_PAYMENT",
 ] as const;
-const [suspectedDuplicatesFound, memberJoined, memberLeft, memberRemoved, missingPaymentKind] =
-  notificationKinds;
+const [suspectedDuplicatesFound, , , , missingPaymentKind] = notificationKinds;
 
 /**
  * What a Suspected duplicates Notification points at. Its fields are present
@@ -82,47 +84,6 @@ export function missingPayment(
     }),
     occurrence: occurrenceKey({ scheduled_transaction_id: scheduledTransactionId, date }),
   };
-}
-
-/**
- * What a member Notification says (spec, "Notifications"): "Ana joined the
- * Household", "Ana left the Household" or "Rui removed Ana". A User who is the
- * caller (`myUserId`, from `GET /me`) reads "You", or "you" when removed, and
- * one without a display name "A member". Undefined for any other kind, and for
- * a member kind without `member`, which is then shown as sent.
- */
-export function memberNotificationText(
-  notification: Notification,
-  myUserId: string | undefined,
-  t: TFunction<"shell">,
-): string | undefined {
-  const { kind, member, removed_by: removedBy } = notification;
-  if (member === undefined) {
-    return undefined;
-  }
-  const isMe = (user: UserRef | undefined) => myUserId !== undefined && user?.user_id === myUserId;
-  // A MEMBER_REMOVED one without `removed_by` reads "A member removed …".
-  const subject = (user: UserRef | undefined) =>
-    isMe(user)
-      ? t("notifications.names.you")
-      : (user?.display_name ?? t("notifications.names.aMember"));
-  const object = (user: UserRef) =>
-    isMe(user)
-      ? t("notifications.names.youObject")
-      : (user.display_name ?? t("notifications.names.aMemberObject"));
-  switch (kind) {
-    case memberJoined:
-      return t("notifications.memberJoined", { member: subject(member) });
-    case memberLeft:
-      return t("notifications.memberLeft", { member: subject(member) });
-    case memberRemoved:
-      return t("notifications.memberRemoved", {
-        removedBy: subject(removedBy),
-        member: object(member),
-      });
-    default:
-      return undefined;
-  }
 }
 
 /** Where following a Notification goes. */
@@ -305,8 +266,12 @@ function Item({
   onFollow: (notification: Notification, destination: Destination) => void;
 }) {
   const { t } = useTranslation("shell");
+  const { t: tText } = useTranslation(["shell", "realms"]);
   const suspected = suspectedDuplicates(notification);
-  const memberText = memberNotificationText(notification, myUserId, t);
+  // A Realm's kinds belong to Realm settings: the bell never gets them.
+  const memberText = isRealmNotificationKind(notification.kind)
+    ? undefined
+    : memberNotificationText(notification, myUserId, tText);
   const missing = missingPayment(notification, t);
   const [text, destination]: [string, Destination | undefined] =
     missing !== undefined

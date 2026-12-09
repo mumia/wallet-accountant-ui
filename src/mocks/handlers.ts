@@ -26,6 +26,7 @@ import {
   registrationRequired,
 } from "./realm-handlers";
 import { monthHandlers } from "./month-handlers";
+import { realmNotificationHandlers } from "./realm-notification-handlers";
 import { ruleHandlers } from "./rule-handlers";
 import { scheduledHandlers } from "./scheduled-handlers";
 import { withScheduledMatch } from "./scheduled";
@@ -147,6 +148,7 @@ export function createHandlers(db: MockDb) {
 
     ...realmGuard(db),
     ...realmHandlers(db),
+    ...realmNotificationHandlers(db),
 
     http.get("/currencies", ({ response }) =>
       response(200).json({

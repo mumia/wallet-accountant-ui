@@ -1238,10 +1238,55 @@ export const homeNotifications: Notification[] = [
   },
 ];
 
+/**
+ * The Examples' Notifications, newest first: the mock User became an Operator
+ * with a recovery code (unread); before that they made Rui an Operator and
+ * removed him again, and revoked the Admission of a User with no name (all
+ * read).
+ */
+export function seededRealmNotifications(): Notification[] {
+  const you = { user_id: mockUserId, display_name: mockDisplayName };
+  const rui = { user_id: beachHouseMember.user_id, display_name: "Rui" };
+  return [
+    {
+      notification_id: "0190f5f2-7c00-7000-8000-000000000704",
+      kind: "OPERATOR_PROMOTED",
+      member: you,
+      created_at: "2026-11-25T09:00:00Z",
+      read: false,
+    },
+    {
+      notification_id: "0190f5f2-7c00-7000-8000-000000000703",
+      kind: "OPERATOR_DEMOTED",
+      member: rui,
+      demoted_by: you,
+      created_at: "2026-11-10T18:30:00Z",
+      read: true,
+    },
+    {
+      notification_id: "0190f5f2-7c00-7000-8000-000000000702",
+      kind: "OPERATOR_PROMOTED",
+      member: rui,
+      promoted_by: you,
+      created_at: "2026-11-01T12:00:00Z",
+      read: true,
+    },
+    {
+      notification_id: "0190f5f2-7c00-7000-8000-000000000701",
+      kind: "ADMISSION_REVOKED",
+      member: { user_id: "0190f5f2-7c00-7000-8000-0000000000c9" },
+      revoked_by: you,
+      created_at: "2026-10-20T08:15:00Z",
+      read: true,
+    },
+  ];
+}
+
 /** `seededRealm` as the mock User's, an Operator of it, with `households`. Rui is admitted too. */
 function seededRealmRecord(households: Household[]): RealmRecord {
   return {
     ...seededRealm,
+    realmNotifications: seededRealmNotifications(),
     isOperator: true,
     admissions: [
       {

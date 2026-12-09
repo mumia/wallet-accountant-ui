@@ -34,7 +34,7 @@ test("an Operator opens Realm settings from the Realm row, in the same shell", a
     "General",
     "Admissions",
     "Invitations",
-    "Notifications",
+    /^Notifications/,
     "Back to Cabin",
   ]);
   await expect(settingsNav(page).getByRole("link", { name: "General" })).toHaveAttribute(
@@ -146,4 +146,80 @@ test("an Operator copies the Realm ID, told what it's for", async ({ page, conte
 
   await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(examplesId);
+});
+
+// Realm Notifications (realms spec, "Realm settings: Notifications" and
+// "Polling"). The Examples' newest one is unread: the User became its Operator
+// with a recovery code. Before that they made Rui an Operator, removed him
+// again, and revoked a nameless User's Admission, all read.
+const notifications = `${examples}/settings/notifications`;
+
+test("a promotion shows with the badge, and following it marks it read", async ({ page }) => {
+  await page.goto(`${cabin}?mock-scenario=household`);
+
+  await realmRow(page).click();
+  await expect(page.getByRole("menuitem", { name: "Realm settings" })).toHaveAccessibleName(
+    "Realm settings 1 unread",
+  );
+  await expectAccessible(page, menuOpen);
+  await page.getByRole("menuitem", { name: "Realm settings" }).click();
+  const notificationsLink = settingsNav(page).getByRole("link", { name: /^Notifications/ });
+  await expect(notificationsLink).toHaveAccessibleName("Notifications 1 unread");
+
+  await notificationsLink.click();
+  await expect(page).toHaveURL(notifications);
+  await expect(page.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
+  const items = page.getByRole("main").getByRole("listitem");
+  await expect(items).toHaveText([
+    /^Unread: You became an Operator with a recovery code/,
+    /^You removed Rui as an Operator/,
+    /^You made Rui an Operator/,
+    /^You revoked a User's Admission to the Realm/,
+  ]);
+  await expectAccessible(page);
+
+  // Following one marks it read and opens Admissions.
+  await page.getByRole("button", { name: /became an Operator with a recovery code/ }).click();
+  await expect(page).toHaveURL(`${examples}/settings/admissions`);
+  await expect(notificationsLink).toHaveAccessibleName("Notifications");
+  await realmRow(page).click();
+  await expect(page.getByRole("menuitem", { name: "Realm settings" })).toHaveAccessibleName(
+    "Realm settings",
+  );
+  await page.keyboard.press("Escape");
+
+  // Read for good: the mock keeps it.
+  await page.goto(notifications);
+  await expect(items.first()).toHaveText(/^You became an Operator with a recovery code/);
+  await expect(notificationsLink).toHaveAccessibleName("Notifications");
+});
+
+test("Realm Notifications are read only for an Operator of the current Realm", async ({ page }) => {
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/realms\/[^/]+\/notifications(\?|$)/.test(request.url())) {
+      reads.push(request.url());
+    }
+  });
+  const accounts = page.getByRole("heading", { level: 1, name: "Accounts" });
+
+  // An Operator's Household page reads them, for the Realm row's badge.
+  await page.goto(`${home}?mock-scenario=household`);
+  await expect(accounts).toBeVisible();
+  await expect.poll(() => reads.length).toBeGreaterThan(0);
+
+  // Admitted, not an Operator: never.
+  reads.length = 0;
+  await page.goto(`${home}?mock-scenario=member-only`);
+  await expect(accounts).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(reads).toEqual([]);
+
+  // An Operator of another Realm, in one where they aren't: not for this one.
+  await page.goto(`${flat}?mock-scenario=multi-realm`);
+  await expect(accounts).toBeVisible();
+  await realmRow(page).click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(2);
+  await page.waitForLoadState("networkidle");
+  expect(reads).toEqual([]);
 });

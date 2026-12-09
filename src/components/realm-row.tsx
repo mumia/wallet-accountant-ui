@@ -16,13 +16,15 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { useRealmId } from "../lib/realm-id";
+import { UnreadBadge, useRealmNotifications } from "./realm-notifications";
 
 /**
  * The Realm row (realms spec, "The Realm row and the switcher"): the current
  * Realm's name, always. With two or more Realms it opens a dropdown of them,
  * Operator ones marked, the current one checked; choosing one goes to that
  * Realm, whose index opens its last or first Household. For an Operator of
- * the current Realm it also offers Realm settings, so it opens for them even
+ * the current Realm it also offers Realm settings, with the unread Realm
+ * Notification count (polled only for them), so it opens for them even
  * with one Realm.
  *
  * Used in the sidebar header, above the Household switcher, and on a Realm
@@ -49,6 +51,8 @@ export function RealmRow({
   const current = realms.items.find(({ id }) => id === realmId) ?? realm;
   const switchable = realms.items.length >= 2;
   const operator = current.is_operator;
+  // Polled only while the User is an Operator here.
+  const { unread } = useRealmNotifications(realmId);
 
   const label = (
     <span className="grid min-w-0 flex-1 text-left leading-tight">
@@ -109,7 +113,7 @@ export function RealmRow({
           >
             <SettingsIcon aria-hidden="true" />
             {t("row.settings")}
-            {/* Ticket 09: the unread Realm Notification count goes here, ml-auto. */}
+            <UnreadBadge count={unread} />
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

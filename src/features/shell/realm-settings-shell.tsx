@@ -4,6 +4,7 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
+import { UnreadBadge, useRealmNotifications } from "../../components/realm-notifications";
 import {
   SidebarGroup,
   SidebarMenu,
@@ -46,6 +47,8 @@ export function RealmSettingsShell({ children }: { children: ReactNode }) {
       households.items.find(({ household_id }) => household_id === last) ?? households.items[0]
     );
   }, [realmId, households]);
+
+  const { unread } = useRealmNotifications(realmId);
 
   useEffect(() => {
     saveLastLocation(realmId);
@@ -90,10 +93,10 @@ export function RealmSettingsShell({ children }: { children: ReactNode }) {
                 </SectionLink>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                {/* Ticket 09: `badge` takes the unread Realm Notification count. */}
                 <SectionLink
                   to="/realms/$realmId/settings/notifications"
                   icon={<BellIcon aria-hidden="true" />}
+                  badge={<UnreadBadge count={unread} />}
                 >
                   {t("settings.notifications")}
                 </SectionLink>

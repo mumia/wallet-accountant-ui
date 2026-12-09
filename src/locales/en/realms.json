@@ -31,5 +31,25 @@
     "copyRealmId": "Copy Realm ID",
     "copied": "Copied.",
     "realmIdHelp": "If every Operator loses their sign-in, whoever runs this deployment needs this ID to recover the Realm with bootstrap --realm."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "loading": "Loading…",
+    "empty": "No Notifications yet.",
+    "unread": "Unread:",
+    "unreadCount_one": "{{count}} unread",
+    "unreadCount_other": "{{count}} unread",
+    "markFailed": "The Notification wasn't marked read",
+    "promoted": "{{actor}} made {{member}} an Operator",
+    "promotedByRecovery": "{{member}} became an Operator with a recovery code",
+    "demoted": "{{actor}} removed {{member}} as an Operator",
+    "steppedDown": "{{member}} stepped down as an Operator",
+    "revoked": "{{actor}} revoked {{member}} Admission to the Realm",
+    "names": {
+      "aUser": "A User",
+      "aUserObject": "a User",
+      "your": "your",
+      "possessive": "{{name}}'s"
+    }
   }
 }

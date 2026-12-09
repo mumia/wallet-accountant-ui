@@ -61,10 +61,10 @@ test("demoted while in Realm settings: taken to the Realm, and told why", async 
   await page.goto(`${home}?mock-scenario=household`);
   await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
 
-  // Another Operator demotes the User just before their next Operator-only call.
+  // Another Operator demotes the User just before their next Operator-only
+  // call: in Realm settings, that's the Realm Notifications read the badge
+  // polls, as soon as the page opens.
   await page.goto(`${examples}/settings/general?mock-demote-me`);
-  await page.getByRole("textbox", { name: "Realm name" }).fill("The Silvas");
-  await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page).toHaveURL(home);
   await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
