@@ -1282,7 +1282,10 @@ export function seededRealmNotifications(): Notification[] {
   ];
 }
 
-/** `seededRealm` as the mock User's, an Operator of it, with `households`. Rui is admitted too. */
+/**
+ * `seededRealm` as the mock User's, an Operator of it, with `households`. Rui
+ * (Beach house's only member) and Ana (in no Household of it) are admitted too.
+ */
 function seededRealmRecord(households: Household[]): RealmRecord {
   return {
     ...seededRealm,
@@ -1293,6 +1296,12 @@ function seededRealmRecord(households: Household[]): RealmRecord {
         user_id: beachHouseMember.user_id,
         display_name: "Rui",
         admitted_at: "2026-05-02T16:00:00Z",
+        is_operator: false,
+      },
+      {
+        user_id: formerMember.user_id,
+        display_name: formerMember.display_name,
+        admitted_at: "2026-05-20T10:00:00Z",
         is_operator: false,
       },
     ],

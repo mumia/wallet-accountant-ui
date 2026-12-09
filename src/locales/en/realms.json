@@ -51,5 +51,40 @@
       "your": "your",
       "possessive": "{{name}}'s"
     }
+  },
+  "admissions": {
+    "title": "Admissions",
+    "columns": {
+      "name": "Name",
+      "admitted": "Admitted",
+      "actions": "Actions"
+    },
+    "noName": "No name",
+    "you": "(you)",
+    "operator": "Operator",
+    "named": "{{action}}: {{member}}",
+    "promote": "Make Operator",
+    "promoted": "{{member}} is now an Operator",
+    "demote": "Remove as Operator",
+    "demoted": "{{member}} is no longer an Operator",
+    "lastOperator": "The Realm needs an Operator: make someone else one first.",
+    "revoke": "Revoke Admission",
+    "operatorFirst": "Remove as Operator first",
+    "demoteSelf": {
+      "title": "Remove yourself as Operator?",
+      "body": "You'll lose Realm settings for {{realm}}. You stay admitted, and another Operator can make you one again.",
+      "cancel": "Cancel",
+      "confirm": "Remove me as Operator",
+      "removing": "Removing…",
+      "done": "You're no longer an Operator of {{realm}}."
+    },
+    "revokeDialog": {
+      "title": "Revoke {{member}}'s Admission?",
+      "body": "{{member}} will be removed from every Household of theirs in {{realm}}, and can come back only with a new Invitation.",
+      "cancel": "Cancel",
+      "confirm": "Revoke Admission",
+      "revoking": "Revoking…",
+      "done": "{{member}}'s Admission was revoked"
+    }
   }
 }
