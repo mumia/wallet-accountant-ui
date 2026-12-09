@@ -1,6 +1,6 @@
 # 09: Realm Notifications
 
-Status: claimed
+Status: resolved
 Blocked by: 06
 Waits on backend: no.
 
