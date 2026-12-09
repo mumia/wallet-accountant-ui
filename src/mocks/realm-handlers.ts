@@ -25,6 +25,7 @@ import {
 } from "./db";
 import { badRequest, http } from "./http";
 import { invitationByCode, withRedeemed } from "./invitation-handlers";
+import { realmInvitationByCode, withRealmInvitationRedeemed } from "./realm-invitation-handlers";
 
 type Problem = components["schemas"]["Problem"];
 type Household = components["schemas"]["Household"];
@@ -114,12 +115,16 @@ export function operatorRefusal(db: MockDb, realmId: string): Problem | undefine
   return realmOf(state, realmId)?.isOperator === true ? undefined : operatorRequired;
 }
 
-/** What an unused code redeems, if it is one: a fixed code, or one a member issued. */
+/** What an unused code redeems, if it is one: a fixed code, or one a member or an Operator issued. */
 function invitationFor(state: MockState, code: string): FixedInvitation | undefined {
   if (Object.hasOwn(fixedInvitationCodes, code)) {
     return state.redeemedCodes?.includes(code) === true
       ? undefined
       : fixedInvitationCodes[code as keyof typeof fixedInvitationCodes];
+  }
+  const toRealm = realmInvitationByCode(state, code);
+  if (toRealm !== undefined) {
+    return { kind: "REALM", realmId: toRealm };
   }
   const issued = invitationByCode(state, code);
   const realmId =
@@ -199,6 +204,7 @@ function redeem(
       next = withRealm(next, realmId, (realm) => ({ ...realm, isOperator: true }));
       break;
     case "REALM":
+      next = withRealmInvitationRedeemed(next, code);
       break;
     case "HOUSEHOLD":
       if (isHouseholdMember(state, invitation.household.household_id)) {

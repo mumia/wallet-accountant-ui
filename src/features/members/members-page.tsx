@@ -15,7 +15,8 @@ import {
   TableRow,
 } from "../../components/ui/table";
 import { YourNameDialog } from "../../components/your-name-dialog";
-import { OpenInvitations } from "./open-invitations";
+import { OpenInvitations } from "../../components/open-invitations";
+import { useHouseholdInvitations } from "./household-invitations";
 import { LeaveHouseholdDialog } from "./leave-household-dialog";
 import { RemoveMemberDialog, type Member } from "./remove-member-dialog";
 import { useRealmId } from "../../lib/realm-id";
@@ -50,6 +51,7 @@ export function MembersPage({ householdId }: { householdId: string }) {
     },
   );
   const me = useMe();
+  const invitations = useHouseholdInvitations(householdId);
   const [yourNameOpen, setYourNameOpen] = useState(false);
   const [removing, setRemoving] = useState<Member>();
   const [leaving, setLeaving] = useState(false);
@@ -145,7 +147,7 @@ export function MembersPage({ householdId }: { householdId: string }) {
           </Table>
         </CardContent>
       </Card>
-      <OpenInvitations householdId={householdId} />
+      <OpenInvitations scope={invitations} />
       <YourNameDialog displayName={undefined} open={yourNameOpen} onOpenChange={setYourNameOpen} />
       <RemoveMemberDialog
         householdId={householdId}
