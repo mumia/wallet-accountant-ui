@@ -1,6 +1,6 @@
 # 04: The Realm row and switching Realms
 
-Status: claimed
+Status: resolved
 Blocked by: 02
 Waits on backend: no.
 
