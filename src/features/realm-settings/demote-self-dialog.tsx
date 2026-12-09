@@ -47,7 +47,8 @@ export function DemoteSelfDialog({
     demote
       .mutateAsync({ params: { path: { realm_id: realmId, user_id: userId } } })
       .then(async () => {
-        // Not the Admissions list: read again, it would now be refused.
+        // Not the Admissions list nor the Realm Notifications: read again,
+        // they would now be refused (no `pollRealmNotificationsSoon` here).
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["get", "/realms"] }),
           queryClient.invalidateQueries({

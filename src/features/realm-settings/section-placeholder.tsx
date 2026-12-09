@@ -2,15 +2,8 @@ import { useTranslation } from "react-i18next";
 
 import { RealmSettingsPage } from "./realm-settings-page";
 
-/**
- * A section of Realm settings still to come: Admissions (ticket 07),
- * Invitations (08) and Notifications (09) each replace theirs with a page.
- */
-export function SectionPlaceholder({
-  section,
-}: {
-  section: "admissions" | "invitations" | "notifications";
-}) {
+/** A section of Realm settings still to come: Invitations (ticket 08) replaces it with a page. */
+export function SectionPlaceholder({ section }: { section: "invitations" }) {
   const { t } = useTranslation("realms");
   return (
     <RealmSettingsPage title={t(`settings.${section}`)}>

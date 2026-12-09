@@ -10,6 +10,7 @@ import {
   neighbourRealm,
   seededHousehold,
   seededRealm,
+  seededRealmNotifications,
 } from "./db";
 
 const api = "http://localhost/api";
@@ -69,8 +70,12 @@ describe("GET /realms/{id}/admissions", () => {
   });
 });
 
+const seededIds = new Set(seededRealmNotifications().map(({ notification_id }) => notification_id));
+/** The Realm Notifications raised by the test, newest first, without ticket 09's seeds. */
 const realmNotifications = (realmId = seededRealm.id) =>
-  mockDb.read().realms.find(({ id }) => id === realmId)?.realmNotifications ?? [];
+  (mockDb.read().realms.find(({ id }) => id === realmId)?.realmNotifications ?? []).filter(
+    ({ notification_id }) => !seededIds.has(notification_id),
+  );
 const operatorIds = async () =>
   (await admissions()).items.filter(({ is_operator }) => is_operator).map(({ user_id }) => user_id);
 

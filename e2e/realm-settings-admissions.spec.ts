@@ -61,10 +61,14 @@ test("someone with no name shows as no name", async ({ page }) => {
 
 test("an Operator makes another an Operator, then removes them as one", async ({ page }) => {
   await page.goto(`${admissions}?mock-scenario=household`);
+  // The seeded unread one; each change raises another, read again soon after.
+  const notificationsLink = page.getByRole("link", { name: /^Notifications/ });
+  await expect(notificationsLink).toHaveAccessibleName("Notifications 1 unread");
 
   await button(page, "Make Operator: Rui").click();
 
   await expect(operatorBadge(row(page, /Rui/))).toBeVisible();
+  await expect(notificationsLink).toHaveAccessibleName("Notifications 2 unread");
   await expect(button(page, "Revoke Admission: Rui")).toBeDisabled();
   await expect(button(page, "Revoke Admission: Rui")).toHaveAccessibleDescription(
     "Remove as Operator first",
@@ -76,6 +80,7 @@ test("an Operator makes another an Operator, then removes them as one", async ({
 
   await expect(button(page, "Make Operator: Rui")).toBeVisible();
   await expect(button(page, "Remove as Operator: Sam")).toBeDisabled();
+  await expect(notificationsLink).toHaveAccessibleName("Notifications 3 unread");
 });
 
 test("an Operator removes themselves as Operator, asked first, and leaves Realm settings", async ({

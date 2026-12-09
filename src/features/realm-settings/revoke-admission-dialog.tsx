@@ -18,6 +18,7 @@ import {
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
 import { useRealmId } from "../../lib/realm-id";
+import { pollRealmNotificationsSoon } from "../../lib/realm-notifications";
 import { admissionsQuery } from "./admissions-query";
 
 type Admission = components["schemas"]["Admission"];
@@ -69,6 +70,7 @@ export function RevokeAdmissionDialog({
         close();
         infoToast(t("admissions.revokeDialog.done", { member: name }));
         void refetch();
+        pollRealmNotificationsSoon(queryClient, realmId);
       })
       .catch((error: unknown) => {
         // Gone already, or no longer as the list showed them.

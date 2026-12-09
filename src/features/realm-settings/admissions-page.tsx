@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "../../components/ui/table";
 import { useRealmId } from "../../lib/realm-id";
+import { pollRealmNotificationsSoon } from "../../lib/realm-notifications";
 import { admissionActions } from "./admission-actions";
 import { admissionsQuery } from "./admissions-query";
 import { DemoteSelfDialog } from "./demote-self-dialog";
@@ -72,6 +73,7 @@ export function AdmissionsPage() {
       .mutateAsync({ params: { path: { realm_id: realmId, user_id: admission.user_id } } })
       .then(() => {
         infoToast(done);
+        pollRealmNotificationsSoon(queryClient, realmId);
       })
       .catch((error: unknown) => {
         // `operator-required` leaves Realm settings (`handleApiError`).
