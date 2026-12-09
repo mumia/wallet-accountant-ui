@@ -73,8 +73,6 @@ export interface RealmRecord {
   isOperator: boolean;
   /** The other Users admitted to the Realm, oldest first; the mock User's own is implied. */
   admissions?: Admission[];
-  /** The Realm's Invitations, in the order issued, open or not. */
-  realmInvitations?: InvitationRecord[];
   /** The Realm's Notifications, newest first; `read` is the mock User's. */
   realmNotifications?: Notification[];
   /** The mock User's Households in the Realm, in the order they joined or created them. */
@@ -112,6 +110,12 @@ export interface MockState {
   members?: Record<string, MemberRecord[]>;
   /** Each Household's Invitations, by Household ID, in the order issued, open or not. */
   invitations?: Record<string, InvitationRecord[]>;
+  /**
+   * Each Realm's Invitations, by Realm ID, in the order issued, open or not
+   * (src/mocks/realm-invitation-handlers.ts). Kept out of `realms`, as the
+   * Households' are, so a code still works after the User's Admission goes.
+   */
+  realmInvitations?: Record<string, InvitationRecord[]>;
   /** Each Household's Notifications, by Household ID, newest first; `read` is the mock User's. */
   notifications?: Record<string, Notification[]>;
   /** Each Household's live Rules, by Household ID, in the order created; deleted ones are gone. */

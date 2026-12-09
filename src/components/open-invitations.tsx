@@ -1,76 +1,52 @@
+import { useQuery, type QueryKey } from "@tanstack/react-query";
 import { CircleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useApi } from "../../api/context";
-import type { components } from "../../api/schema.gen";
-import { useErrorText } from "../../components/error-text";
-import { useMe } from "../../components/me";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "../../components/ui/alert";
-import { Button } from "../../components/ui/button";
-import { Card, CardContent } from "../../components/ui/card";
-import { Skeleton } from "../../components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../../components/ui/table";
+import type { components } from "../api/schema.gen";
+import { useErrorText } from "./error-text";
 import { dateAndTime } from "./invitation-dates";
+import type { InvitationScope } from "./invitation-scope";
 import { InviteDialog } from "./invite-dialog";
+import { useMe } from "./me";
 import { RevokeInvitationDialog } from "./revoke-invitation-dialog";
-import { useRealmId } from "../../lib/realm-id";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "./ui/alert";
+import { Button } from "./ui/button";
+import { Card, CardContent } from "./ui/card";
+import { Skeleton } from "./ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 type Invitation = components["schemas"]["Invitation"];
 
 /**
- * The Members screen's Open Invitations (spec, "Members screen"): who issued
- * each and when it expires, never its code, with Revoke… on each row and
- * Invite someone. The backend leaves expired ones out, so the list is shown as
- * served and kept fresh by refetching.
+ * Open Invitations (spec, "Members screen"), to a Household or a Realm: who
+ * issued each and when it expires, never its code, with Revoke… on each row
+ * and Invite someone. The backend leaves expired ones out, so the list is
+ * shown as served and kept fresh by refetching.
  */
-export function OpenInvitations({ householdId }: { householdId: string }) {
-  const realmId = useRealmId();
-  const { t } = useTranslation("members");
-  const { api } = useApi();
-  const params = { path: { realm_id: realmId, household_id: householdId } };
-  // The Household route has read it already.
-  const { data: household } = api.useSuspenseQuery(
-    "get",
-    "/realms/{realm_id}/households/{household_id}",
-    {
-      params,
-    },
-  );
-  const invitations = api.useQuery(
-    "get",
-    "/realms/{realm_id}/households/{household_id}/invitations",
-    { params },
-  );
+export function OpenInvitations<Key extends QueryKey>({ scope }: { scope: InvitationScope<Key> }) {
+  const { text } = scope;
+  const invitations = useQuery(scope.list);
   const me = useMe();
   const [inviting, setInviting] = useState(false);
   const [revoking, setRevoking] = useState<Invitation>();
   const titleId = useId();
 
   const issuer = ({ issued_by }: Invitation) =>
-    issued_by.user_id === me?.user_id
-      ? t("invitations.you")
-      : (issued_by.display_name ?? t("invitations.noName"));
+    issued_by.user_id === me?.user_id ? text.you : (issued_by.display_name ?? text.noName);
 
   return (
     <section aria-labelledby={titleId} className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={titleId} className="text-lg font-semibold tracking-tight">
-          {t("invitations.title")}
+          {text.title}
         </h2>
         <Button
           onClick={() => {
             setInviting(true);
           }}
         >
-          {t("invitations.invite")}
+          {text.invite}
         </Button>
       </div>
       {invitations.isError ? (
@@ -83,18 +59,18 @@ export function OpenInvitations({ householdId }: { householdId: string }) {
       ) : invitations.data === undefined ? (
         <Skeleton className="h-24" />
       ) : invitations.data.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("invitations.empty")}</p>
+        <p className="text-sm text-muted-foreground">{text.empty}</p>
       ) : (
         <Card className="py-0">
           <CardContent className="px-0">
             <Table aria-labelledby={titleId}>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-4">{t("invitations.columns.issuedBy")}</TableHead>
-                  <TableHead>{t("invitations.columns.issued")}</TableHead>
-                  <TableHead>{t("invitations.columns.expires")}</TableHead>
+                  <TableHead className="pl-4">{text.columns.issuedBy}</TableHead>
+                  <TableHead>{text.columns.issued}</TableHead>
+                  <TableHead>{text.columns.expires}</TableHead>
                   <TableHead className="pr-4">
-                    <span className="sr-only">{t("invitations.columns.actions")}</span>
+                    <span className="sr-only">{text.columns.actions}</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -119,13 +95,10 @@ export function OpenInvitations({ householdId }: { householdId: string }) {
                             setRevoking(invitation);
                           }}
                         >
-                          {t("invitations.revoke")}
+                          {text.revoke}
                           <span className="sr-only">
                             {" "}
-                            {t("invitations.revokeFor", {
-                              issuer: name,
-                              issued: dateAndTime(invitation.issued_at),
-                            })}
+                            {text.revokeFor(name, dateAndTime(invitation.issued_at))}
                           </span>
                         </Button>
                       </TableCell>
@@ -137,14 +110,9 @@ export function OpenInvitations({ householdId }: { householdId: string }) {
           </CardContent>
         </Card>
       )}
-      <InviteDialog
-        householdId={householdId}
-        householdName={household.name}
-        open={inviting}
-        onOpenChange={setInviting}
-      />
+      <InviteDialog scope={scope} open={inviting} onOpenChange={setInviting} />
       <RevokeInvitationDialog
-        householdId={householdId}
+        scope={scope}
         invitation={revoking}
         onClose={() => {
           setRevoking(undefined);

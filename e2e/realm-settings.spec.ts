@@ -223,3 +223,63 @@ test("Realm Notifications are read only for an Operator of the current Realm", a
   await page.waitForLoadState("networkidle");
   expect(reads).toEqual([]);
 });
+
+// Realm Invitations (realms spec, "Realm settings: Invitations").
+const invitations = `${examples}/settings/invitations`;
+const realmEmptyText =
+  "No open Invitations to the Realm. An Invitation works once and expires 24 hours after it's issued.";
+const openInvitations = (page: Page) => page.getByRole("region", { name: "Open Invitations" });
+const invitationRows = (page: Page) =>
+  page.getByRole("table", { name: "Open Invitations" }).getByRole("row");
+
+test("an Operator issues a Realm Invitation, copies its link and code shown once, and revokes it", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(`${invitations}?mock-scenario=household`);
+
+  await expect(page.getByRole("heading", { level: 1, name: "Invitations" })).toBeVisible();
+  await expect(openInvitations(page)).toContainText(realmEmptyText);
+  await expectAccessible(page);
+
+  await openInvitations(page).getByRole("button", { name: "Invite someone" }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite someone to The Examples" });
+  await expect(dialog).toContainText(
+    "Whoever opens the link is admitted to The Examples, and can then create a Household or be invited to one. Send it only to the person you mean.",
+  );
+  await expectAccessible(page);
+
+  await dialog.getByRole("button", { name: "Create Invitation" }).click();
+  const codeField = dialog.getByRole("textbox", { name: "Code" });
+  await expect(codeField).not.toHaveValue("");
+  const code = await codeField.inputValue();
+  const link = `http://localhost:4173/join?invitation_code=${code}`;
+  await expect(dialog.getByRole("textbox", { name: "Invitation link" })).toHaveValue(link);
+  await expect(dialog).toContainText("You won't see this code again after you close this dialog.");
+  await expectAccessible(page);
+
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await dialog.getByRole("button", { name: "Copy code" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(invitationRows(page)).toHaveCount(2);
+  await expect(invitationRows(page).nth(1).getByRole("cell").first()).toHaveText("you");
+  await expect(page.locator("body")).not.toContainText(code);
+  await expectAccessible(page);
+
+  await invitationRows(page)
+    .nth(1)
+    .getByRole("button", { name: /^Revoke… the Invitation issued by you on / })
+    .click();
+  const revoke = page.getByRole("alertdialog", { name: "Revoke this Invitation?" });
+  await expect(revoke).toContainText("Its link stops working at once.");
+  await expectAccessible(page);
+  await revoke.getByRole("button", { name: "Revoke" }).click();
+  await expect(revoke).toBeHidden();
+  await expect(openInvitations(page)).toContainText(realmEmptyText);
+});
