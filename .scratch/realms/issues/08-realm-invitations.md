@@ -1,6 +1,6 @@
 # 08: Realm Invitations
 
-Status: claimed
+Status: resolved
 Blocked by: 06
 Waits on backend: no.
 
