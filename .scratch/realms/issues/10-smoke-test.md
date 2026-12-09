@@ -1,6 +1,6 @@
 # 10: Real-stack smoke test: Realms
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 03, 07, 08
 Waits on backend: no.
 
