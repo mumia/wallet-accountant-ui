@@ -6,8 +6,13 @@ import { expectAccessible } from "./axe";
 // house", which the mock User isn't in, and one to "Home", which they are.
 const beachCode = "JOIN-BEACH-2026";
 const homeCode = "JOIN-HOME-2026";
-const beachHouse = "/households/0190f5f2-7c00-7000-8000-000000000003";
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const beachHouse =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000003";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
+
+// "The Neighbours", a Realm the mock User isn't admitted to, which REALM-2026 admits to.
+const neighbours = "/realms/0190f5f2-7c00-7000-8000-000000000a02";
 
 const codeField = (page: Page) => page.getByRole("textbox", { name: "Invitation code" });
 const joinButton = (page: Page) => page.getByRole("button", { name: "Join" });
@@ -90,4 +95,21 @@ test("someone who isn't a User yet is sent to /register with the code", async ({
   await page.getByRole("textbox", { name: "Display name" }).fill("Ana");
   await page.getByRole("button", { name: "Redeem" }).click();
   await expect(page).toHaveURL(beachHouse);
+});
+
+test("a User redeeming a Realm Invitation lands in that Realm, ready to create a Household", async ({
+  page,
+}) => {
+  await page.goto("/join?invitation_code=REALM-2026&mock-scenario=household");
+
+  await joinButton(page).click();
+
+  await expect(page).toHaveURL(neighbours);
+  await expect(page.getByText("You have no Households in The Neighbours yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create Household" })).toBeVisible();
+  await expectAccessible(page);
+
+  // `/` now goes to the Realm just joined.
+  await page.goto("/");
+  await expect(page).toHaveURL(neighbours);
 });

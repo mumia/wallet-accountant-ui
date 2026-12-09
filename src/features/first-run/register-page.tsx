@@ -9,12 +9,16 @@ import { z } from "zod";
 
 import { useApi } from "../../api/context";
 import { errorStatus } from "../../api/problem";
+import type { components } from "../../api/schema.gen";
 import { FormAlert } from "../../components/form-alert";
 import { Button } from "../../components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../../components/ui/field";
 import { Input } from "../../components/ui/input";
 import { displayNameSchema } from "../../lib/display-name";
 import { FirstRunCard } from "./first-run-card";
+import { landAfterRedemption } from "./redemption-destination";
+
+type Redemption = components["schemas"]["Redemption"];
 
 /**
  * Redeem an Invitation (spec, "First run"): for someone signed in who isn't a
@@ -47,13 +51,18 @@ export function RegisterPage({ invitationCode }: { invitationCode?: string | und
   });
   const redeem = api.useMutation("post", "/registrations");
 
-  // Redeemed: `/` knows where to go next, which for an Invitation to a
-  // Household is that Household, the User's only one.
-  const goHome = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["get", "/households"] });
-    await navigate({ to: "/", replace: true });
+  // Redeemed: the response no longer carries the User, so `getMe` is read
+  // again; where the code leads is now the last location.
+  const land = async (redemption: Redemption) => {
+    const destination = landAfterRedemption(redemption);
+    await Promise.all([
+      queryClient.query({ ...api.queryOptions("get", "/me"), staleTime: 0 }),
+      queryClient.invalidateQueries({ queryKey: ["get", "/realms"] }),
+      queryClient.invalidateQueries({ queryKey: ["get", "/realms/{realm_id}/households"] }),
+    ]);
+    await navigate({ ...destination, replace: true });
   };
-  // Already a User (409): a User redeems an Invitation to a Household at /join.
+  // Already a User (409): a User redeems an Invitation at /join.
   const goJoin = (code: string) =>
     navigate({ to: "/join", search: { invitation_code: code }, replace: true });
 
@@ -72,7 +81,7 @@ export function RegisterPage({ invitationCode }: { invitationCode?: string | und
             redeem.mutate(
               { body: { invitation_code: code, display_name: displayName } },
               {
-                onSuccess: () => void goHome(),
+                onSuccess: (redemption) => void land(redemption),
                 onError: (error) => {
                   if (errorStatus(error) === 409) {
                     void goJoin(code);

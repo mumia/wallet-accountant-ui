@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
 import { accountWork } from "../../lib/account-occurrences";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * Under the Account's header: its Overdue and Due Occurrences, Scheduled
@@ -19,10 +20,11 @@ export function AccountOccurrencesLink({
   householdId: string;
   accountId: string;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("accounts");
   const { api } = useApi();
-  const { data } = api.useQuery("get", "/households/{household_id}/occurrences", {
-    params: { path: { household_id: householdId } },
+  const { data } = api.useQuery("get", "/realms/{realm_id}/households/{household_id}/occurrences", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   });
   const { overdue, due } = accountWork(data?.items ?? [], accountId);
   if (overdue + due === 0) {
@@ -34,8 +36,8 @@ export function AccountOccurrencesLink({
   ];
   return (
     <Link
-      to="/households/$householdId/scheduled"
-      params={{ householdId }}
+      to="/realms/$realmId/households/$householdId/scheduled"
+      params={{ realmId, householdId }}
       search={{ tab: "occurrences", account: accountId }}
       className={cn(
         "inline-flex items-center gap-1.5 justify-self-start text-sm underline-offset-4 hover:underline",

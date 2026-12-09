@@ -8,19 +8,24 @@ import type { components } from "../../api/schema.gen";
 import { unwrap } from "../../api/unwrap";
 import type { Connection } from "../../components/connection-names";
 import type { CsvMapping } from "../../lib/csv-mapping";
+import { useRealmId } from "../../lib/realm-id";
 
 export type CsvMappingTest = components["schemas"]["CsvMappingTest"];
 
-const connectionsPath = "/households/{household_id}/accounts/{account_id}/connections";
+const connectionsPath =
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections";
 
 function useInvalidateConnections(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const queryClient = useQueryClient();
   return () =>
     queryClient.invalidateQueries({
       queryKey: [
         "get",
         connectionsPath,
-        { params: { path: { household_id: householdId, account_id: accountId } } },
+        {
+          params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+        },
       ],
     });
 }
@@ -42,9 +47,10 @@ export function useSaveConnection(
   accountId: string,
   existing: Connection | undefined,
 ) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const invalidate = useInvalidateConnections(householdId, accountId);
-  const path = { household_id: householdId, account_id: accountId };
+  const path = { realm_id: realmId, household_id: householdId, account_id: accountId };
   return useMutation({
     mutationFn: async ({ name, mapping }: ConnectionSave): Promise<Connection> => {
       if (existing === undefined) {
@@ -86,14 +92,17 @@ export function useSaveConnection(
 
 /** Reads a sample file with an unsaved mapping on the backend; nothing is recorded. */
 export function useTestMapping(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   return useMutation({
     mutationFn: async ({ mapping, file }: { mapping: CsvMapping; file: File }) =>
       unwrap(
         await fetchClient.POST(
-          "/households/{household_id}/accounts/{account_id}/csv-mapping-tests",
+          "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/csv-mapping-tests",
           {
-            params: { path: { household_id: householdId, account_id: accountId } },
+            params: {
+              path: { realm_id: realmId, household_id: householdId, account_id: accountId },
+            },
             body: { csv_mapping: mapping, file },
             // The mapping is a plain form field holding JSON text, not a file part.
             bodySerializer: ({ csv_mapping, file: sample }) => {

@@ -48,6 +48,7 @@ import {
   scheduledTransactionsQuery,
   type Occurrence,
 } from "./scheduled-query";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The Occurrences tab (spec, "The Occurrences tab"): what is Overdue, Due and
@@ -73,6 +74,7 @@ export function OccurrencesTab({
   accountId: string | undefined;
   onAccount: (accountId: string | undefined) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { t: tCommon } = useTranslation();
   const { api, fetchClient } = useApi();
@@ -86,17 +88,17 @@ export function OccurrencesTab({
   const short = (date: string) => formatDateShort(date as IsoDate, currentYear);
   const until = untilOf(period, today);
 
-  const path = { params: { path: { household_id: householdId } } };
+  const path = { params: { path: { realm_id: realmId, household_id: householdId } } };
   // The route's loader has read these; the Accounts come with the shell.
   const { data: list } = useSuspenseQuery(
-    householdOccurrencesQuery(api, householdId, untilParam(period, today)),
+    householdOccurrencesQuery(api, realmId, householdId, untilParam(period, today)),
   );
   const { data: scheduledList } = useSuspenseQuery(
-    scheduledTransactionsQuery(fetchClient, householdId),
+    scheduledTransactionsQuery(fetchClient, realmId, householdId),
   );
   const { data: accounts } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts",
+    "/realms/{realm_id}/households/{household_id}/accounts",
     path,
   );
   const accountNames = useMemo(
@@ -140,8 +142,8 @@ export function OccurrencesTab({
   const confirmAll = useMutation({
     mutationFn: async (items: ReturnType<typeof confirmAllItems>) =>
       unwrap(
-        await fetchClient.POST("/households/{household_id}/occurrence-matches", {
-          params: { path: { household_id: householdId } },
+        await fetchClient.POST("/realms/{realm_id}/households/{household_id}/occurrence-matches", {
+          params: { path: { realm_id: realmId, household_id: householdId } },
           body: { items },
         }),
       ),
@@ -156,7 +158,9 @@ export function OccurrencesTab({
       return Promise.all([
         refreshAfterScheduledWrite(queryClient, householdId),
         ...[...ledgers].map((accountId) =>
-          queryClient.invalidateQueries({ queryKey: transactionsKey(householdId, accountId) }),
+          queryClient.invalidateQueries({
+            queryKey: transactionsKey(realmId, householdId, accountId),
+          }),
         ),
       ]);
     },
@@ -260,8 +264,8 @@ export function OccurrencesTab({
         <p role="status" className="text-sm">
           {t("occurrences.notListed", { name: notListed.name, date: short(wanted.date) })}{" "}
           <Link
-            to="/households/$householdId/scheduled/$scheduledTransactionId"
-            params={{ householdId, scheduledTransactionId: wanted.scheduledTransactionId }}
+            to="/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId"
+            params={{ realmId, householdId, scheduledTransactionId: wanted.scheduledTransactionId }}
             className="underline underline-offset-4"
           >
             {t("occurrences.notListedLink", { name: notListed.name })}
@@ -274,8 +278,8 @@ export function OccurrencesTab({
           <CardContent className="grid justify-items-start gap-4">
             <p>{t("list.empty")}</p>
             <Link
-              to="/households/$householdId/scheduled/new"
-              params={{ householdId }}
+              to="/realms/$realmId/households/$householdId/scheduled/new"
+              params={{ realmId, householdId }}
               className={buttonVariants({ variant: "outline" })}
             >
               <PlusIcon aria-hidden="true" />
@@ -344,8 +348,9 @@ export function OccurrencesTab({
                             <TableCell className="grid gap-1 whitespace-normal">
                               <span className="inline-flex flex-wrap items-center gap-2">
                                 <Link
-                                  to="/households/$householdId/scheduled/$scheduledTransactionId"
+                                  to="/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId"
                                   params={{
+                                    realmId,
                                     householdId,
                                     scheduledTransactionId: occurrence.scheduled_transaction_id,
                                   }}

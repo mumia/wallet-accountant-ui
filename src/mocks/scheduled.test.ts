@@ -104,8 +104,14 @@ const pendingRow = (n: number, amount: string): ImportedRow => ({
 /** The Household of the examples, with the bank row of 2 March booked. */
 function household(): MockState {
   return {
-    registered: true,
-    households: [{ household_id: h, name: "Home", base_currency: "EUR" }],
+    realms: [
+      {
+        id: "r",
+        name: "Realm",
+        isOperator: true,
+        households: [{ household_id: h, name: "Home", base_currency: "EUR" }],
+      },
+    ],
     accounts: {
       [h]: [
         account(current, "Current", {

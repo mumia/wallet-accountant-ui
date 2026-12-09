@@ -20,6 +20,7 @@ import {
 } from "../../components/ui/table";
 import { formatMoney } from "../../lib/money";
 import { useRuleLabels } from "./rule-labels";
+import { useRealmId } from "../../lib/realm-id";
 
 type RulePreviewRequest = components["schemas"]["RulePreviewRequest"];
 
@@ -51,20 +52,25 @@ export function RulePreviewStep({
   onConfirm: (count: number) => void;
   onBack: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("rules");
   const { api, fetchClient } = useApi();
   const { categoryPath, ruleNames, sourceLabel } = useRuleLabels(householdId);
-  const { data: accounts } = api.useSuspenseQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: accounts } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/accounts",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
 
   const query = useInfiniteQuery({
-    queryKey: ["rule-preview", householdId, request, generation],
+    queryKey: ["rule-preview", realmId, householdId, request, generation],
     queryFn: async ({ pageParam }) =>
       unwrap(
-        await fetchClient.POST("/households/{household_id}/rule-previews", {
+        await fetchClient.POST("/realms/{realm_id}/households/{household_id}/rule-previews", {
           params: {
-            path: { household_id: householdId },
+            path: { realm_id: realmId, household_id: householdId },
             query: { limit: pageSize, ...(pageParam === undefined ? {} : { cursor: pageParam }) },
           },
           body: request,

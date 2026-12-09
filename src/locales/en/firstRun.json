@@ -12,6 +12,11 @@
     "title": "Create your Household",
     "welcome": "Welcome to Wallet Accountant. A Household holds the Accounts and Categories you track, shared with everyone in it."
   },
+  "emptyRealm": {
+    "title": "No Households yet",
+    "description": "You have no Households in {{realm}} yet. A Household holds the Accounts and Categories you track, shared with everyone in it.",
+    "create": "Create Household"
+  },
   "join": {
     "title": "Join a Household",
     "signedInAs": "You're signed in as {{identity}}. Someone has invited you to join their Household.",

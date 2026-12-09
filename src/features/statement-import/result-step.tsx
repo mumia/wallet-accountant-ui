@@ -14,6 +14,7 @@ import {
 import { formatMoney } from "../../lib/money";
 import type { StatementImport } from "./statement-import-query";
 import { Stat } from "./stat";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The Balance check values the contract lists. It is an extensible enum: an
@@ -39,8 +40,9 @@ export function ResultStep({
   accountId: string;
   result: StatementImport;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("statementImport");
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
   const check = result.balance_check;
 
   return (
@@ -85,7 +87,7 @@ export function ResultStep({
       </CardContent>
       <CardFooter className="flex-wrap justify-end gap-2">
         <Link
-          to="/households/$householdId/accounts/$accountId"
+          to="/realms/$realmId/households/$householdId/accounts/$accountId"
           params={params}
           className={buttonVariants({
             variant: result.rows_imported === 0 ? "default" : "outline",
@@ -95,7 +97,7 @@ export function ResultStep({
         </Link>
         {result.rows_imported > 0 && (
           <Link
-            to="/households/$householdId/accounts/$accountId/to-review"
+            to="/realms/$realmId/households/$householdId/accounts/$accountId/to-review"
             params={params}
             search={result.suspected_duplicates > 0 ? { state: "SUSPECTED_DUPLICATE" } : {}}
             className={buttonVariants()}

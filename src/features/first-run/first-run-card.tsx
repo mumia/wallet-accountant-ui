@@ -10,7 +10,7 @@ import {
 } from "../../components/ui/card";
 
 /**
- * The centred card `/register` and `/households/new` are shown in, without the
+ * The centred card `/register`, `/join` and a Realm with no Households are shown in, without the
  * sidebar, with Sign out for someone signed in with the wrong identity.
  */
 export function FirstRunCard({

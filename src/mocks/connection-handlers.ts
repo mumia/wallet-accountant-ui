@@ -5,7 +5,7 @@
 // mappingtest.go).
 import type { components } from "../api/schema.gen";
 import { mappingDetail, mappingProblems } from "./csv-mapping-rules";
-import type { MockDb, MockState } from "./db";
+import { isHouseholdMember, type MockDb, type MockState } from "./db";
 import { badRequest, http, withExactAmounts } from "./http";
 import { hasBalanceColumn } from "../lib/csv-mapping";
 import {
@@ -54,8 +54,7 @@ const nameBadRequest = () => badRequest("name must be 1 to 100 characters.");
 /** The Account, when the caller can see its Household. */
 function findAccount(db: MockDb, householdId: string, accountId: string): Account | undefined {
   const state = db.read();
-  const isMember =
-    state.registered && state.households.some(({ household_id }) => household_id === householdId);
+  const isMember = isHouseholdMember(state, householdId);
   return isMember
     ? state.accounts[householdId]?.find(({ account_id }) => account_id === accountId)
     : undefined;
@@ -93,7 +92,8 @@ function saveConnection(db: MockDb, accountId: string, connection: Connection) {
 }
 
 export function connectionHandlers(db: MockDb) {
-  const connectionsPath = "/households/{household_id}/accounts/{account_id}/connections";
+  const connectionsPath =
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections";
   return [
     http.get(connectionsPath, ({ params, response }) => {
       const account = findAccount(db, params.household_id, params.account_id);
@@ -206,7 +206,7 @@ export function connectionHandlers(db: MockDb) {
     ),
 
     http.post(
-      "/households/{household_id}/accounts/{account_id}/csv-mapping-tests",
+      "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/csv-mapping-tests",
       async ({ params, request, response }) => {
         const form = await request.formData();
         const file = form.get("file");

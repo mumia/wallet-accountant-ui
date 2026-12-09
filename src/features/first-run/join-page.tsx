@@ -9,16 +9,19 @@ import { z } from "zod";
 
 import { useApi } from "../../api/context";
 import { errorStatus, isRegistrationRequired } from "../../api/problem";
+import type { components } from "../../api/schema.gen";
 import { FormAlert } from "../../components/form-alert";
 import { Button } from "../../components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../../components/ui/field";
 import { Input } from "../../components/ui/input";
-import { saveLastHousehold } from "../../lib/last-household";
 import { FirstRunCard } from "./first-run-card";
+import { landAfterRedemption } from "./redemption-destination";
+
+type Redemption = components["schemas"]["Redemption"];
 
 /**
- * Join a Household (spec, "Join page"): a User redeems an Invitation to a
- * Household with `createMembership`. `invitationCode` comes from an Invitation
+ * Join (spec, "Join page"; realms spec, "Redeeming codes"): a User redeems an
+ * Invitation of any kind with `createRedemption`. `invitationCode` comes from an Invitation
  * link and only prefills: joining is always a press, never a side effect of
  * following a link.
  */
@@ -41,19 +44,23 @@ export function JoinPage({ invitationCode }: { invitationCode?: string | undefin
     resolver: zodResolver(schema),
     defaultValues: { invitationCode: invitationCode ?? "" },
   });
-  const join = api.useMutation("post", "/memberships");
+  const join = api.useMutation("post", "/redemptions");
 
-  // Joined: the Household is now the User's, and the one `/` goes back to.
-  const goToHousehold = async (householdId: string) => {
-    saveLastHousehold(householdId);
-    await queryClient.invalidateQueries({ queryKey: ["get", "/households"] });
-    await navigate({ to: "/households/$householdId", params: { householdId }, replace: true });
+  // Redeemed: where the code leads is now the last location, and the lists
+  // of Realms and Households are read again.
+  const land = async (redemption: Redemption) => {
+    const destination = landAfterRedemption(redemption);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["get", "/realms"] }),
+      queryClient.invalidateQueries({ queryKey: ["get", "/realms/{realm_id}/households"] }),
+    ]);
+    await navigate({ ...destination, replace: true });
   };
 
   const profile = auth.user?.profile;
   const identity = profile?.email ?? profile?.preferred_username ?? profile?.sub ?? "";
   const codeError = form.formState.errors.invitationCode?.message;
-  // `createMembership`'s only 409 is `already-a-member`: the User is in, by another way.
+  // A 409 means the code would do nothing: the User is in, by another way.
   const alreadyAMember = join.isError && errorStatus(join.error) === 409;
 
   return (
@@ -65,7 +72,7 @@ export function JoinPage({ invitationCode }: { invitationCode?: string | undefin
             join.mutate(
               { body: { invitation_code: code } },
               {
-                onSuccess: ({ household_id: householdId }) => void goToHousehold(householdId),
+                onSuccess: (redemption) => void land(redemption),
                 onError: (error) => {
                   // Not a User after all: /register redeems the code instead.
                   if (isRegistrationRequired(error)) {

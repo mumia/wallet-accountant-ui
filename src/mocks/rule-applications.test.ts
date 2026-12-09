@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { components } from "../api/schema.gen";
 import { mockDb } from "../test/server";
+import { seededRealm } from "./db";
 
 const api = "http://localhost/api";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
@@ -56,11 +57,15 @@ function category(name: string): string {
   return found.category_id;
 }
 
-const rules = `/households/${home}/rules`;
+const rules = `/realms/${seededRealm.id}/households/${home}/rules`;
 const jaren = { description: { operator: "CONTAINS", value: "jaren" } };
 
 const preview = (body: Record<string, unknown>, query = "") =>
-  call<RulePreview>("POST", `/households/${home}/rule-previews${query}`, body);
+  call<RulePreview>(
+    "POST",
+    `/realms/${seededRealm.id}/households/${home}/rule-previews${query}`,
+    body,
+  );
 
 /** The Category name of Main's Transaction `transactionId` now. */
 const categoryOf = (transactionId: string) =>
@@ -107,9 +112,13 @@ describe("POST …/rule-previews", () => {
   });
 
   it("leaves out a Category the member changed by hand", async () => {
-    await call("PATCH", `/households/${home}/transactions/${deliTransaction}`, {
-      category_id: category("Food"),
-    });
+    await call(
+      "PATCH",
+      `/realms/${seededRealm.id}/households/${home}/transactions/${deliTransaction}`,
+      {
+        category_id: category("Food"),
+      },
+    );
     expect(rowOf(deli)?.category_source).toEqual({ kind: "MANUAL" });
 
     const { body } = await preview({ conditions: jaren, category_id: category("Eating out") });
@@ -122,15 +131,23 @@ describe("POST …/rule-previews", () => {
       conditions: { description: { operator: "CONTAINS", value: "tikkie" } },
       category_id: category("Salary"),
     };
-    await call("POST", `/households/${home}/imported-transactions/${tikkie}/accept`, {
-      transfer_account_id: savings,
-    });
+    await call(
+      "POST",
+      `/realms/${seededRealm.id}/households/${home}/imported-transactions/${tikkie}/accept`,
+      {
+        transfer_account_id: savings,
+      },
+    );
 
     expect((await preview(tikkieRule)).body.count).toBe(0);
   });
 
   it("counts an Uncategorised row, and leaves out a Category that doesn't fit", async () => {
-    await call("POST", `/households/${home}/imported-transactions/${tikkie}/accept`, {});
+    await call(
+      "POST",
+      `/realms/${seededRealm.id}/households/${home}/imported-transactions/${tikkie}/accept`,
+      {},
+    );
     const tikkieRule = { conditions: { description: { operator: "CONTAINS", value: "tikkie" } } };
 
     expect((await preview({ ...tikkieRule, category_id: category("Salary") })).body.count).toBe(1);
@@ -296,7 +313,7 @@ describe("applying a Rule", () => {
   });
 });
 
-const applications = `/households/${home}/rule-applications`;
+const applications = `/realms/${seededRealm.id}/households/${home}/rule-applications`;
 
 /** A Rule named `name` whose description contains `text`, applied to its `count` rows in `categoryName`. */
 async function applied(name: string, text: string, categoryName: string, count: number) {
@@ -403,9 +420,13 @@ describe("POST …/rule-applications/{id}/undo", () => {
 
   it("leaves a Category changed since as it is", async () => {
     const { applicationId } = await applied("Jaren", "jaren", "Eating out", 2);
-    await call("PATCH", `/households/${home}/transactions/${eetcafeTransaction}`, {
-      category_id: category("Groceries"),
-    });
+    await call(
+      "PATCH",
+      `/realms/${seededRealm.id}/households/${home}/transactions/${eetcafeTransaction}`,
+      {
+        category_id: category("Groceries"),
+      },
+    );
 
     const { body } = await undo(applicationId);
 
@@ -420,7 +441,11 @@ describe("POST …/rule-applications/{id}/undo", () => {
 
   it("leaves a row no longer Accepted as it is", async () => {
     const { applicationId } = await applied("Albert", "albert", "Eating out", 1);
-    await call("POST", `/households/${home}/transactions/${albertHeijnTransaction}/reverse`, {});
+    await call(
+      "POST",
+      `/realms/${seededRealm.id}/households/${home}/transactions/${albertHeijnTransaction}/reverse`,
+      {},
+    );
     expect(rowOf(albertHeijn)?.state).toBe("PENDING");
 
     const { body } = await undo(applicationId);
@@ -430,7 +455,11 @@ describe("POST …/rule-applications/{id}/undo", () => {
   });
 
   it("leaves a row that was Uncategorised in a month closed since as it is", async () => {
-    await call("POST", `/households/${home}/imported-transactions/${tikkie}/accept`, {});
+    await call(
+      "POST",
+      `/realms/${seededRealm.id}/households/${home}/imported-transactions/${tikkie}/accept`,
+      {},
+    );
     const { applicationId } = await applied("Tikkie", "tikkie", "Salary", 1);
     const state = mockDb.read();
     mockDb.write({

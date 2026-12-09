@@ -8,7 +8,8 @@ import { expectAccessible } from "./axe";
 // Jaren an In transit leg to it: Accepted Matched to a leg noted by hand,
 // which is then reversed. It notes Wallet's other legs through the API, and
 // closes Wallet's October when it needs a closed month there.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const mainId = "0190f5f2-7c00-7000-8000-000000000101";
 const main = `${home}/accounts/${mainId}`;
 const cafeRow = "0190f5f2-7c00-7000-8000-000000000507";

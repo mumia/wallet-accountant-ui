@@ -28,6 +28,7 @@ import { formatMonth, monthOf } from "../../lib/month";
 import { absoluteForDisplay, formatMoney } from "../../lib/money";
 import { matchCandidates } from "../../lib/transfers";
 import { useMatch, type AccountTransaction } from "./transactions-query";
+import { useRealmId } from "../../lib/realm-id";
 
 /** The leg a refused Match names as no longer In transit, if that is why. */
 function notInTransit(error: unknown): string | undefined {
@@ -100,6 +101,7 @@ function Candidates({
   leg: AccountTransaction;
   onClose: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const { t: tCommon } = useTranslation();
   const { api, fetchClient } = useApi();
@@ -108,12 +110,12 @@ function Candidates({
   const errorToast = useErrorToast();
   const match = useMatch(householdId, accountId);
   const counterpartId = leg.counterpart_account_id ?? "";
-  const accounts = api.useQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
+  const accounts = api.useQuery("get", "/realms/{realm_id}/households/{household_id}/accounts", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   }).data?.items;
   const account = accounts?.find(({ account_id }) => account_id === accountId);
   const counterpart = accounts?.find(({ account_id }) => account_id === counterpartId);
-  const legs = useQuery(inTransitLegsQuery(fetchClient, householdId, counterpartId));
+  const legs = useQuery(inTransitLegsQuery(fetchClient, realmId, householdId, counterpartId));
   const candidates = matchCandidates(leg, accountId, legs.data ?? []);
   const [choice, setChoice] = useState<string>();
   const [pickAnother, setPickAnother] = useState(false);
@@ -183,8 +185,8 @@ function Candidates({
             account: account?.name ?? "",
           })}{" "}
           <Link
-            to="/households/$householdId/accounts/$accountId/transactions"
-            params={{ householdId, accountId: counterpartId }}
+            to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
+            params={{ realmId, householdId, accountId: counterpartId }}
             // Its legs In transit from every month: the one missing may be in any.
             search={{ booking_month: "all", in_transit: true }}
             className="font-medium underline underline-offset-4"

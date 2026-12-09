@@ -5,7 +5,8 @@ import { expectAccessible } from "./axe";
 // The row menus of the Month tab of "Home" in the default mock scenario
 // (src/mocks/db.ts): Food €1,100.00 a month with €1,500.00 for December 2026;
 // Car insurance €1,200.00 a year.
-const budgets = "/households/0190f5f2-7c00-7000-8000-000000000001/budgets";
+const budgets =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001/budgets";
 
 const expense = (page: Page) => page.getByRole("region", { name: "Expense" });
 const row = (section: Locator, name: string) =>

@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { useVoid, type StatementImport } from "./statement-import-query";
+import { useRealmId } from "../../lib/realm-id";
 
 /** When an import was recorded (or voided), as the list and the dialog name it: "Feb 3, 2026". */
 export function importedOn(dateTime: string): string {
@@ -39,6 +40,7 @@ export function VoidDialog({
   statementImport: StatementImport | undefined;
   onClose: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("statementImport");
   const navigate = useNavigate();
   const toast = useInfoToast();
@@ -57,8 +59,8 @@ export function VoidDialog({
           label: t("void.importStatement"),
           onClick: () => {
             void navigate({
-              to: "/households/$householdId/accounts/$accountId/statement-imports/new",
-              params: { householdId, accountId },
+              to: "/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new",
+              params: { realmId, householdId, accountId },
             });
           },
         });

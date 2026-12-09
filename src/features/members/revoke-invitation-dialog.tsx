@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
+import { useRealmId } from "../../lib/realm-id";
 
 type Invitation = components["schemas"]["Invitation"];
 
@@ -37,6 +38,7 @@ export function RevokeInvitationDialog({
   invitation: Invitation | undefined;
   onClose: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("members");
   const { t: tCommon } = useTranslation();
   const { api } = useApi();
@@ -44,7 +46,7 @@ export function RevokeInvitationDialog({
   const errorToast = useErrorToast();
   const revoke = api.useMutation(
     "delete",
-    "/households/{household_id}/invitations/{invitation_id}",
+    "/realms/{realm_id}/households/{household_id}/invitations/{invitation_id}",
   );
   // The last one asked about stays shown while the dialog closes.
   const [shown, setShown] = useState(invitation);
@@ -54,14 +56,22 @@ export function RevokeInvitationDialog({
 
   const refreshList = () =>
     queryClient.invalidateQueries({
-      queryKey: api.queryOptions("get", "/households/{household_id}/invitations", {
-        params: { path: { household_id: householdId } },
-      }).queryKey,
+      queryKey: api.queryOptions(
+        "get",
+        "/realms/{realm_id}/households/{household_id}/invitations",
+        {
+          params: { path: { realm_id: realmId, household_id: householdId } },
+        },
+      ).queryKey,
     });
 
   const confirm = (item: Invitation) => {
     revoke.mutate(
-      { params: { path: { household_id: householdId, invitation_id: item.invitation_id } } },
+      {
+        params: {
+          path: { realm_id: realmId, household_id: householdId, invitation_id: item.invitation_id },
+        },
+      },
       {
         onSuccess: () => {
           void refreshList();

@@ -25,6 +25,7 @@ import { Input } from "../../components/ui/input";
 import { flattenCategories, selfAndDescendants, type CategoryNode } from "../../lib/categories";
 import { useBudget, useRefreshBudgets } from "../../lib/budget-query";
 import { moveWarning, rootOf } from "./move-warning";
+import { useRealmId } from "../../lib/realm-id";
 
 export type CategoryDialog =
   | { type: "create"; kind: "EXPENSE" | "INCOME" }
@@ -107,13 +108,14 @@ export function CategoryDialogs({
 const budgetsRereadAfter = 2000;
 
 function useInvalidateCategories(householdId: string) {
+  const realmId = useRealmId();
   const queryClient = useQueryClient();
   return () =>
     queryClient.invalidateQueries({
       queryKey: [
         "get",
-        "/households/{household_id}/categories",
-        { params: { path: { household_id: householdId } } },
+        "/realms/{realm_id}/households/{household_id}/categories",
+        { params: { path: { realm_id: realmId, household_id: householdId } } },
       ],
     });
 }
@@ -127,12 +129,16 @@ function NameForm({
   dialog: Exclude<CategoryDialog, { type: "move" }>;
   onDone: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("categories");
   const { api } = useApi();
   const nameId = useId();
   const invalidate = useInvalidateCategories(householdId);
-  const create = api.useMutation("post", "/households/{household_id}/categories");
-  const change = api.useMutation("patch", "/households/{household_id}/categories/{category_id}");
+  const create = api.useMutation("post", "/realms/{realm_id}/households/{household_id}/categories");
+  const change = api.useMutation(
+    "patch",
+    "/realms/{realm_id}/households/{household_id}/categories/{category_id}",
+  );
   const write = dialog.type === "rename" ? change : create;
 
   const schema = z.object({
@@ -162,7 +168,7 @@ function NameForm({
       noValidate
       onSubmit={(event) => {
         void form.handleSubmit(({ name }) => {
-          const path = { household_id: householdId };
+          const path = { realm_id: realmId, household_id: householdId };
           if (dialog.type === "rename") {
             change.mutate(
               {
@@ -214,13 +220,17 @@ function MoveForm({
   category: CategoryNode;
   onDone: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("categories");
   const { api } = useApi();
   const pickerId = useId();
   const invalidate = useInvalidateCategories(householdId);
   const refreshBudgets = useRefreshBudgets(householdId);
   const toast = useInfoToast();
-  const move = api.useMutation("patch", "/households/{household_id}/categories/{category_id}");
+  const move = api.useMutation(
+    "patch",
+    "/realms/{realm_id}/households/{household_id}/categories/{category_id}",
+  );
   const [target, setTarget] = useState<string | null>(category.parent_id ?? topLevel);
   const exclude = useMemo(() => selfAndDescendants(tree, category.category_id), [tree, category]);
   const kind = category.kind === "INCOME" ? "INCOME" : "EXPENSE";
@@ -255,7 +265,13 @@ function MoveForm({
         }
         move.mutate(
           {
-            params: { path: { household_id: householdId, category_id: category.category_id } },
+            params: {
+              path: {
+                realm_id: realmId,
+                household_id: householdId,
+                category_id: category.category_id,
+              },
+            },
             body: { parent_id: target === topLevel ? null : target },
           },
           {

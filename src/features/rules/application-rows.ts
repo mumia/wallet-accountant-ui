@@ -10,10 +10,12 @@ import { useApi } from "../../api/context";
 import type { components } from "../../api/schema.gen";
 import { unwrap } from "../../api/unwrap";
 import { isCash } from "../../lib/account-query";
+import { useRealmId } from "../../lib/realm-id";
 
 type ImportedTransaction = components["schemas"]["ImportedTransaction"];
 
-const path = "/households/{household_id}/accounts/{account_id}/imported-transactions";
+const path =
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions";
 const pageSize = 200;
 
 /**
@@ -24,6 +26,7 @@ const pageSize = 200;
  */
 function importedRowsQuery(
   fetchClient: Api["fetchClient"],
+  realmId: string,
   householdId: string,
   accountIds: string[],
 ) {
@@ -31,7 +34,7 @@ function importedRowsQuery(
     queryKey: [
       "get",
       path,
-      { params: { path: { household_id: householdId } } },
+      { params: { path: { realm_id: realmId, household_id: householdId } } },
       "every-row",
       accountIds,
     ],
@@ -44,7 +47,7 @@ function importedRowsQuery(
             const page = unwrap(
               await fetchClient.GET(path, {
                 params: {
-                  path: { household_id: householdId, account_id: accountId },
+                  path: { realm_id: realmId, household_id: householdId, account_id: accountId },
                   query: { limit: pageSize, ...(cursor === undefined ? {} : { cursor }) },
                 },
               }),
@@ -62,13 +65,18 @@ function importedRowsQuery(
 
 /** `importedRowsQuery` for the Household's statement Accounts. */
 export function useImportedRowsById(householdId: string) {
+  const realmId = useRealmId();
   const { api, fetchClient } = useApi();
   // The shell has read them.
-  const { data: accounts } = api.useSuspenseQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: accounts } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/accounts",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
   const statementAccounts = accounts.items
     .filter((account) => !isCash(account))
     .map(({ account_id }) => account_id);
-  return useQuery(importedRowsQuery(fetchClient, householdId, statementAccounts));
+  return useQuery(importedRowsQuery(fetchClient, realmId, householdId, statementAccounts));
 }

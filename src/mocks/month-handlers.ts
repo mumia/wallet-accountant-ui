@@ -3,7 +3,7 @@
 // (../wallet-accountant/internal/ledger/adapters/http/months.go).
 import { parseExactJson } from "../api/exact-json";
 import type { components, Decimal } from "../api/schema.gen";
-import type { MockDb, MockState } from "./db";
+import { isHouseholdMember, type MockDb, type MockState } from "./db";
 import { badRequest, http, withExactAmounts } from "./http";
 import {
   acceptedInOpenMonth,
@@ -26,8 +26,7 @@ const notFound: Problem = { type: "about:blank", title: "Not Found", status: 404
 
 function findAccount(db: MockDb, householdId: string, accountId: string) {
   const state = db.read();
-  const isMember =
-    state.registered && state.households.some(({ household_id }) => household_id === householdId);
+  const isMember = isHouseholdMember(state, householdId);
   const account = isMember
     ? state.accounts[householdId]?.find(({ account_id }) => account_id === accountId)
     : undefined;
@@ -53,7 +52,8 @@ function writeAccount(
   });
 }
 
-const monthPath = "/households/{household_id}/accounts/{account_id}/months/{booking_month}";
+const monthPath =
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}";
 
 /** Whether `value` is a calendar date written YYYY-MM-DD. */
 function isDate(value: string): boolean {
@@ -67,7 +67,7 @@ function isDate(value: string): boolean {
 export function monthHandlers(db: MockDb) {
   return [
     http.get(
-      "/households/{household_id}/accounts/{account_id}/months",
+      "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months",
       async ({ params, response }) => {
         const found = findAccount(db, params.household_id, params.account_id);
         return found === undefined

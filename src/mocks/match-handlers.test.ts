@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseExactJson } from "../api/exact-json";
 import type { components, Decimal } from "../api/schema.gen";
 import { mockDb } from "../test/server";
-import { mockUserId, type StoredTransaction } from "./db";
+import { mockUserId, type StoredTransaction, seededRealm } from "./db";
 
 const api = "http://localhost/api";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
@@ -30,7 +30,11 @@ async function call(method: string, path: string, body?: string) {
 }
 
 const match = (...ids: string[]) =>
-  call("POST", `/households/${home}/matches`, JSON.stringify({ transaction_ids: ids }));
+  call(
+    "POST",
+    `/realms/${seededRealm.id}/households/${home}/matches`,
+    JSON.stringify({ transaction_ids: ids }),
+  );
 
 let next = 0;
 
@@ -78,7 +82,9 @@ describe("matchTransferLegs", () => {
 
     expect(status).toBe(201);
     const created = body as Match;
-    expect(location).toBe(`/households/${home}/matches/${created.match_id}`);
+    expect(location).toBe(
+      `/realms/${seededRealm.id}/households/${home}/matches/${created.match_id}`,
+    );
     expect(created).toMatchObject({
       kind: "ACCOUNT_TRANSFER",
       legs: [
@@ -90,7 +96,10 @@ describe("matchTransferLegs", () => {
     expect(legOf(main, out)?.match_id).toBe(created.match_id);
     expect(legOf(savings, into)?.match_id).toBe(created.match_id);
     const listed = (
-      await call("GET", `/households/${home}/accounts/${main}/transactions?in_transit=true`)
+      await call(
+        "GET",
+        `/realms/${seededRealm.id}/households/${home}/accounts/${main}/transactions?in_transit=true`,
+      )
     ).body as TransactionList;
     expect(listed.items.map(({ transaction_id }) => transaction_id)).not.toContain(out);
   });
@@ -198,7 +207,10 @@ describe("matchTransferLegs", () => {
     });
 
     const listed = (
-      await call("GET", `/households/${home}/accounts/${main}/transactions?in_transit=true`)
+      await call(
+        "GET",
+        `/realms/${seededRealm.id}/households/${home}/accounts/${main}/transactions?in_transit=true`,
+      )
     ).body as TransactionList;
 
     expect(listed.items.map(({ transaction_id }) => transaction_id)).toEqual(
@@ -208,7 +220,8 @@ describe("matchTransferLegs", () => {
 });
 
 describe("getMatch", () => {
-  const getMatch = (matchId: string) => call("GET", `/households/${home}/matches/${matchId}`);
+  const getMatch = (matchId: string) =>
+    call("GET", `/realms/${seededRealm.id}/households/${home}/matches/${matchId}`);
 
   it("answers each leg with its Account and Booking date", async () => {
     const out = addLeg(main, savings, "-30.00", {
@@ -241,9 +254,14 @@ describe("getMatch", () => {
       transaction_date: "2026-11-10",
     });
     const created = (await match(out, into)).body as Match;
-    expect((await call("POST", `/households/${home}/transactions/${out}/reverse`)).status).toBe(
-      201,
-    );
+    expect(
+      (
+        await call(
+          "POST",
+          `/realms/${seededRealm.id}/households/${home}/transactions/${out}/reverse`,
+        )
+      ).status,
+    ).toBe(201);
 
     expect((await getMatch(created.match_id)).status).toBe(404);
     expect((await getMatch(crypto.randomUUID())).status).toBe(404);
@@ -251,13 +269,14 @@ describe("getMatch", () => {
 });
 
 describe("unmatchTransferLegs", () => {
-  const unmatch = (matchId: string) => call("DELETE", `/households/${home}/matches/${matchId}`);
+  const unmatch = (matchId: string) =>
+    call("DELETE", `/realms/${seededRealm.id}/households/${home}/matches/${matchId}`);
   const listed = async (accountId: string) =>
     (
       (
         await call(
           "GET",
-          `/households/${home}/accounts/${accountId}/transactions?booking_month=2026-09&limit=200`,
+          `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}/transactions?booking_month=2026-09&limit=200`,
         )
       ).body as TransactionList
     ).items;
@@ -317,7 +336,14 @@ describe("unmatchTransferLegs", () => {
 
     expect(legOf(main, out)?.match_id).toBeUndefined();
     expect(legOf(savings, into)?.match_id).toBeUndefined();
-    expect((await call("GET", `/households/${home}/matches/${created.match_id}`)).status).toBe(404);
+    expect(
+      (
+        await call(
+          "GET",
+          `/realms/${seededRealm.id}/households/${home}/matches/${created.match_id}`,
+        )
+      ).status,
+    ).toBe(404);
     expect((await unmatch(created.match_id)).status).toBe(404);
     expect((await match(out, into)).status).toBe(201);
   });

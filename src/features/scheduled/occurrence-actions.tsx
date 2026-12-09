@@ -35,6 +35,7 @@ import { formatSignedMoney } from "../../lib/money";
 import { monthTransactionsQuery, transactionsKey } from "../../lib/account-transactions";
 import { occurrenceProblemText, pickCandidates, windowMonths } from "./scheduled-detail-model";
 import { refreshAfterScheduledWrite, type Occurrence } from "./scheduled-query";
+import { useRealmId } from "../../lib/realm-id";
 
 type Transaction = components["schemas"]["Transaction"];
 
@@ -48,7 +49,7 @@ interface WriteInput {
 }
 
 const occurrencePath =
-  "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}";
+  "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}";
 
 /** The Occurrence's state, in words: never by colour alone. */
 export function StateBadge({ state }: { state: Occurrence["state"] }) {
@@ -97,6 +98,7 @@ export function useOccurrenceWrites(
   householdId: string,
   onProblem?: (occurrence: Occurrence, message: string) => void,
 ) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { t: tCommon } = useTranslation();
   const { fetchClient } = useApi();
@@ -109,6 +111,7 @@ export function useOccurrenceWrites(
     mutationFn: async ({ occurrence, write, transactionId }: WriteInput) => {
       const params = {
         path: {
+          realm_id: realmId,
           household_id: householdId,
           scheduled_transaction_id: occurrence.scheduled_transaction_id,
           date: occurrence.date,
@@ -139,13 +142,13 @@ export function useOccurrenceWrites(
         refreshAfterScheduledWrite(queryClient, householdId),
         // The Match badge on its Transactions.
         queryClient.invalidateQueries({
-          queryKey: transactionsKey(householdId, occurrence.account_id),
+          queryKey: transactionsKey(realmId, householdId, occurrence.account_id),
         }),
         ...(occurrence.counterpart_account_id === undefined
           ? []
           : [
               queryClient.invalidateQueries({
-                queryKey: transactionsKey(householdId, occurrence.counterpart_account_id),
+                queryKey: transactionsKey(realmId, householdId, occurrence.counterpart_account_id),
               }),
             ]),
       ]),
@@ -314,12 +317,13 @@ function Candidates({
   pending: boolean;
   onPick: (transactionId: string) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { fetchClient } = useApi();
   const currentYear = Number(todayUtc().slice(0, 4));
   const months = useQueries({
     queries: windowMonths(occurrence.date, windowDays).map((month) =>
-      monthTransactionsQuery(fetchClient, householdId, occurrence.account_id, month),
+      monthTransactionsQuery(fetchClient, realmId, householdId, occurrence.account_id, month),
     ),
   });
   const failed = months.find((month) => month.isError);

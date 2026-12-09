@@ -18,6 +18,7 @@ import { YourNameDialog } from "../../components/your-name-dialog";
 import { OpenInvitations } from "./open-invitations";
 import { LeaveHouseholdDialog } from "./leave-household-dialog";
 import { RemoveMemberDialog, type Member } from "./remove-member-dialog";
+import { useRealmId } from "../../lib/realm-id";
 
 /** When a member joined, as a date in the User's locale: "Mar 12, 2026". */
 function joinedOn(dateTime: string): string {
@@ -29,16 +30,25 @@ function joinedOn(dateTime: string): string {
  * oldest first as served, with your own row marked.
  */
 export function MembersPage({ householdId }: { householdId: string }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("members");
   const { api } = useApi();
   // The route's loader has fetched it already.
-  const { data: members } = api.useSuspenseQuery("get", "/households/{household_id}/members", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: members } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/members",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
   // The shell has fetched it already.
-  const { data: household } = api.useSuspenseQuery("get", "/households/{household_id}", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: household } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
   const me = useMe();
   const [yourNameOpen, setYourNameOpen] = useState(false);
   const [removing, setRemoving] = useState<Member>();

@@ -21,6 +21,7 @@ import { useRefetchAccountReads } from "../../lib/account-query";
 import { formatDateLong, type IsoDate } from "../../lib/date";
 import type { Decimal } from "../../lib/money";
 import { checkOpeningCounts } from "./opening-count";
+import { useRealmId } from "../../lib/realm-id";
 
 type Account = components["schemas"]["Account"];
 
@@ -76,6 +77,7 @@ function CorrectOpeningCountForm({
   account: Account;
   onDone: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("accounts");
   const { api } = useApi();
   const queryClient = useQueryClient();
@@ -85,7 +87,7 @@ function CorrectOpeningCountForm({
     currencies.data?.items.find(({ code }) => code === account.currency)?.decimal_places ?? 2;
   const recount = api.useMutation(
     "post",
-    "/households/{household_id}/accounts/{account_id}/opening-count",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/opening-count",
   );
 
   const schema = z
@@ -109,8 +111,16 @@ function CorrectOpeningCountForm({
       queryClient.invalidateQueries({
         queryKey: [
           "get",
-          "/households/{household_id}/accounts/{account_id}/transactions",
-          { params: { path: { household_id: householdId, account_id: account.account_id } } },
+          "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions",
+          {
+            params: {
+              path: {
+                realm_id: realmId,
+                household_id: householdId,
+                account_id: account.account_id,
+              },
+            },
+          },
         ],
       }),
     ]);
@@ -125,7 +135,13 @@ function CorrectOpeningCountForm({
           }
           recount.mutate(
             {
-              params: { path: { household_id: householdId, account_id: account.account_id } },
+              params: {
+                path: {
+                  realm_id: realmId,
+                  household_id: householdId,
+                  account_id: account.account_id,
+                },
+              },
               body: {
                 opening_count: { amount: openingCount, currency: account.currency },
                 opening_count_confirmation: {

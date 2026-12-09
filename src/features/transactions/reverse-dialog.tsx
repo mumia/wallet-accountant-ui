@@ -23,6 +23,7 @@ import { formatMoney } from "../../lib/money";
 import { reverseWarning } from "../../lib/transfers";
 import type { components } from "../../api/schema.gen";
 import { useReverse, type AccountTransaction } from "./transactions-query";
+import { useRealmId } from "../../lib/realm-id";
 
 type AccountKind = components["schemas"]["AccountKind"];
 
@@ -45,6 +46,7 @@ export function ReverseDialog({
   transaction: AccountTransaction | undefined;
   onClose: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const { t: tCommon } = useTranslation();
   const navigate = useNavigate();
@@ -52,8 +54,8 @@ export function ReverseDialog({
   const errorToast = useErrorToast();
   const reverse = useReverse(householdId, accountId);
   const { api } = useApi();
-  const accounts = api.useQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
+  const accounts = api.useQuery("get", "/realms/{realm_id}/households/{household_id}/accounts", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   }).data?.items;
   const accountNamed = (id: string | undefined) =>
     accounts?.find(({ account_id }) => account_id === id);
@@ -76,8 +78,8 @@ export function ReverseDialog({
             label: t("reverse.open"),
             onClick: () => {
               void navigate({
-                to: "/households/$householdId/accounts/$accountId/transactions",
-                params: { householdId, accountId },
+                to: "/realms/$realmId/households/$householdId/accounts/$accountId/transactions",
+                params: { realmId, householdId, accountId },
                 search: {
                   booking_month: monthOf(reversal.booking_date),
                   transaction_id: reversal.transaction_id,

@@ -11,6 +11,7 @@ import { BudgetView, categoryOf, toneClass, type ViewRows } from "./budget-view"
 import { isEmpty } from "./month-view";
 import { badgeClass } from "./plans-tab";
 import { januaryOf, yearText } from "./view-search";
+import { useRealmId } from "../../lib/realm-id";
 
 /** The years the search params and the API take. */
 const firstYear = 1;
@@ -36,13 +37,14 @@ export function YearTab({
   onYear: (year: number | undefined) => void;
   onDialog: (dialog: BudgetDialog) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("budgets");
   const { api } = useApi();
   // The route's loader has fetched it.
   const { data: view } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/budget-years/{year}",
-    { params: { path: { household_id: householdId, year: yearText(year) } } },
+    "/realms/{realm_id}/households/{household_id}/budget-years/{year}",
+    { params: { path: { realm_id: realmId, household_id: householdId, year: yearText(year) } } },
   );
   const rows: ViewRows = {
     bars: false,

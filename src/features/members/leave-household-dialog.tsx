@@ -14,12 +14,13 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
-import { forgetLastHousehold } from "../../lib/last-household";
+import { forgetLastHousehold } from "../../lib/last-location";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * Asks before the User leaves the Household (spec, "Revoke, Remove and
- * Leave"), then takes them to `/`: another Household, or Create Household when
- * it was their only one. A refusal is the dialog's alert: 409 `last-member`
+ * Leave"), then takes them to `/`: another Household, or the Realm's empty state
+ * when it was their only one there. A refusal is the dialog's alert: 409 `last-member`
  * when the other members left meanwhile.
  */
 export function LeaveHouseholdDialog({
@@ -36,20 +37,28 @@ export function LeaveHouseholdDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("members");
   const { api } = useApi();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const leave = api.useMutation("delete", "/households/{household_id}/members/{user_id}");
+  const leave = api.useMutation(
+    "delete",
+    "/realms/{realm_id}/households/{household_id}/members/{user_id}",
+  );
 
   const confirm = () => {
     leave
-      .mutateAsync({ params: { path: { household_id: householdId, user_id: userId } } })
+      .mutateAsync({
+        params: { path: { realm_id: realmId, household_id: householdId, user_id: userId } },
+      })
       .then(async () => {
         // `/` must not lead back here, and must see the list without it.
-        forgetLastHousehold(householdId);
+        forgetLastHousehold(realmId, householdId);
         await queryClient.invalidateQueries({
-          queryKey: api.queryOptions("get", "/households").queryKey,
+          queryKey: api.queryOptions("get", "/realms/{realm_id}/households", {
+            params: { path: { realm_id: realmId } },
+          }).queryKey,
         });
         await navigate({ to: "/" });
       })
@@ -65,9 +74,13 @@ export function LeaveHouseholdDialog({
           if (leave.isError) {
             // A refusal means the members changed: Leave may be disabled now.
             void queryClient.invalidateQueries({
-              queryKey: api.queryOptions("get", "/households/{household_id}/members", {
-                params: { path: { household_id: householdId } },
-              }).queryKey,
+              queryKey: api.queryOptions(
+                "get",
+                "/realms/{realm_id}/households/{household_id}/members",
+                {
+                  params: { path: { realm_id: realmId, household_id: householdId } },
+                },
+              ).queryKey,
             });
           }
           leave.reset();

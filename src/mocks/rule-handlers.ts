@@ -5,7 +5,13 @@
 // Transactions, and the Rule applications that recorded and their undo
 // (src/mocks/rule-applications.ts).
 import type { components } from "../api/schema.gen";
-import { mockUserId, type MockDb, type MockState, type RuleApplicationRecord } from "./db";
+import {
+  isHouseholdMember,
+  mockUserId,
+  type MockDb,
+  type MockState,
+  type RuleApplicationRecord,
+} from "./db";
 import { badRequest, http } from "./http";
 import {
   applicationUndone,
@@ -196,8 +202,7 @@ const isTaken = (rules: Rule[], name: string, except?: string) =>
 
 /** The Household's Rules, when the caller is a member of it. */
 function householdRules(state: MockState, householdId: string): Rule[] | undefined {
-  const isMember =
-    state.registered && state.households.some(({ household_id }) => household_id === householdId);
+  const isMember = isHouseholdMember(state, householdId);
   return isMember ? (state.rules?.[householdId] ?? []) : undefined;
 }
 
@@ -248,89 +253,98 @@ function written(
 
 export function ruleHandlers(db: MockDb) {
   return [
-    http.get("/households/{household_id}/rules", ({ params, query, response }) => {
-      const rules = householdRules(db.read(), params.household_id);
-      if (rules === undefined) {
-        return response(404).json(notFound);
-      }
-      const sorted = [...rules].sort(byName);
-      const start = Number(query.get("cursor") ?? "0");
-      const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
-      const items = sorted.slice(start, start + limit);
-      const next = start + limit < sorted.length ? String(start + limit) : undefined;
-      return response(200).json({ items, ...(next === undefined ? {} : { next_cursor: next }) });
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/rules",
+      ({ params, query, response }) => {
+        const rules = householdRules(db.read(), params.household_id);
+        if (rules === undefined) {
+          return response(404).json(notFound);
+        }
+        const sorted = [...rules].sort(byName);
+        const start = Number(query.get("cursor") ?? "0");
+        const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
+        const items = sorted.slice(start, start + limit);
+        const next = start + limit < sorted.length ? String(start + limit) : undefined;
+        return response(200).json({ items, ...(next === undefined ? {} : { next_cursor: next }) });
+      },
+    ),
 
-    http.get("/households/{household_id}/rules/{rule_id}", ({ params, response }) => {
-      const rule = householdRules(db.read(), params.household_id)?.find(
-        ({ rule_id }) => rule_id === params.rule_id,
-      );
-      return rule === undefined ? response(404).json(notFound) : response(200).json(rule);
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/rules/{rule_id}",
+      ({ params, response }) => {
+        const rule = householdRules(db.read(), params.household_id)?.find(
+          ({ rule_id }) => rule_id === params.rule_id,
+        );
+        return rule === undefined ? response(404).json(notFound) : response(200).json(rule);
+      },
+    ),
 
-    http.post("/households/{household_id}/rules", async ({ params, request, response }) => {
-      const body = await request.json();
-      const state = db.read();
-      const rules = householdRules(state, params.household_id);
-      if (rules === undefined) {
-        return response(404).json(notFound);
-      }
-      const bounds = outOfBounds(body.name, body.conditions);
-      if (bounds !== undefined) {
-        return response.untyped(badRequest(bounds));
-      }
-      const apply = body.apply_retroactively === true;
-      if (apply && body.expected_count === undefined) {
-        return response.untyped(
-          badRequest(
-            "Applying the Rule to Accepted Transactions needs the expected_count its preview gave.",
-          ),
+    http.post(
+      "/realms/{realm_id}/households/{household_id}/rules",
+      async ({ params, request, response }) => {
+        const body = await request.json();
+        const state = db.read();
+        const rules = householdRules(state, params.household_id);
+        if (rules === undefined) {
+          return response(404).json(notFound);
+        }
+        const bounds = outOfBounds(body.name, body.conditions);
+        if (bounds !== undefined) {
+          return response.untyped(badRequest(bounds));
+        }
+        const apply = body.apply_retroactively === true;
+        if (apply && body.expected_count === undefined) {
+          return response.untyped(
+            badRequest(
+              "Applying the Rule to Accepted Transactions needs the expected_count its preview gave.",
+            ),
+          );
+        }
+        if (!apply && body.expected_count !== undefined) {
+          return response.untyped(
+            badRequest(
+              "expected_count only goes with a request that applies the Rule: apply_retroactively, or a change to its conditions or category_id.",
+            ),
+          );
+        }
+        const valid = checked(state, params.household_id, body);
+        if (isProblem(valid)) {
+          return response(422).json(valid);
+        }
+        if (isTaken(rules, valid.name)) {
+          return response(409).json(nameTaken(valid.name));
+        }
+        const now = new Date().toISOString();
+        const rule: Rule = {
+          rule_id: crypto.randomUUID(),
+          name: valid.name,
+          enabled: body.enabled,
+          conditions: valid.conditions,
+          category_id: body.category_id,
+          created_at: now,
+          updated_at: now,
+        };
+        const result = written(
+          state,
+          params.household_id,
+          rule,
+          apply ? body.expected_count : undefined,
         );
-      }
-      if (!apply && body.expected_count !== undefined) {
-        return response.untyped(
-          badRequest(
-            "expected_count only goes with a request that applies the Rule: apply_retroactively, or a change to its conditions or category_id.",
-          ),
-        );
-      }
-      const valid = checked(state, params.household_id, body);
-      if (isProblem(valid)) {
-        return response(422).json(valid);
-      }
-      if (isTaken(rules, valid.name)) {
-        return response(409).json(nameTaken(valid.name));
-      }
-      const now = new Date().toISOString();
-      const rule: Rule = {
-        rule_id: crypto.randomUUID(),
-        name: valid.name,
-        enabled: body.enabled,
-        conditions: valid.conditions,
-        category_id: body.category_id,
-        created_at: now,
-        updated_at: now,
-      };
-      const result = written(
-        state,
-        params.household_id,
-        rule,
-        apply ? body.expected_count : undefined,
-      );
-      if ("stale" in result) {
-        return response(409).json(previewStale(body.expected_count ?? 0, result.stale));
-      }
-      db.write(result.state);
-      return response(201).json({
-        rule,
-        ...(result.applicationId === undefined
-          ? {}
-          : { rule_application_id: result.applicationId }),
-      });
-    }),
+        if ("stale" in result) {
+          return response(409).json(previewStale(body.expected_count ?? 0, result.stale));
+        }
+        db.write(result.state);
+        return response(201).json({
+          rule,
+          ...(result.applicationId === undefined
+            ? {}
+            : { rule_application_id: result.applicationId }),
+        });
+      },
+    ),
 
     http.patch(
-      "/households/{household_id}/rules/{rule_id}",
+      "/realms/{realm_id}/households/{household_id}/rules/{rule_id}",
       async ({ params, request, response }) => {
         const body = await request.json();
         const state = db.read();
@@ -414,7 +428,7 @@ export function ruleHandlers(db: MockDb) {
     ),
 
     http.post(
-      "/households/{household_id}/rule-previews",
+      "/realms/{realm_id}/households/{household_id}/rule-previews",
       async ({ params, query, request, response }) => {
         const body = await request.json();
         const state = db.read();
@@ -449,26 +463,29 @@ export function ruleHandlers(db: MockDb) {
       },
     ),
 
-    http.get("/households/{household_id}/rule-applications", ({ params, query, response }) => {
-      const state = db.read();
-      if (householdRules(state, params.household_id) === undefined) {
-        return response(404).json(notFound);
-      }
-      const ruleId = query.get("rule_id");
-      // Newest first, then latest ID; a deleted Rule's stay listed.
-      const applications = (state.ruleApplications?.[params.household_id] ?? [])
-        .filter(({ rule_id }) => ruleId === null || rule_id === ruleId)
-        .sort(
-          (a, b) =>
-            b.applied_at.localeCompare(a.applied_at) ||
-            b.rule_application_id.localeCompare(a.rule_application_id),
-        )
-        .map(listed);
-      return response(200).json(page(applications, query.get("cursor"), query.get("limit")));
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/rule-applications",
+      ({ params, query, response }) => {
+        const state = db.read();
+        if (householdRules(state, params.household_id) === undefined) {
+          return response(404).json(notFound);
+        }
+        const ruleId = query.get("rule_id");
+        // Newest first, then latest ID; a deleted Rule's stay listed.
+        const applications = (state.ruleApplications?.[params.household_id] ?? [])
+          .filter(({ rule_id }) => ruleId === null || rule_id === ruleId)
+          .sort(
+            (a, b) =>
+              b.applied_at.localeCompare(a.applied_at) ||
+              b.rule_application_id.localeCompare(a.rule_application_id),
+          )
+          .map(listed);
+        return response(200).json(page(applications, query.get("cursor"), query.get("limit")));
+      },
+    ),
 
     http.get(
-      "/households/{household_id}/rule-applications/{rule_application_id}/items",
+      "/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/items",
       ({ params, query, response }) => {
         const state = db.read();
         const application =
@@ -485,7 +502,7 @@ export function ruleHandlers(db: MockDb) {
     ),
 
     http.post(
-      "/households/{household_id}/rule-applications/{rule_application_id}/undo",
+      "/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/undo",
       ({ params, response }) => {
         const state = db.read();
         const undone =
@@ -507,20 +524,23 @@ export function ruleHandlers(db: MockDb) {
       },
     ),
 
-    http.delete("/households/{household_id}/rules/{rule_id}", ({ params, response }) => {
-      const state = db.read();
-      const rules = householdRules(state, params.household_id);
-      if (rules?.some(({ rule_id }) => rule_id === params.rule_id) !== true) {
-        return response(404).json(notFound);
-      }
-      db.write(
-        withRules(
-          state,
-          params.household_id,
-          rules.filter(({ rule_id }) => rule_id !== params.rule_id),
-        ),
-      );
-      return response(204).empty();
-    }),
+    http.delete(
+      "/realms/{realm_id}/households/{household_id}/rules/{rule_id}",
+      ({ params, response }) => {
+        const state = db.read();
+        const rules = householdRules(state, params.household_id);
+        if (rules?.some(({ rule_id }) => rule_id === params.rule_id) !== true) {
+          return response(404).json(notFound);
+        }
+        db.write(
+          withRules(
+            state,
+            params.household_id,
+            rules.filter(({ rule_id }) => rule_id !== params.rule_id),
+          ),
+        );
+        return response(204).empty();
+      },
+    ),
   ];
 }

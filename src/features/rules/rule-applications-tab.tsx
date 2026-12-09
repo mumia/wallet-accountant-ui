@@ -17,6 +17,7 @@ import {
 import { dateTime, useMemberNames, useRuleLabels } from "./rule-labels";
 import { RulesArea } from "./rules-area";
 import { UndoRuleApplicationDialog } from "./undo-rule-application";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The Rules page's Applications tab (rules-and-suggestions spec,
@@ -32,6 +33,7 @@ export function RuleApplicationsTab({
   householdId: string;
   ruleId: string | undefined;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("rules");
   const navigate = useNavigate();
   const filterId = useId();
@@ -67,8 +69,8 @@ export function RuleApplicationsTab({
               onChange={(event) => {
                 const value = event.target.value;
                 void navigate({
-                  to: "/households/$householdId/rules/applications",
-                  params: { householdId },
+                  to: "/realms/$realmId/households/$householdId/rules/applications",
+                  params: { realmId, householdId },
                   search: value === "" ? {} : { rule_id: value },
                 });
               }}
@@ -112,8 +114,9 @@ export function RuleApplicationsTab({
                         <TableRow key={application.rule_application_id} className="align-top">
                           <TableCell className="pl-4 whitespace-normal">
                             <Link
-                              to="/households/$householdId/rules/applications/$ruleApplicationId"
+                              to="/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId"
                               params={{
+                                realmId,
                                 householdId,
                                 ruleApplicationId: application.rule_application_id,
                               }}

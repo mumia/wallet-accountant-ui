@@ -9,7 +9,8 @@ import { expectAccessible } from "./axe";
 // Nov 18) and Late payment (+€18.00, dated Nov 20 but booked Dec 1, so its
 // month isn't open yet). Accepting Café de Jaren together with a pending row
 // on the card books both (statement-transfers spec, "Accept both").
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const mainId = "0190f5f2-7c00-7000-8000-000000000101";
 const cardId = "0190f5f2-7c00-7000-8000-000000000102";
 const toReview = `${home}/accounts/${mainId}/to-review?booking_month=2026-11`;

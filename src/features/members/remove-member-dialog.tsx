@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
+import { useRealmId } from "../../lib/realm-id";
 
 export type Member = components["schemas"]["Member"];
 
@@ -41,12 +42,16 @@ export function RemoveMemberDialog({
   memberName: string;
   onClose: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("members");
   const { t: tCommon } = useTranslation();
   const { api } = useApi();
   const queryClient = useQueryClient();
   const errorToast = useErrorToast();
-  const remove = api.useMutation("delete", "/households/{household_id}/members/{user_id}");
+  const remove = api.useMutation(
+    "delete",
+    "/realms/{realm_id}/households/{household_id}/members/{user_id}",
+  );
   // The last one asked about stays shown while the dialog closes.
   const [shown, setShown] = useState({ member, memberName });
   if (member !== undefined && member !== shown.member) {
@@ -60,14 +65,16 @@ export function RemoveMemberDialog({
   };
   const refetchMembers = () =>
     queryClient.invalidateQueries({
-      queryKey: api.queryOptions("get", "/households/{household_id}/members", {
-        params: { path: { household_id: householdId } },
+      queryKey: api.queryOptions("get", "/realms/{realm_id}/households/{household_id}/members", {
+        params: { path: { realm_id: realmId, household_id: householdId } },
       }).queryKey,
     });
 
   const confirm = (userId: string, name: string) => {
     remove
-      .mutateAsync({ params: { path: { household_id: householdId, user_id: userId } } })
+      .mutateAsync({
+        params: { path: { realm_id: realmId, household_id: householdId, user_id: userId } },
+      })
       .then(() => {
         close();
         void refetchMembers();

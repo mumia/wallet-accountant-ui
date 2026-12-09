@@ -7,6 +7,7 @@ import type { Api } from "../api/client";
 import { errorStatus } from "../api/problem";
 import type { components } from "../api/schema.gen";
 import type { QueryClient } from "@tanstack/react-query";
+import { useRealmId } from "./realm-id";
 
 /** A cash Account, kept by hand: it has no statements, Connections or rows To review. */
 export const isCash = (account: { kind: components["schemas"]["AccountKind"] }) =>
@@ -24,14 +25,19 @@ export const canCorrectOpeningCount = (
 /** `GET …/accounts/{id}` through the cache; a 404 is "not found". */
 export async function loadAccount(
   { api, queryClient }: { api: Api["api"]; queryClient: QueryClient },
+  realmId: string,
   householdId: string,
   accountId: string,
 ) {
   try {
     return await queryClient.query(
-      api.queryOptions("get", "/households/{household_id}/accounts/{account_id}", {
-        params: { path: { household_id: householdId, account_id: accountId } },
-      }),
+      api.queryOptions(
+        "get",
+        "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+        {
+          params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+        },
+      ),
     );
   } catch (error) {
     if (errorStatus(error) === 404) {
@@ -47,13 +53,17 @@ export async function loadAccount(
  */
 export async function redirectCashAccount(
   context: { api: Api["api"]; queryClient: QueryClient },
-  params: { householdId: string; accountId: string },
+  params: { realmId: string; householdId: string; accountId: string },
 ) {
-  const account = await loadAccount(context, params.householdId, params.accountId);
+  const account = await loadAccount(context, params.realmId, params.householdId, params.accountId);
   if (isCash(account)) {
     throw redirect({
-      to: "/households/$householdId/accounts/$accountId/transactions",
-      params: { householdId: params.householdId, accountId: params.accountId },
+      to: "/realms/$realmId/households/$householdId/accounts/$accountId/transactions",
+      params: {
+        realmId: params.realmId,
+        householdId: params.householdId,
+        accountId: params.accountId,
+      },
       replace: true,
     });
   }
@@ -65,18 +75,22 @@ export async function redirectCashAccount(
  * lists that lock by the month: Imported transactions and Statement imports.
  */
 export function useRefetchAccountReads(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const queryClient = useQueryClient();
-  return () => refetchAccountReads(queryClient, householdId, accountId);
+  return () => refetchAccountReads(queryClient, realmId, householdId, accountId);
 }
 
 /** `useRefetchAccountReads` for any Account, such as a Transfer's Counterpart. */
 export function refetchAccountReads(
   queryClient: QueryClient,
+  realmId: string,
   householdId: string,
   accountId: string,
 ) {
-  const account = { params: { path: { household_id: householdId, account_id: accountId } } };
-  const accountPath = "/households/{household_id}/accounts/{account_id}";
+  const account = {
+    params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+  };
+  const accountPath = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}";
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ["get", `${accountPath}/months`, account] }),
     queryClient.invalidateQueries({
@@ -86,15 +100,18 @@ export function refetchAccountReads(
     queryClient.invalidateQueries({
       queryKey: [
         "get",
-        "/households/{household_id}/accounts",
-        { params: { path: { household_id: householdId } } },
+        "/realms/{realm_id}/households/{household_id}/accounts",
+        { params: { path: { realm_id: realmId, household_id: householdId } } },
       ],
     }),
     queryClient.invalidateQueries({
       queryKey: ["get", `${accountPath}/imported-transactions`, account],
     }),
     queryClient.invalidateQueries({
-      queryKey: ["get", "/households/{household_id}/connections/{connection_id}/statement-imports"],
+      queryKey: [
+        "get",
+        "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports",
+      ],
     }),
   ]);
 }

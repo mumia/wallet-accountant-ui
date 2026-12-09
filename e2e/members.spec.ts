@@ -5,7 +5,8 @@ import { expectAccessible } from "./axe";
 // "Home" in the default mock scenario (src/mocks/db.ts), created by the mock
 // User "Sam" on 2026-01-01. `?mock-member=Ana` adds Ana, who joined on
 // 2026-03-11; `?mock-member=` adds a member with no name.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const members = `${home}/members`;
 
 const table = (page: Page) => page.getByRole("table", { name: "Members" });
@@ -79,8 +80,10 @@ test("a list that fails to load says so, and Try again loads it", async ({ page 
   await expect(rows(page).nth(1)).toContainText("Sam (you)");
 });
 
-const cabin = "/households/0190f5f2-7c00-7000-8000-000000000002";
-const beachHouse = "/households/0190f5f2-7c00-7000-8000-000000000003";
+const cabin =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000002";
+const beachHouse =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000003";
 const leaveButton = (page: Page) => page.getByRole("button", { name: "Leave Household…" });
 const switcher = (page: Page) => page.getByRole("button", { name: /^Household/ });
 
@@ -167,7 +170,7 @@ test("Leave asks first, then lands in another Household", async ({ page }) => {
   await expect(page).toHaveURL(cabin);
 });
 
-test("leaving your only Household lands on Create Household", async ({ page }) => {
+test("leaving your only Household lands on the Realm's Create Household", async ({ page }) => {
   // Beach house, which Rui is in, becomes the User's only Household.
   await page.goto("/join?invitation_code=JOIN-BEACH-2026&mock-scenario=registered");
   await page.getByRole("button", { name: "Join" }).click();
@@ -180,7 +183,8 @@ test("leaving your only Household lands on Create Household", async ({ page }) =
     .getByRole("button", { name: "Leave", exact: true })
     .click();
 
-  await expect(page).toHaveURL("/households/new");
+  await expect(page).toHaveURL("/realms/0190f5f2-7c00-7000-8000-000000000a01");
+  await expect(page.getByRole("link", { name: "Create Household" })).toBeVisible();
 });
 
 test("a Leave that races the others leaving is refused in the dialog", async ({ page }) => {

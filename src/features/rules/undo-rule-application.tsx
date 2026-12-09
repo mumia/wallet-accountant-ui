@@ -19,6 +19,7 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
+import { useRealmId } from "../../lib/realm-id";
 
 type RuleApplicationUndo = components["schemas"]["RuleApplicationUndo"];
 
@@ -35,6 +36,7 @@ const undoneType = "/problems/rule-application-undone";
 export function useUndoRuleApplication(
   householdId: string,
 ): (applicationId: string) => Promise<void> {
+  const realmId = useRealmId();
   const { t } = useTranslation("rules");
   const { t: tCommon } = useTranslation();
   const { fetchClient } = useApi();
@@ -48,8 +50,16 @@ export function useUndoRuleApplication(
     let failure: unknown;
     try {
       const { data, error } = await fetchClient.POST(
-        "/households/{household_id}/rule-applications/{rule_application_id}/undo",
-        { params: { path: { household_id: householdId, rule_application_id: applicationId } } },
+        "/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/undo",
+        {
+          params: {
+            path: {
+              realm_id: realmId,
+              household_id: householdId,
+              rule_application_id: applicationId,
+            },
+          },
+        },
       );
       undone = data;
       failure = error;
@@ -66,8 +76,8 @@ export function useUndoRuleApplication(
               label: t("applications.seeWhy"),
               onClick: () => {
                 void navigate({
-                  to: "/households/$householdId/rules/applications/$ruleApplicationId",
-                  params: { householdId, ruleApplicationId: applicationId },
+                  to: "/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId",
+                  params: { realmId, householdId, ruleApplicationId: applicationId },
                 });
               },
             }

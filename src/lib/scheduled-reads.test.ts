@@ -3,15 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { refreshOccurrencesAfterReversal, unmatchRereadDelay } from "./scheduled-reads";
 
-const occurrences = (householdId: string) =>
+const occurrences = (realmId: string, householdId: string) =>
   [
     "get",
-    "/households/{household_id}/occurrences",
-    { params: { path: { household_id: householdId } } },
+    "/realms/{realm_id}/households/{household_id}/occurrences",
+    { params: { path: { realm_id: realmId, household_id: householdId } } },
   ] as const;
 const transactions = [
   "get",
-  "/households/{household_id}/accounts/{account_id}/transactions",
+  "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions",
 ] as const;
 
 describe("after a reversal", () => {
@@ -22,16 +22,16 @@ describe("after a reversal", () => {
   it("reads the Household's Occurrences at once and again about 3 s later", () => {
     vi.useFakeTimers();
     const queryClient = new QueryClient();
-    queryClient.setQueryData(occurrences("home"), { items: [] });
-    queryClient.setQueryData(occurrences("other"), { items: [] });
+    queryClient.setQueryData(occurrences("r", "home"), { items: [] });
+    queryClient.setQueryData(occurrences("r", "other"), { items: [] });
     queryClient.setQueryData(transactions, { items: [] });
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const later = vi.fn();
 
     void refreshOccurrencesAfterReversal(queryClient, "home", later);
     const stale = () => ({
-      home: queryClient.getQueryState(occurrences("home"))?.isInvalidated,
-      other: queryClient.getQueryState(occurrences("other"))?.isInvalidated,
+      home: queryClient.getQueryState(occurrences("r", "home"))?.isInvalidated,
+      other: queryClient.getQueryState(occurrences("r", "other"))?.isInvalidated,
       transactions: queryClient.getQueryState(transactions)?.isInvalidated,
     });
     expect(stale()).toEqual({ home: true, other: false, transactions: false });

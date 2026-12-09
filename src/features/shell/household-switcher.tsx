@@ -24,10 +24,11 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { SidebarMenuButton, useSidebar } from "../../components/ui/sidebar";
+import { useRealmId } from "../../lib/realm-id";
 
 type Household = components["schemas"]["Household"];
 
-/** The Household switcher: every Household of the User, and Create Household. */
+/** The Household switcher: the User's Households in this Realm, and Create Household. */
 export function HouseholdSwitcher({
   current,
   households,
@@ -35,6 +36,7 @@ export function HouseholdSwitcher({
   current: Household;
   households: Household[];
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("shell");
   const navigate = useNavigate();
   const { setOpenMobile } = useSidebar();
@@ -61,7 +63,10 @@ export function HouseholdSwitcher({
               value={current.household_id}
               onValueChange={(householdId: string) => {
                 setOpenMobile(false);
-                void navigate({ to: "/households/$householdId", params: { householdId } });
+                void navigate({
+                  to: "/realms/$realmId/households/$householdId",
+                  params: { realmId, householdId },
+                });
               }}
             >
               {households.map((household) => (

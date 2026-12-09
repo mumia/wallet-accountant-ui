@@ -23,22 +23,24 @@ import {
 } from "../../lib/account-transactions";
 import type { Month } from "../../lib/month";
 import { refreshOccurrencesAfterReversal } from "../../lib/scheduled-reads";
+import { useRealmId } from "../../lib/realm-id";
 
 type Page = components["schemas"]["AccountTransactionPage"];
 
 export { transactionsKey, type AccountTransaction };
 
-function allKey(householdId: string, accountId: string, inTransit: boolean) {
-  return [...transactionsKey(householdId, accountId), "infinite", { inTransit }];
+function allKey(realmId: string, householdId: string, accountId: string, inTransit: boolean) {
+  return [...transactionsKey(realmId, householdId, accountId), "infinite", { inTransit }];
 }
 
 function usePage() {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   return (
     householdId: string,
     accountId: string,
     query: { booking_month?: Month; in_transit?: true; cursor?: string },
-  ) => readPage(fetchClient, householdId, accountId, query);
+  ) => readPage(fetchClient, realmId, householdId, accountId, query);
 }
 
 /** One month, every page of it (`monthTransactionsQuery`). */
@@ -48,8 +50,11 @@ export function useMonthTransactions(
   month: Month,
   inTransit = false,
 ) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
-  return useQuery(monthTransactionsQuery(fetchClient, householdId, accountId, month, inTransit));
+  return useQuery(
+    monthTransactionsQuery(fetchClient, realmId, householdId, accountId, month, inTransit),
+  );
 }
 
 /**
@@ -58,9 +63,10 @@ export function useMonthTransactions(
  * without `booking_month`).
  */
 export function useAllTransactions(householdId: string, accountId: string, inTransit = false) {
+  const realmId = useRealmId();
   const page = usePage();
   return useInfiniteQuery({
-    queryKey: allKey(householdId, accountId, inTransit),
+    queryKey: allKey(realmId, householdId, accountId, inTransit),
     queryFn: ({ pageParam }) =>
       page(householdId, accountId, {
         ...(inTransit ? { in_transit: true as const } : {}),
@@ -106,23 +112,31 @@ function withCategory(cached: CachedTransactions, change: CategoryChange): Cache
  * other Transactions, so their change gets no toast.
  */
 export function useChangeCategory(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const { t: tCommon } = useTranslation();
   const { fetchClient } = useApi();
   const queryClient = useQueryClient();
   const toast = useErrorToast();
   const info = useInfoToast();
-  const key = transactionsKey(householdId, accountId);
+  const key = transactionsKey(realmId, householdId, accountId);
 
   return useMutation({
     mutationFn: async (change: CategoryChange) => {
       return unwrap(
-        await fetchClient.PATCH("/households/{household_id}/transactions/{transaction_id}", {
-          params: {
-            path: { household_id: householdId, transaction_id: change.transaction.transaction_id },
+        await fetchClient.PATCH(
+          "/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}",
+          {
+            params: {
+              path: {
+                realm_id: realmId,
+                household_id: householdId,
+                transaction_id: change.transaction.transaction_id,
+              },
+            },
+            body: { category_id: change.categoryId },
           },
-          body: { category_id: change.categoryId },
-        }),
+        ),
       );
     },
     onMutate: async (change) => {
@@ -162,22 +176,32 @@ export function useChangeCategory(householdId: string, accountId: string) {
  * Unmatched the Occurrence it paid (scheduled-transactions spec, ticket 06).
  */
 export function useReverse(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const queryClient = useQueryClient();
   const refetchAccount = useRefetchAccountReads(householdId, accountId);
   return useMutation({
     mutationFn: async (transaction: AccountTransaction) =>
       unwrap(
-        await fetchClient.POST("/households/{household_id}/transactions/{transaction_id}/reverse", {
-          params: {
-            path: { household_id: householdId, transaction_id: transaction.transaction_id },
+        await fetchClient.POST(
+          "/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}/reverse",
+          {
+            params: {
+              path: {
+                realm_id: realmId,
+                household_id: householdId,
+                transaction_id: transaction.transaction_id,
+              },
+            },
           },
-        }),
+        ),
       ),
     onSettled: (_reversal, _error, transaction) => {
       const counterpart = transaction.counterpart_account_id;
       const transactions = () =>
-        queryClient.invalidateQueries({ queryKey: transactionsKey(householdId, accountId) });
+        queryClient.invalidateQueries({
+          queryKey: transactionsKey(realmId, householdId, accountId),
+        });
       return Promise.all([
         transactions(),
         refetchAccount(),
@@ -188,9 +212,9 @@ export function useReverse(householdId: string, accountId: string) {
           ? []
           : [
               queryClient.invalidateQueries({
-                queryKey: transactionsKey(householdId, counterpart),
+                queryKey: transactionsKey(realmId, householdId, counterpart),
               }),
-              refetchAccountReads(queryClient, householdId, counterpart),
+              refetchAccountReads(queryClient, realmId, householdId, counterpart),
             ]),
       ]);
     },
@@ -203,20 +227,21 @@ export function useReverse(householdId: string, accountId: string) {
  * (their In transit counts), as after a Reverse.
  */
 function useRefetchBothLegs(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const queryClient = useQueryClient();
   const refetchAccount = useRefetchAccountReads(householdId, accountId);
   return (leg: AccountTransaction) => {
     const counterpart = leg.counterpart_account_id;
     return Promise.all([
-      queryClient.invalidateQueries({ queryKey: transactionsKey(householdId, accountId) }),
+      queryClient.invalidateQueries({ queryKey: transactionsKey(realmId, householdId, accountId) }),
       refetchAccount(),
       ...(counterpart === undefined
         ? []
         : [
             queryClient.invalidateQueries({
-              queryKey: transactionsKey(householdId, counterpart),
+              queryKey: transactionsKey(realmId, householdId, counterpart),
             }),
-            refetchAccountReads(queryClient, householdId, counterpart),
+            refetchAccountReads(queryClient, realmId, householdId, counterpart),
           ]),
     ]);
   };
@@ -229,13 +254,14 @@ function useRefetchBothLegs(householdId: string, accountId: string) {
  * outcome, both Accounts are read again (`useRefetchBothLegs`).
  */
 export function useMatch(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const refetch = useRefetchBothLegs(householdId, accountId);
   return useMutation({
     mutationFn: async ({ leg, other }: { leg: AccountTransaction; other: AccountTransaction }) =>
       unwrap(
-        await fetchClient.POST("/households/{household_id}/matches", {
-          params: { path: { household_id: householdId } },
+        await fetchClient.POST("/realms/{realm_id}/households/{household_id}/matches", {
+          params: { path: { realm_id: realmId, household_id: householdId } },
           body: { transaction_ids: [leg.transaction_id, other.transaction_id] },
         }),
       ),
@@ -249,14 +275,20 @@ export function useMatch(householdId: string, accountId: string) {
  * whatever the outcome, both Accounts are read again (`useRefetchBothLegs`).
  */
 export function useUnmatch(householdId: string, accountId: string) {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
   const refetch = useRefetchBothLegs(householdId, accountId);
   return useMutation({
     mutationFn: async (leg: AccountTransaction) => {
       noContent(
-        await fetchClient.DELETE("/households/{household_id}/matches/{match_id}", {
-          params: { path: { household_id: householdId, match_id: leg.match_id ?? "" } },
-        }),
+        await fetchClient.DELETE(
+          "/realms/{realm_id}/households/{household_id}/matches/{match_id}",
+          {
+            params: {
+              path: { realm_id: realmId, household_id: householdId, match_id: leg.match_id ?? "" },
+            },
+          },
+        ),
       );
     },
     onSettled: (_unmatched, _error, leg) => refetch(leg),

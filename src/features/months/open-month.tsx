@@ -19,6 +19,7 @@ import { formatDate, formatDateLong, type IsoDate } from "../../lib/date";
 import { addMonths, formatMonth, hasEnded, type Month } from "../../lib/month";
 import { differenceForDisplay, formatMoney, type Decimal, type Money } from "../../lib/money";
 import { useCloseMonth, type AccountMonth } from "./months-query";
+import { useRealmId } from "../../lib/realm-id";
 
 const linkClass = "font-medium underline underline-offset-4";
 
@@ -77,15 +78,16 @@ function BlockerList({
   month: Month;
   blockers: Blockers;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("months");
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
   const items: { key: string; link: ReactNode }[] = [];
   if (blockers.pending > 0) {
     items.push({
       key: "pending",
       link: (
         <Link
-          to="/households/$householdId/accounts/$accountId/to-review"
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/to-review"
           params={params}
           search={{ booking_month: month }}
           className={linkClass}
@@ -100,7 +102,7 @@ function BlockerList({
       key: "suspected",
       link: (
         <Link
-          to="/households/$householdId/accounts/$accountId/to-review"
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/to-review"
           params={params}
           search={{ booking_month: month, state: "SUSPECTED_DUPLICATE" }}
           className={linkClass}
@@ -115,7 +117,7 @@ function BlockerList({
       key: "uncategorised",
       link: (
         <Link
-          to="/households/$householdId/accounts/$accountId/transactions"
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
           params={params}
           search={{ booking_month: month, uncategorised: true }}
           className={linkClass}
@@ -131,7 +133,7 @@ function BlockerList({
       key: item.statement_import_id,
       link: (
         <Link
-          to="/households/$householdId/accounts/$accountId/statement-imports"
+          to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports"
           params={params}
           search={{ statement_import_id: item.statement_import_id }}
           className={linkClass}
@@ -183,6 +185,7 @@ export function OpenMonth({
   decimalPlaces: number;
   cash: boolean;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("months");
   const navigate = useNavigate();
   const toast = useInfoToast();
@@ -246,8 +249,8 @@ export function OpenMonth({
       .then(() => {
         toast(t("close.closed", { month: formatMonth(month), next: formatMonth(next) }));
         return navigate({
-          to: "/households/$householdId/accounts/$accountId/months/$bookingMonth",
-          params: { householdId, accountId, bookingMonth: next },
+          to: "/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth",
+          params: { realmId, householdId, accountId, bookingMonth: next },
         });
       })
       // A refusal is shown from the mutation's error.
@@ -414,8 +417,8 @@ export function OpenMonth({
                   <p className="text-muted-foreground">
                     {t("close.nothingBooked")}{" "}
                     <Link
-                      to="/households/$householdId/accounts/$accountId/transactions"
-                      params={{ householdId, accountId }}
+                      to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
+                      params={{ realmId, householdId, accountId }}
                       search={{ booking_month: month }}
                       className={linkClass}
                     >

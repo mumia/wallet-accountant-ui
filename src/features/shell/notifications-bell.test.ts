@@ -15,8 +15,14 @@ describe("Notifications", () => {
     vi.useRealTimers();
   });
 
-  it("knows every kind the contract lists", () => {
-    expect([...notificationKinds].sort()).toEqual(extensibleEnum("Notification").sort());
+  it("knows every kind of the Household the contract lists", () => {
+    // A Realm's kinds are listed in Realm settings, never in the bell (realms spec).
+    const realmKinds = ["OPERATOR_PROMOTED", "OPERATOR_DEMOTED", "ADMISSION_REVOKED"];
+    expect([...notificationKinds].sort()).toEqual(
+      extensibleEnum("Notification")
+        .filter((kind) => !realmKinds.includes(kind))
+        .sort(),
+    );
   });
 
   it("are reread about 3 s and 10 s after a Statement import", () => {
@@ -24,14 +30,14 @@ describe("Notifications", () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
 
-    pollNotificationsSoon(queryClient, "home");
+    pollNotificationsSoon(queryClient, "r", "home");
     vi.advanceTimersByTime(2_999);
     expect(invalidate).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(invalidate).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(7_000);
     expect(invalidate).toHaveBeenCalledTimes(2);
-    expect(invalidate).toHaveBeenLastCalledWith({ queryKey: notificationsKey("home") });
+    expect(invalidate).toHaveBeenLastCalledWith({ queryKey: notificationsKey("r", "home") });
   });
 });
 

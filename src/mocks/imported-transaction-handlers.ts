@@ -6,7 +6,13 @@
 import type { components, Decimal } from "../api/schema.gen";
 import { categoryDirection } from "./category-direction";
 import { sourceOf, suggestionsFor } from "./category-suggestions";
-import type { ImportedRow, MockDb, MockState, StoredTransaction } from "./db";
+import {
+  isHouseholdMember,
+  type ImportedRow,
+  type MockDb,
+  type MockState,
+  type StoredTransaction,
+} from "./db";
 import { http, withExactAmounts } from "./http";
 import { monthOf, monthWords } from "./months";
 import { currencyPlaces, fromUnits, toUnits } from "./statement-files";
@@ -28,8 +34,7 @@ const conflict = (type: string, title: string, detail: string): Problem => ({
   detail,
 });
 
-const isMember = (state: MockState, householdId: string) =>
-  state.registered && state.households.some(({ household_id }) => household_id === householdId);
+const isMember = (state: MockState, householdId: string) => isHouseholdMember(state, householdId);
 
 /**
  * The row as the API shows it: on `accountId`, with the row it resembles as
@@ -482,12 +487,13 @@ function cashMonthClosed(month: string, cash: Account) {
   };
 }
 
-const rowPath = "/households/{household_id}/imported-transactions/{imported_transaction_id}";
+const rowPath =
+  "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}";
 
 export function importedTransactionHandlers(db: MockDb) {
   return [
     http.get(
-      "/households/{household_id}/accounts/{account_id}/imported-transactions",
+      "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions",
       async ({ params, query, response }) => {
         const state = db.read();
         const account = isMember(state, params.household_id)
@@ -859,15 +865,18 @@ export function importedTransactionHandlers(db: MockDb) {
       return response.untyped(await withExactAmounts(response(200).json(discarded)));
     }),
 
-    http.get("/households/{household_id}/notifications", ({ params, response }) => {
-      const state = db.read();
-      return isMember(state, params.household_id)
-        ? response(200).json({ items: state.notifications?.[params.household_id] ?? [] })
-        : response(404).json(notFound);
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/notifications",
+      ({ params, response }) => {
+        const state = db.read();
+        return isMember(state, params.household_id)
+          ? response(200).json({ items: state.notifications?.[params.household_id] ?? [] })
+          : response(404).json(notFound);
+      },
+    ),
 
     http.post(
-      "/households/{household_id}/notifications/{notification_id}/read",
+      "/realms/{realm_id}/households/{household_id}/notifications/{notification_id}/read",
       ({ params, response }) => {
         const state = db.read();
         const all = state.notifications?.[params.household_id] ?? [];

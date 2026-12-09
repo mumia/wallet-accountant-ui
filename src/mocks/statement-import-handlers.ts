@@ -3,7 +3,7 @@
 // (../wallet-accountant/internal/ingestion/adapters/http/statementimports.go).
 import type { components, Decimal } from "../api/schema.gen";
 import { hasBalanceColumn } from "../lib/csv-mapping";
-import type { ImportedRow, MockDb, MockState } from "./db";
+import { isHouseholdMember, type ImportedRow, type MockDb, type MockState } from "./db";
 import { http, withExactAmounts } from "./http";
 import {
   currencyPlaces as currencyPlacesOf,
@@ -51,8 +51,7 @@ interface Found {
 /** The Connection and its Account, when the caller can see the Household. */
 function find(db: MockDb, householdId: string, connectionId: string): Found | undefined {
   const state = db.read();
-  const isMember =
-    state.registered && state.households.some(({ household_id }) => household_id === householdId);
+  const isMember = isHouseholdMember(state, householdId);
   if (!isMember) {
     return undefined;
   }
@@ -286,7 +285,8 @@ function previewId(found: Found, upload: Upload): string {
 
 const money = (amount: string, currency: string) => ({ amount: amount as Decimal, currency });
 
-const importsPath = "/households/{household_id}/connections/{connection_id}/statement-imports";
+const importsPath =
+  "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports";
 
 export function statementImportHandlers(db: MockDb) {
   return [

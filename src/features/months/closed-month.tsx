@@ -20,6 +20,7 @@ import {
 import { addMonths, formatMonth, type Month } from "../../lib/month";
 import { formatMoney } from "../../lib/money";
 import { useReopenMonth, type AccountMonth } from "./months-query";
+import { useRealmId } from "../../lib/realm-id";
 
 const longDate = (dateTime: string) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
@@ -58,6 +59,7 @@ export function ClosedMonth({
   openMonth: Month;
   cash: boolean;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("months");
   const toast = useInfoToast();
   const reopen = useReopenMonth(householdId, accountId);
@@ -113,8 +115,8 @@ export function ClosedMonth({
               <p id={blockedId} className="text-sm">
                 {t("closed.reopenBlocked", { open: formatMonth(openMonth) })}{" "}
                 <Link
-                  to="/households/$householdId/accounts/$accountId/transactions"
-                  params={{ householdId, accountId }}
+                  to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
+                  params={{ realmId, householdId, accountId }}
                   search={{ booking_month: openMonth }}
                   className="font-medium underline underline-offset-4"
                 >

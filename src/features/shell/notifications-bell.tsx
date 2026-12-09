@@ -17,6 +17,7 @@ import { formatDateShort, type IsoDate } from "../../lib/date";
 import { formatSignedMoney } from "../../lib/money";
 import { notificationsInterval, notificationsKey } from "../../lib/notifications";
 import { occurrenceKey } from "../../lib/search";
+import { useRealmId } from "../../lib/realm-id";
 
 type Notification = components["schemas"]["Notification"];
 type NotificationList = components["schemas"]["NotificationList"];
@@ -143,6 +144,7 @@ const when = (dateTime: string) =>
  * highlights its Occurrence in the Occurrences tab.
  */
 export function NotificationsBell({ householdId }: { householdId: string }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("shell");
   const { t: tCommon } = useTranslation();
   const { api } = useApi();
@@ -151,18 +153,27 @@ export function NotificationsBell({ householdId }: { householdId: string }) {
   const toast = useErrorToast();
   const { setOpenMobile } = useSidebar();
   const [open, setOpen] = useState(false);
-  const household = { params: { path: { household_id: householdId } } };
-  const notifications = api.useQuery("get", "/households/{household_id}/notifications", household, {
-    // Paused while the page is hidden; refetched on focus too.
-    refetchInterval: notificationsInterval,
-  });
-  const accounts = api.useQuery("get", "/households/{household_id}/accounts", household);
+  const household = { params: { path: { realm_id: realmId, household_id: householdId } } };
+  const notifications = api.useQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/notifications",
+    household,
+    {
+      // Paused while the page is hidden; refetched on focus too.
+      refetchInterval: notificationsInterval,
+    },
+  );
+  const accounts = api.useQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/accounts",
+    household,
+  );
   const myUserId = useMe()?.user_id;
-  const key = notificationsKey(householdId);
+  const key = notificationsKey(realmId, householdId);
 
   const markRead = api.useMutation(
     "post",
-    "/households/{household_id}/notifications/{notification_id}/read",
+    "/realms/{realm_id}/households/{household_id}/notifications/{notification_id}/read",
     {
       onMutate: async ({ params }) => {
         await queryClient.cancelQueries({ queryKey: key });
@@ -201,22 +212,29 @@ export function NotificationsBell({ householdId }: { householdId: string }) {
     if (!notification.read) {
       markRead.mutate({
         params: {
-          path: { household_id: householdId, notification_id: notification.notification_id },
+          path: {
+            realm_id: realmId,
+            household_id: householdId,
+            notification_id: notification.notification_id,
+          },
         },
       });
     }
     if (destination.to === "members") {
-      void navigate({ to: "/households/$householdId/members", params: { householdId } });
+      void navigate({
+        to: "/realms/$realmId/households/$householdId/members",
+        params: { realmId, householdId },
+      });
     } else if (destination.to === "occurrence") {
       void navigate({
-        to: "/households/$householdId/scheduled",
-        params: { householdId },
+        to: "/realms/$realmId/households/$householdId/scheduled",
+        params: { realmId, householdId },
         search: { tab: "occurrences", occurrence: destination.occurrence },
       });
     } else {
       void navigate({
-        to: "/households/$householdId/accounts/$accountId/to-review",
-        params: { householdId, accountId: destination.accountId },
+        to: "/realms/$realmId/households/$householdId/accounts/$accountId/to-review",
+        params: { realmId, householdId, accountId: destination.accountId },
         search: { state: "SUSPECTED_DUPLICATE" },
       });
     }

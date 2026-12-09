@@ -1,15 +1,18 @@
 // The mock API's Invitations (ADR-0025 in wallet-accountant): issue one,
 // list the open ones without their codes, and revoke one. Redeeming a code is
-// `POST /registrations` and `POST /memberships` in handlers.ts, which use
+// `POST /registrations` and `POST /redemptions` in realm-handlers.ts, which use
 // `invitationByCode` and `withRedeemed` from here.
 import type { components } from "../api/schema.gen";
 import {
+  allHouseholds,
+  isHouseholdMember,
   householdInvitations,
   householdMembers,
   invitationLifetimeMs,
   invitingHousehold,
   isOpen,
   mockUserId,
+  neighbourHousehold,
   randomInvitationCode,
   secondHousehold,
   seededHousehold,
@@ -26,7 +29,7 @@ type Invitation = components["schemas"]["Invitation"];
 const notFound: Problem = { type: "about:blank", title: "Not Found", status: 404 };
 
 const isMember = (state: MockState, householdId: string): boolean =>
-  state.registered && state.households.some(({ household_id }) => household_id === householdId);
+  isHouseholdMember(state, householdId);
 
 /** `state` with `householdId`'s Invitations replaced by `invitations`. */
 function withInvitations(
@@ -42,7 +45,13 @@ export function invitationByCode(
   state: MockState,
   code: string,
 ): { household: Household; invitation: InvitationRecord } | undefined {
-  const known = [...state.households, seededHousehold, secondHousehold, invitingHousehold];
+  const known = [
+    ...allHouseholds(state),
+    seededHousehold,
+    secondHousehold,
+    invitingHousehold,
+    neighbourHousehold,
+  ];
   for (const [householdId, invitations] of Object.entries(state.invitations ?? {})) {
     const invitation = invitations.find((candidate) => candidate.code === code);
     const household = known.find(({ household_id }) => household_id === householdId);
@@ -88,7 +97,7 @@ function listed(state: MockState, householdId: string, record: InvitationRecord)
 }
 
 export function invitationHandlers(db: MockDb) {
-  const invitationsPath = "/households/{household_id}/invitations";
+  const invitationsPath = "/realms/{realm_id}/households/{household_id}/invitations";
   return [
     http.post(invitationsPath, ({ params, request, response }) => {
       const state = db.read();

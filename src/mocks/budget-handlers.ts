@@ -18,7 +18,7 @@ import {
   type Plan,
   type PlanChange,
 } from "./budgets";
-import type { MockDb, MockState } from "./db";
+import { findHousehold, type MockDb, type MockState } from "./db";
 import { badRequest, http, withExactAmounts } from "./http";
 import { currencyPlaces, fromUnits } from "./statement-files";
 
@@ -72,9 +72,7 @@ const isMonth = (text: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(text);
 
 /** The Household, when the caller is a member of it. */
 function householdOf(state: MockState, householdId: string): Household | undefined {
-  return state.registered
-    ? state.households.find(({ household_id }) => household_id === householdId)
-    : undefined;
+  return findHousehold(state, householdId);
 }
 
 const categoryOf = (state: MockState, householdId: string, categoryId: string) =>
@@ -146,50 +144,56 @@ const exactBody = async <T>(request: Request): Promise<T> =>
 
 export function budgetHandlers(db: MockDb) {
   return [
-    http.get("/households/{household_id}/budgets", async ({ params, query, response }) => {
-      const state = db.read();
-      const household = householdOf(state, params.household_id);
-      if (household === undefined) {
-        return response(404).json(notFound);
-      }
-      const plans = state.budgets?.[params.household_id] ?? {};
-      const name = (id: string) =>
-        categoryOf(state, params.household_id, id)?.name.toLowerCase() ?? "";
-      const sorted = Object.entries(plans)
-        .filter(([, plan]) => plan.changes.length > 0)
-        .sort(([a], [b]) => name(a).localeCompare(name(b)) || a.localeCompare(b));
-      const start = Number(query.get("cursor") ?? "0");
-      const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
-      const items = sorted
-        .slice(start, start + limit)
-        .map(([id, plan]) => budgetOut(id, plan, household.base_currency));
-      const next = start + limit < sorted.length ? String(start + limit) : undefined;
-      return response.untyped(
-        await withExactAmounts(
-          response(200).json({ items, ...(next === undefined ? {} : { next_cursor: next }) }),
-        ),
-      );
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/budgets",
+      async ({ params, query, response }) => {
+        const state = db.read();
+        const household = householdOf(state, params.household_id);
+        if (household === undefined) {
+          return response(404).json(notFound);
+        }
+        const plans = state.budgets?.[params.household_id] ?? {};
+        const name = (id: string) =>
+          categoryOf(state, params.household_id, id)?.name.toLowerCase() ?? "";
+        const sorted = Object.entries(plans)
+          .filter(([, plan]) => plan.changes.length > 0)
+          .sort(([a], [b]) => name(a).localeCompare(name(b)) || a.localeCompare(b));
+        const start = Number(query.get("cursor") ?? "0");
+        const limit = Math.min(Number(query.get("limit") ?? "50"), 200);
+        const items = sorted
+          .slice(start, start + limit)
+          .map(([id, plan]) => budgetOut(id, plan, household.base_currency));
+        const next = start + limit < sorted.length ? String(start + limit) : undefined;
+        return response.untyped(
+          await withExactAmounts(
+            response(200).json({ items, ...(next === undefined ? {} : { next_cursor: next }) }),
+          ),
+        );
+      },
+    ),
 
-    http.get("/households/{household_id}/budgets/{category_id}", async ({ params, response }) => {
-      const state = db.read();
-      const household = householdOf(state, params.household_id);
-      if (
-        household === undefined ||
-        categoryOf(state, params.household_id, params.category_id) === undefined
-      ) {
-        return response(404).json(notFound);
-      }
-      const plan = planOf(state, params.household_id, params.category_id);
-      return response.untyped(
-        await withExactAmounts(
-          response(200).json(budgetOut(params.category_id, plan, household.base_currency)),
-        ),
-      );
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/budgets/{category_id}",
+      async ({ params, response }) => {
+        const state = db.read();
+        const household = householdOf(state, params.household_id);
+        if (
+          household === undefined ||
+          categoryOf(state, params.household_id, params.category_id) === undefined
+        ) {
+          return response(404).json(notFound);
+        }
+        const plan = planOf(state, params.household_id, params.category_id);
+        return response.untyped(
+          await withExactAmounts(
+            response(200).json(budgetOut(params.category_id, plan, household.base_currency)),
+          ),
+        );
+      },
+    ),
 
     http.post(
-      "/households/{household_id}/budgets/{category_id}/changes",
+      "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/changes",
       async ({ params, request, response }) => {
         const body = await exactBody<BudgetChange>(request);
         if (!isMonth(body.from_month)) {
@@ -247,7 +251,7 @@ export function budgetHandlers(db: MockDb) {
     ),
 
     http.put(
-      "/households/{household_id}/budgets/{category_id}/overrides/{month}",
+      "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}",
       async ({ params, request, response }) => {
         if (!isMonth(params.month)) {
           return response.untyped(badRequest("The month must be written YYYY-MM."));
@@ -284,7 +288,7 @@ export function budgetHandlers(db: MockDb) {
     ),
 
     http.delete(
-      "/households/{household_id}/budgets/{category_id}/overrides/{month}",
+      "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}",
       ({ params, response }) => {
         if (!isMonth(params.month)) {
           return response.untyped(badRequest("The month must be written YYYY-MM."));
@@ -307,40 +311,46 @@ export function budgetHandlers(db: MockDb) {
       },
     ),
 
-    http.get("/households/{household_id}/budget-months/{month}", async ({ params, response }) => {
-      if (!isMonth(params.month)) {
-        return response.untyped(badRequest("The month must be written YYYY-MM."));
-      }
-      const state = db.read();
-      const household = householdOf(state, params.household_id);
-      if (household === undefined) {
-        return response(404).json(notFound);
-      }
-      return response.untyped(
-        await withExactAmounts(
-          response(200).json(
-            budgetMonth(state, params.household_id, household.base_currency, params.month),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/budget-months/{month}",
+      async ({ params, response }) => {
+        if (!isMonth(params.month)) {
+          return response.untyped(badRequest("The month must be written YYYY-MM."));
+        }
+        const state = db.read();
+        const household = householdOf(state, params.household_id);
+        if (household === undefined) {
+          return response(404).json(notFound);
+        }
+        return response.untyped(
+          await withExactAmounts(
+            response(200).json(
+              budgetMonth(state, params.household_id, household.base_currency, params.month),
+            ),
           ),
-        ),
-      );
-    }),
+        );
+      },
+    ),
 
-    http.get("/households/{household_id}/budget-years/{year}", async ({ params, response }) => {
-      if (!/^\d{4}$/.test(params.year)) {
-        return response.untyped(badRequest("The year must be written YYYY."));
-      }
-      const state = db.read();
-      const household = householdOf(state, params.household_id);
-      if (household === undefined) {
-        return response(404).json(notFound);
-      }
-      return response.untyped(
-        await withExactAmounts(
-          response(200).json(
-            budgetYear(state, params.household_id, household.base_currency, Number(params.year)),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/budget-years/{year}",
+      async ({ params, response }) => {
+        if (!/^\d{4}$/.test(params.year)) {
+          return response.untyped(badRequest("The year must be written YYYY."));
+        }
+        const state = db.read();
+        const household = householdOf(state, params.household_id);
+        if (household === undefined) {
+          return response(404).json(notFound);
+        }
+        return response.untyped(
+          await withExactAmounts(
+            response(200).json(
+              budgetYear(state, params.household_id, household.base_currency, Number(params.year)),
+            ),
           ),
-        ),
-      );
-    }),
+        );
+      },
+    ),
   ];
 }

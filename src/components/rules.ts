@@ -7,33 +7,38 @@ import type { Api } from "../api/client";
 import { useApi } from "../api/context";
 import type { components } from "../api/schema.gen";
 import { unwrap } from "../api/unwrap";
+import { useRealmId } from "../lib/realm-id";
 
 export type Rule = components["schemas"]["Rule"];
 export type RuleConditions = components["schemas"]["RuleConditions"];
 
-const path = "/households/{household_id}/rules";
+const path = "/realms/{realm_id}/households/{household_id}/rules";
 const pageSize = 200;
 
 /**
  * The key every read of the Household's Rules starts with
  * (openapi-react-query's), so invalidating it refreshes them all.
  */
-export const rulesKey = (householdId: string) =>
-  ["get", path, { params: { path: { household_id: householdId } } }] as const;
+export const rulesKey = (realmId: string, householdId: string) =>
+  ["get", path, { params: { path: { realm_id: realmId, household_id: householdId } } }] as const;
 
 /**
  * After any Rule write (create, change, enable, disable, delete): the Rules,
  * and every To review listing of the Household, whose Category suggestions
  * the Rules decide (rules-and-suggestions spec, "Suggestions in To review").
  */
-export const refreshAfterRuleWrite = (queryClient: QueryClient, householdId: string) =>
+export const refreshAfterRuleWrite = (
+  queryClient: QueryClient,
+  realmId: string,
+  householdId: string,
+) =>
   Promise.all([
-    queryClient.invalidateQueries({ queryKey: rulesKey(householdId) }),
+    queryClient.invalidateQueries({ queryKey: rulesKey(realmId, householdId) }),
     queryClient.invalidateQueries({
       queryKey: [
         "get",
-        "/households/{household_id}/accounts/{account_id}/imported-transactions",
-        { params: { path: { household_id: householdId } } },
+        "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions",
+        { params: { path: { realm_id: realmId, household_id: householdId } } },
       ],
     }),
   ]);
@@ -57,9 +62,9 @@ export const refreshAfterRuleApplication = (queryClient: QueryClient, householdI
   });
 
 /** Every one of the Household's Rules, by name, read page by page. */
-export function rulesQuery(fetchClient: Api["fetchClient"], householdId: string) {
+export function rulesQuery(fetchClient: Api["fetchClient"], realmId: string, householdId: string) {
   return queryOptions({
-    queryKey: [...rulesKey(householdId), "all-pages"],
+    queryKey: [...rulesKey(realmId, householdId), "all-pages"],
     queryFn: async () => {
       const items: Rule[] = [];
       let cursor: string | undefined;
@@ -67,7 +72,7 @@ export function rulesQuery(fetchClient: Api["fetchClient"], householdId: string)
         const page = unwrap(
           await fetchClient.GET(path, {
             params: {
-              path: { household_id: householdId },
+              path: { realm_id: realmId, household_id: householdId },
               query: { limit: pageSize, ...(cursor === undefined ? {} : { cursor }) },
             },
           }),
@@ -82,13 +87,14 @@ export function rulesQuery(fetchClient: Api["fetchClient"], householdId: string)
 
 /** The Household's Rules, read by the route's loader first. */
 export function useRules(householdId: string): Rule[] {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
-  return useSuspenseQuery(rulesQuery(fetchClient, householdId)).data;
+  return useSuspenseQuery(rulesQuery(fetchClient, realmId, householdId)).data;
 }
 
 export type RuleApplication = components["schemas"]["RuleApplication"];
 
-const applicationsPath = "/households/{household_id}/rule-applications";
+const applicationsPath = "/realms/{realm_id}/households/{household_id}/rule-applications";
 
 /**
  * Every one of the Household's Rule applications, newest first, read page by
@@ -98,12 +104,16 @@ const applicationsPath = "/households/{household_id}/rule-applications";
  * so a Household has few. Its key starts as openapi-react-query's would, so
  * `refreshAfterRuleApplication` reads it again.
  */
-export function ruleApplicationsQuery(fetchClient: Api["fetchClient"], householdId: string) {
+export function ruleApplicationsQuery(
+  fetchClient: Api["fetchClient"],
+  realmId: string,
+  householdId: string,
+) {
   return queryOptions({
     queryKey: [
       "get",
       applicationsPath,
-      { params: { path: { household_id: householdId } } },
+      { params: { path: { realm_id: realmId, household_id: householdId } } },
       "all-pages",
     ] as const,
     queryFn: async () => {
@@ -113,7 +123,7 @@ export function ruleApplicationsQuery(fetchClient: Api["fetchClient"], household
         const page = unwrap(
           await fetchClient.GET(applicationsPath, {
             params: {
-              path: { household_id: householdId },
+              path: { realm_id: realmId, household_id: householdId },
               query: { limit: pageSize, ...(cursor === undefined ? {} : { cursor }) },
             },
           }),
@@ -128,6 +138,7 @@ export function ruleApplicationsQuery(fetchClient: Api["fetchClient"], household
 
 /** The Household's Rule applications, read by the route's loader first. */
 export function useRuleApplications(householdId: string): RuleApplication[] {
+  const realmId = useRealmId();
   const { fetchClient } = useApi();
-  return useSuspenseQuery(ruleApplicationsQuery(fetchClient, householdId)).data;
+  return useSuspenseQuery(ruleApplicationsQuery(fetchClient, realmId, householdId)).data;
 }

@@ -8,7 +8,8 @@ import { expectAccessible } from "./axe";
 // balance 1,234.50 EUR) came through, with rows NL-1114-01 (Albert Heijn,
 // -23.40) and NL-1114-02 (Shell, -38.50) on 2026-11-14; and "Old export",
 // without a CSV mapping.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 const creditCard = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000102`;
 const mainConnection = "0190f5f2-7c00-7000-8000-000000000202";

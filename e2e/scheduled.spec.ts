@@ -7,8 +7,10 @@ import { comboboxListOpen, expectAccessible } from "./axe";
 // Rent (-€1,150.00 on the 1st, Housing › Rent), Salary, Phone, Gym, To
 // Savings (a Scheduled Transfer from Main on the 26th), Car insurance and
 // Freelance retainer (ended in August). "Cabin" has none.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
-const cabin = "/households/0190f5f2-7c00-7000-8000-000000000002";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
+const cabin =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000002";
 const scheduled = `${home}/scheduled`;
 
 const navigation = (page: Page) => page.getByRole("navigation", { name: "Household" });

@@ -5,13 +5,15 @@ import { useApi } from "../../api/context";
 import { formatMoney, type Decimal } from "../../lib/money";
 import { formatMonth, type Month } from "../../lib/month";
 import type { BudgetOverride } from "./plan";
+import { useRealmId } from "../../lib/realm-id";
 
 /** The Household's Base currency, which every Budget amount is in. */
 export function useBaseCurrency(householdId: string): string {
+  const realmId = useRealmId();
   const { api } = useApi();
   // The shell's loader has fetched it.
-  const { data } = api.useSuspenseQuery("get", "/households/{household_id}", {
-    params: { path: { household_id: householdId } },
+  const { data } = api.useSuspenseQuery("get", "/realms/{realm_id}/households/{household_id}", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   });
   return data.base_currency;
 }

@@ -33,6 +33,7 @@ import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { firstOfMonth, formatDate, today, type IsoDate } from "../../lib/date";
 import type { Decimal } from "../../lib/money";
 import { checkOpeningCounts } from "./opening-count";
+import { useRealmId } from "../../lib/realm-id";
 
 /** The kinds, in the contract's order: the four statement kinds, then Cash. */
 const kinds = Object.keys(kindKeys) as (keyof typeof kindKeys)[];
@@ -75,6 +76,7 @@ export function AddAccountDialog({
 }
 
 function AddAccountForm({ householdId, onAdded }: { householdId: string; onAdded: () => void }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("accounts");
   const { t: tCommon } = useTranslation();
   const { api } = useApi();
@@ -85,9 +87,13 @@ function AddAccountForm({ householdId, onAdded }: { householdId: string; onAdded
   const currencyId = useId();
   const startId = useId();
 
-  const path = { params: { path: { household_id: householdId } } };
+  const path = { params: { path: { realm_id: realmId, household_id: householdId } } };
   // The shell's loader has fetched the Household; its Base currency is the default.
-  const { data: household } = api.useSuspenseQuery("get", "/households/{household_id}", path);
+  const { data: household } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}",
+    path,
+  );
   const currencies = api.useQuery("get", "/currencies");
   const latest = today();
 
@@ -126,16 +132,16 @@ function AddAccountForm({ householdId, onAdded }: { householdId: string; onAdded
   const cash = kind === "CASH";
   const decimalPlaces =
     currencies.data?.items.find(({ code }) => code === currency)?.decimal_places ?? 2;
-  const add = api.useMutation("post", "/households/{household_id}/accounts");
+  const add = api.useMutation("post", "/realms/{realm_id}/households/{household_id}/accounts");
 
   const openAccount = async (accountId: string) => {
     onAdded();
     await queryClient.invalidateQueries({
-      queryKey: ["get", "/households/{household_id}/accounts", path],
+      queryKey: ["get", "/realms/{realm_id}/households/{household_id}/accounts", path],
     });
     await navigate({
-      to: "/households/$householdId/accounts/$accountId",
-      params: { householdId, accountId },
+      to: "/realms/$realmId/households/$householdId/accounts/$accountId",
+      params: { realmId, householdId, accountId },
     });
   };
 

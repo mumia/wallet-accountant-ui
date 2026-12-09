@@ -32,12 +32,13 @@ import {
   useSidebar,
 } from "../../components/ui/sidebar";
 import { toReviewCount } from "../../lib/account-months";
-import { saveLastHousehold } from "../../lib/last-household";
+import { saveLastLocation } from "../../lib/last-location";
 import { notificationsInterval } from "../../lib/notifications";
 import { HouseholdSwitcher } from "./household-switcher";
 import { NotAMemberError } from "./not-a-member";
 import { NotificationsBell } from "./notifications-bell";
 import { UserMenu } from "./user-menu";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The shell around every screen of a Household (spec, "Screens and routes"): a
@@ -51,22 +52,29 @@ export function HouseholdShell({
   householdId: string;
   children: ReactNode;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("shell");
   const { api } = useApi();
   // The route's loader has fetched all three.
-  const { data: household, error } = api.useSuspenseQuery("get", "/households/{household_id}", {
-    params: { path: { household_id: householdId } },
+  const { data: household, error } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
+  const { data: households } = api.useSuspenseQuery("get", "/realms/{realm_id}/households", {
+    params: { path: { realm_id: realmId } },
   });
-  const { data: households } = api.useSuspenseQuery("get", "/households");
   // A refetch (on focus, say) that gets 404 keeps the old data, so the query
   // doesn't throw: a member removed the User. The route's error screen says so.
   if (errorStatus(error) === 404) {
-    throw new NotAMemberError(householdId);
+    throw new NotAMemberError(realmId, householdId);
   }
 
   useEffect(() => {
-    saveLastHousehold(householdId);
-  }, [householdId]);
+    saveLastLocation(realmId, householdId);
+  }, [realmId, householdId]);
 
   return (
     <SidebarProvider>
@@ -83,7 +91,7 @@ export function HouseholdShell({
               <SidebarMenu>
                 <SidebarMenuItem>
                   <NavLink
-                    to="/households/$householdId"
+                    to="/realms/$realmId/households/$householdId"
                     householdId={householdId}
                     icon={<LayoutListIcon aria-hidden="true" />}
                   >
@@ -97,7 +105,7 @@ export function HouseholdShell({
               <SidebarMenu>
                 <SidebarMenuItem>
                   <NavLink
-                    to="/households/$householdId/categories"
+                    to="/realms/$realmId/households/$householdId/categories"
                     householdId={householdId}
                     icon={<FolderTreeIcon aria-hidden="true" />}
                   >
@@ -107,7 +115,7 @@ export function HouseholdShell({
                 <SidebarMenuItem>
                   {/* The Rule form's pages are under Rules too. */}
                   <NavLink
-                    to="/households/$householdId/rules"
+                    to="/realms/$realmId/households/$householdId/rules"
                     householdId={householdId}
                     icon={<ListChecksIcon aria-hidden="true" />}
                     fuzzy
@@ -117,7 +125,7 @@ export function HouseholdShell({
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <NavLink
-                    to="/households/$householdId/budgets"
+                    to="/realms/$realmId/households/$householdId/budgets"
                     householdId={householdId}
                     icon={<PiggyBankIcon aria-hidden="true" />}
                   >
@@ -127,7 +135,7 @@ export function HouseholdShell({
                 <SidebarMenuItem>
                   {/* Adding one is under Scheduled too. */}
                   <NavLink
-                    to="/households/$householdId/scheduled"
+                    to="/realms/$realmId/households/$householdId/scheduled"
                     householdId={householdId}
                     icon={<CalendarClockIcon aria-hidden="true" />}
                     fuzzy
@@ -142,7 +150,7 @@ export function HouseholdShell({
               <SidebarMenu>
                 <SidebarMenuItem>
                   <NavLink
-                    to="/households/$householdId/members"
+                    to="/realms/$realmId/households/$householdId/members"
                     householdId={householdId}
                     icon={<UsersIcon aria-hidden="true" />}
                   >
@@ -183,12 +191,12 @@ function NavLink({
   children,
 }: {
   to:
-    | "/households/$householdId"
-    | "/households/$householdId/categories"
-    | "/households/$householdId/rules"
-    | "/households/$householdId/budgets"
-    | "/households/$householdId/scheduled"
-    | "/households/$householdId/members";
+    | "/realms/$realmId/households/$householdId"
+    | "/realms/$realmId/households/$householdId/categories"
+    | "/realms/$realmId/households/$householdId/rules"
+    | "/realms/$realmId/households/$householdId/budgets"
+    | "/realms/$realmId/households/$householdId/scheduled"
+    | "/realms/$realmId/households/$householdId/members";
   householdId: string;
   icon: ReactNode;
   /** Whether the pages under `to` mark it current too. */
@@ -197,15 +205,16 @@ function NavLink({
   badge?: ReactNode;
   children: ReactNode;
 }) {
+  const realmId = useRealmId();
   const matchRoute = useMatchRoute();
   const { setOpenMobile } = useSidebar();
   return (
     <SidebarMenuButton
-      isActive={matchRoute({ to, params: { householdId }, fuzzy }) !== false}
+      isActive={matchRoute({ to, params: { realmId, householdId }, fuzzy }) !== false}
       render={
         <Link
           to={to}
-          params={{ householdId }}
+          params={{ realmId, householdId }}
           activeOptions={{ exact: true }}
           onClick={() => {
             setOpenMobile(false);
@@ -227,12 +236,13 @@ function NavLink({
  * Notifications.
  */
 function OverdueCount({ householdId }: { householdId: string }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("shell");
   const { api } = useApi();
   const { data } = api.useQuery(
     "get",
-    "/households/{household_id}/occurrences",
-    { params: { path: { household_id: householdId } } },
+    "/realms/{realm_id}/households/{household_id}/occurrences",
+    { params: { path: { realm_id: realmId, household_id: householdId } } },
     { refetchInterval: notificationsInterval },
   );
   const count = data?.items.filter(({ state }) => state === "OVERDUE").length ?? 0;
@@ -248,6 +258,7 @@ function OverdueCount({ householdId }: { householdId: string }) {
 }
 
 function AccountsGroup({ householdId }: { householdId: string }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("shell");
   const { api } = useApi();
   const labels = useAccountLabels();
@@ -255,30 +266,34 @@ function AccountsGroup({ householdId }: { householdId: string }) {
   const { setOpenMobile } = useSidebar();
   const openAddAccount = useOpenAddAccount();
   const labelId = useId();
-  const { data: accounts } = api.useSuspenseQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: accounts } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/accounts",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
 
   return (
     <SidebarGroup>
       <SidebarGroupLabel id={labelId}>{t("accounts")}</SidebarGroupLabel>
       <SidebarMenu aria-labelledby={labelId}>
         {accounts.items.map((account) => {
-          const params = { householdId, accountId: account.account_id };
+          const params = { realmId, householdId, accountId: account.account_id };
           return (
             <SidebarMenuItem key={account.account_id}>
               <SidebarMenuButton
                 size="lg"
                 isActive={
                   matchRoute({
-                    to: "/households/$householdId/accounts/$accountId",
+                    to: "/realms/$realmId/households/$householdId/accounts/$accountId",
                     params,
                     fuzzy: true,
                   }) !== false
                 }
                 render={
                   <Link
-                    to="/households/$householdId/accounts/$accountId"
+                    to="/realms/$realmId/households/$householdId/accounts/$accountId"
                     params={params}
                     onClick={() => {
                       setOpenMobile(false);

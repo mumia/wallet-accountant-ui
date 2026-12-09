@@ -17,6 +17,7 @@ import {
 } from "../../components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../../components/ui/field";
 import { Input } from "../../components/ui/input";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * Rename Account (spec, "Rename Account"): one Name field, 1–200 characters.
@@ -70,11 +71,15 @@ function RenameAccountForm({
   name: string;
   onDone: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("accounts");
   const { api } = useApi();
   const queryClient = useQueryClient();
   const nameId = useId();
-  const rename = api.useMutation("patch", "/households/{household_id}/accounts/{account_id}");
+  const rename = api.useMutation(
+    "patch",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+  );
 
   const schema = z.object({
     name: z.string().trim().min(1, t("add.nameRequired")).max(200, t("add.nameTooLong")),
@@ -88,15 +93,19 @@ function RenameAccountForm({
       queryClient.invalidateQueries({
         queryKey: [
           "get",
-          "/households/{household_id}/accounts/{account_id}",
-          { params: { path: { household_id: householdId, account_id: accountId } } },
+          "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+          {
+            params: {
+              path: { realm_id: realmId, household_id: householdId, account_id: accountId },
+            },
+          },
         ],
       }),
       queryClient.invalidateQueries({
         queryKey: [
           "get",
-          "/households/{household_id}/accounts",
-          { params: { path: { household_id: householdId } } },
+          "/realms/{realm_id}/households/{household_id}/accounts",
+          { params: { path: { realm_id: realmId, household_id: householdId } } },
         ],
       }),
     ]);
@@ -108,7 +117,9 @@ function RenameAccountForm({
         void form.handleSubmit(({ name: newName }) => {
           rename.mutate(
             {
-              params: { path: { household_id: householdId, account_id: accountId } },
+              params: {
+                path: { realm_id: realmId, household_id: householdId, account_id: accountId },
+              },
               body: { name: newName },
             },
             {

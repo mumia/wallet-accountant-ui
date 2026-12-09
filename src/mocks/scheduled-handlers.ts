@@ -5,7 +5,7 @@
 // matching.go, forecast.go). The rules are in src/mocks/scheduled.ts.
 import { parseExactJson } from "../api/exact-json";
 import type { components } from "../api/schema.gen";
-import type { MockDb, MockState } from "./db";
+import { findHousehold, type MockDb, type MockState } from "./db";
 import { badRequest, http, withExactAmounts } from "./http";
 import {
   changeScheduled,
@@ -148,9 +148,7 @@ function refused(refusal: Refusal): Response {
 
 /** The Household, when the caller is a member of it. */
 function householdOf(state: MockState, householdId: string): Household | undefined {
-  return state.registered
-    ? state.households.find(({ household_id }) => household_id === householdId)
-    : undefined;
+  return findHousehold(state, householdId);
 }
 
 /** The body as sent, with amounts as exact decimal text. */
@@ -176,7 +174,7 @@ const newScheduledId = () =>
 export function scheduledHandlers(db: MockDb) {
   return [
     http.get(
-      "/households/{household_id}/scheduled-transactions",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions",
       async ({ params, query, response }) => {
         const state = db.read();
         if (householdOf(state, params.household_id) === undefined) {
@@ -197,7 +195,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.post(
-      "/households/{household_id}/scheduled-transactions",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions",
       async ({ params, request, response }) => {
         const body = await exactBody<ScheduledTransactionCreation>(request);
         const bad = tooLong(body.name, body.party);
@@ -223,7 +221,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.get(
-      "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}",
       async ({ params, response }) => {
         const state = db.read();
         const record =
@@ -240,7 +238,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.patch(
-      "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}",
       async ({ params, request, response }) => {
         const body = await exactBody<ScheduledTransactionUpdate>(request);
         const bad = tooLong(body.name, undefined);
@@ -271,7 +269,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.delete(
-      "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}",
       ({ params, response }) => {
         const state = db.read();
         if (householdOf(state, params.household_id) === undefined) {
@@ -287,7 +285,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.post(
-      "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes",
       async ({ params, request, response }) => {
         const body = await exactBody<ScheduledTransactionChange>(request);
         const bad = tooLong(undefined, body.party);
@@ -320,7 +318,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.get(
-      "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences",
       async ({ params, query, response }) => {
         const from = query.get("from");
         const until = query.get("until");
@@ -347,7 +345,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.put(
-      "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match",
       async ({ params, request, response }) => {
         if (!isDate(params.date)) {
           return response.untyped(badRequest("The date must be written YYYY-MM-DD."));
@@ -376,7 +374,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.delete(
-      "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match",
       ({ params, response }) => {
         if (!isDate(params.date)) {
           return response.untyped(badRequest("The date must be written YYYY-MM-DD."));
@@ -402,7 +400,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.put(
-      "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip",
       async ({ params, response }) => {
         if (!isDate(params.date)) {
           return response.untyped(badRequest("The date must be written YYYY-MM-DD."));
@@ -429,7 +427,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.delete(
-      "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip",
+      "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip",
       ({ params, response }) => {
         if (!isDate(params.date)) {
           return response.untyped(badRequest("The date must be written YYYY-MM-DD."));
@@ -455,7 +453,7 @@ export function scheduledHandlers(db: MockDb) {
     ),
 
     http.post(
-      "/households/{household_id}/occurrence-matches",
+      "/realms/{realm_id}/households/{household_id}/occurrence-matches",
       async ({ params, request, response }) => {
         const body = await exactBody<OccurrenceMatchConfirmation>(request);
         if (body.items.length === 0) {
@@ -479,35 +477,41 @@ export function scheduledHandlers(db: MockDb) {
       },
     ),
 
-    http.get("/households/{household_id}/occurrences", async ({ params, query, response }) => {
-      const until = query.get("until") ?? undefined;
-      if (until !== undefined && !isDate(until)) {
-        return response.untyped(badRequest("until must be a date written YYYY-MM-DD."));
-      }
-      const state = db.read();
-      if (householdOf(state, params.household_id) === undefined) {
-        return response.untyped(notFoundResponse());
-      }
-      const items = listOccurrences(state, params.household_id, until, todayUtc());
-      if (isRefusal(items)) {
-        return response.untyped(refused(items));
-      }
-      return response.untyped(await withExactAmounts(response(200).json({ items })));
-    }),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/occurrences",
+      async ({ params, query, response }) => {
+        const until = query.get("until") ?? undefined;
+        if (until !== undefined && !isDate(until)) {
+          return response.untyped(badRequest("until must be a date written YYYY-MM-DD."));
+        }
+        const state = db.read();
+        if (householdOf(state, params.household_id) === undefined) {
+          return response.untyped(notFoundResponse());
+        }
+        const items = listOccurrences(state, params.household_id, until, todayUtc());
+        if (isRefusal(items)) {
+          return response.untyped(refused(items));
+        }
+        return response.untyped(await withExactAmounts(response(200).json({ items })));
+      },
+    ),
 
-    http.get("/households/{household_id}/forecast", async ({ params, response }) => {
-      const state = db.read();
-      const household = householdOf(state, params.household_id);
-      if (household === undefined) {
-        return response.untyped(notFoundResponse());
-      }
-      return response.untyped(
-        await withExactAmounts(
-          response(200).json(
-            forecast(state, params.household_id, household.base_currency, todayUtc()),
+    http.get(
+      "/realms/{realm_id}/households/{household_id}/forecast",
+      async ({ params, response }) => {
+        const state = db.read();
+        const household = householdOf(state, params.household_id);
+        if (household === undefined) {
+          return response.untyped(notFoundResponse());
+        }
+        return response.untyped(
+          await withExactAmounts(
+            response(200).json(
+              forecast(state, params.household_id, household.base_currency, todayUtc()),
+            ),
           ),
-        ),
-      );
-    }),
+        );
+      },
+    ),
   ];
 }

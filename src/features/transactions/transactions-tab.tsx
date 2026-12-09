@@ -18,6 +18,7 @@ import {
   type AccountTransaction,
 } from "./transactions-query";
 import { isReversalPair, TransactionsTable } from "./transactions-table";
+import { useRealmId } from "../../lib/realm-id";
 
 interface TransactionsTabProps {
   householdId: string;
@@ -45,25 +46,32 @@ export function TransactionsTab({
   inTransit,
   highlighted,
 }: TransactionsTabProps) {
+  const realmId = useRealmId();
   const { t } = useTranslation("transactions");
   const hintId = useId();
   const { api } = useApi();
   const navigate = useNavigate();
-  const path = { params: { path: { household_id: householdId, account_id: accountId } } };
+  const path = {
+    params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+  };
   // The Account area's loader has fetched it already.
   const { data: account } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
     path,
   );
-  const categories = api.useQuery("get", "/households/{household_id}/categories", {
-    params: { path: { household_id: householdId } },
-  });
+  const categories = api.useQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/categories",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
   // The route's loader has fetched them already.
   const { data: accountMonths } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}/months",
-    { params: { path: { household_id: householdId, account_id: accountId } } },
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months",
+    { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
   );
   const month = bookingMonth ?? defaultBookingMonth(account);
   const months = useMemo(() => transactionMonths(accountMonths.items), [accountMonths]);
@@ -71,14 +79,14 @@ export function TransactionsTab({
 
   const show = (search: { booking_month: MonthChoice; uncategorised?: true; in_transit?: true }) =>
     navigate({
-      to: "/households/$householdId/accounts/$accountId/transactions",
-      params: { householdId, accountId },
+      to: "/realms/$realmId/households/$householdId/accounts/$accountId/transactions",
+      params: { realmId, householdId, accountId },
       search,
     });
   const toReview = () =>
     navigate({
-      to: "/households/$householdId/accounts/$accountId/to-review",
-      params: { householdId, accountId },
+      to: "/realms/$realmId/households/$householdId/accounts/$accountId/to-review",
+      params: { realmId, householdId, accountId },
       search: { booking_month: month },
     });
 

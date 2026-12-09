@@ -4,8 +4,10 @@ import { expectAccessible } from "./axe";
 
 // The default mock scenario (src/mocks/db.ts): "Home" with Main (a balance) and
 // Credit card (awaiting its first Statement import), and "Cabin" with no Accounts.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
-const cabin = "/households/0190f5f2-7c00-7000-8000-000000000002";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
+const cabin =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000002";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 
 const navigation = (page: Page) => page.getByRole("navigation", { name: "Household" });
@@ -83,6 +85,54 @@ test("switching Households changes the URL, and back and forward work", async ({
   await expect(page).toHaveURL(cabin);
 });
 
+test("a User who isn't an Operator lands, switches and creates Households as anyone", async ({
+  page,
+}) => {
+  await page.goto("/?mock-scenario=member-only");
+  await expect(page).toHaveURL(home);
+  await expect(page.getByRole("row").filter({ hasText: "Main" })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Household/ }).click();
+  await page.getByRole("menuitem", { name: "Create Household…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create Household" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Allotment");
+  await dialog.getByRole("combobox", { name: "Base currency" }).fill("GBP");
+  await page.getByRole("option", { name: "GBP — British Pound" }).click();
+  await dialog.getByRole("button", { name: "Create Household" }).click();
+  await expect(page.getByRole("button", { name: /^Household/ })).toContainText("Allotment");
+
+  await switchHousehold(page, "Cabin");
+  await expect(page).toHaveURL(cabin);
+});
+
+test("the Household switcher lists and creates only the current Realm's Households", async ({
+  page,
+}) => {
+  const flat =
+    "/realms/0190f5f2-7c00-7000-8000-000000000a02/households/0190f5f2-7c00-7000-8000-000000000004";
+  await page.goto(`${flat}?mock-scenario=multi-realm`);
+
+  await page.getByRole("button", { name: /^Household/ }).click();
+  await expect(page.getByRole("menuitemradio")).toHaveText(["Flat"]);
+  await page.getByRole("menuitem", { name: "Create Household…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create Household" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Boat");
+  await dialog.getByRole("combobox", { name: "Base currency" }).fill("EUR");
+  await page.getByRole("option", { name: "EUR — Euro" }).click();
+  await dialog.getByRole("button", { name: "Create Household" }).click();
+
+  await expect(page).toHaveURL(
+    /\/realms\/0190f5f2-7c00-7000-8000-000000000a02\/households\/[0-9a-f-]{36}$/,
+  );
+  await page.getByRole("button", { name: /^Household/ }).click();
+  await expect(page.getByRole("menuitemradio")).toHaveText(["Flat", "Boat"]);
+  await page.keyboard.press("Escape");
+
+  await page.goto(home);
+  await page.getByRole("button", { name: /^Household/ }).click();
+  await expect(page.getByRole("menuitemradio")).toHaveText(["Home", "Cabin"]);
+});
+
 test("Create Household from the switcher opens the new Household", async ({ page }) => {
   await page.goto(home);
   await page.getByRole("button", { name: /^Household/ }).click();
@@ -97,7 +147,7 @@ test("Create Household from the switcher opens the new Household", async ({ page
   await dialog.getByRole("button", { name: "Create Household" }).click();
 
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/\/households\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/realms\/[0-9a-f-]{36}\/households\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("button", { name: /^Household/ })).toContainText("Allotment");
   await expect(page.getByText("Add your first Account.")).toBeVisible();
 });

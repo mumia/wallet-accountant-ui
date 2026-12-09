@@ -21,6 +21,7 @@ import {
 import { dateAndTime } from "./invitation-dates";
 import { InviteDialog } from "./invite-dialog";
 import { RevokeInvitationDialog } from "./revoke-invitation-dialog";
+import { useRealmId } from "../../lib/realm-id";
 
 type Invitation = components["schemas"]["Invitation"];
 
@@ -31,14 +32,23 @@ type Invitation = components["schemas"]["Invitation"];
  * served and kept fresh by refetching.
  */
 export function OpenInvitations({ householdId }: { householdId: string }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("members");
   const { api } = useApi();
-  const params = { path: { household_id: householdId } };
+  const params = { path: { realm_id: realmId, household_id: householdId } };
   // The Household route has read it already.
-  const { data: household } = api.useSuspenseQuery("get", "/households/{household_id}", {
-    params,
-  });
-  const invitations = api.useQuery("get", "/households/{household_id}/invitations", { params });
+  const { data: household } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}",
+    {
+      params,
+    },
+  );
+  const invitations = api.useQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/invitations",
+    { params },
+  );
   const me = useMe();
   const [inviting, setInviting] = useState(false);
   const [revoking, setRevoking] = useState<Invitation>();

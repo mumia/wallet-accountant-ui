@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { parseExactJson } from "../api/exact-json";
 import type { components } from "../api/schema.gen";
+import { seededRealm } from "./db";
 
 const api = "http://localhost/api";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
@@ -26,7 +27,7 @@ async function call(method: string, path: string, body?: string) {
 async function addWallet() {
   const { body } = await call(
     "POST",
-    `/households/${home}/accounts`,
+    `/realms/${seededRealm.id}/households/${home}/accounts`,
     `{"name":"Wallet","kind":"CASH","currency":"EUR","start_date":"2026-10-05","opening_count":{"amount":40.00,"currency":"EUR"},"opening_count_confirmation":{"amount":40.00,"currency":"EUR"}}`,
   );
   return (body as Account).account_id;
@@ -35,14 +36,14 @@ async function addWallet() {
 const record = (accountId: string, date: string, amount: string) =>
   call(
     "POST",
-    `/households/${home}/accounts/${accountId}/transactions`,
+    `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}/transactions`,
     `{"date":"${date}","amount":{"amount":${amount},"currency":"EUR"},"description":"Coffee","category_id":"${groceries}"}`,
   );
 
 let groceries = "";
 
 const monthPath = (accountId: string, month: string) =>
-  `/households/${home}/accounts/${accountId}/months/${month}`;
+  `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}/months/${month}`;
 
 const close = (accountId: string, month: string, count: string, countedOn?: string) =>
   call(
@@ -56,7 +57,7 @@ const close = (accountId: string, month: string, count: string, countedOn?: stri
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-22T10:00:00Z"));
-  const { body } = await call("GET", `/households/${home}/categories`);
+  const { body } = await call("GET", `/realms/${seededRealm.id}/households/${home}/categories`);
   const find = (nodes: components["schemas"]["CategoryTree"]["items"]): string | undefined => {
     for (const node of nodes) {
       const found = node.name === "Groceries" ? node.category_id : find(node.children ?? []);
@@ -174,7 +175,9 @@ describe("POST …/months/{month}/reopen for a cash Account", () => {
     const wallet = await addWallet();
     expect((await close(wallet, "2026-10", "40", "2026-11-01")).status).toBe(200);
     await record(wallet, "2026-11-10", "-5");
-    const months = (await call("GET", `/households/${home}/accounts/${wallet}/months`)).body as {
+    const months = (
+      await call("GET", `/realms/${seededRealm.id}/households/${home}/accounts/${wallet}/months`)
+    ).body as {
       items: AccountMonth[];
     };
     expect(months.items.find(({ booking_month }) => booking_month === "2026-10")).toMatchObject({

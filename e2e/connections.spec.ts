@@ -6,7 +6,8 @@ import { expectAccessible } from "./axe";
 // mapping for `Date;Description;Amount;Id` with a header row, and Statement
 // imports) and "Old export" (no mapping). The mock's Connections follow the
 // backend's rules (src/mocks/connection-handlers.ts).
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const main = `${home}/accounts/0190f5f2-7c00-7000-8000-000000000101`;
 const ingExport = "0190f5f2-7c00-7000-8000-000000000202";
 const oldExport = "0190f5f2-7c00-7000-8000-000000000203";

@@ -7,6 +7,8 @@ import { todayUtc, type ScheduledRecord } from "./scheduled";
 import { withHomeScheduled } from "./scheduled-fixtures";
 
 type Household = components["schemas"]["Household"];
+type Admission = components["schemas"]["Admission"];
+type Realm = components["schemas"]["Realm"];
 type Account = components["schemas"]["Account"];
 type Connection = components["schemas"]["Connection"];
 type Category = components["schemas"]["Category"];
@@ -59,12 +61,35 @@ export const mockUserId = "0190f5f2-7c00-7000-8000-0000000000aa";
  */
 export type MemberRecord = Member;
 
+/**
+ * A Realm the mock User is admitted to, as the mock keeps it (realms spec,
+ * "Testing Decisions: Mocks"). The data under its Households stays in
+ * `MockState`'s maps, keyed by IDs, which are unique across Realms.
+ */
+export interface RealmRecord {
+  id: string;
+  name: string;
+  /** Whether the mock User is an Operator of the Realm. */
+  isOperator: boolean;
+  /** The other Users admitted to the Realm, oldest first; the mock User's own is implied. */
+  admissions?: Admission[];
+  /** The Realm's Invitations, in the order issued, open or not. */
+  realmInvitations?: InvitationRecord[];
+  /** The Realm's Notifications, newest first; `read` is the mock User's. */
+  realmNotifications?: Notification[];
+  /** The mock User's Households in the Realm, in the order they joined or created them. */
+  households: Household[];
+}
+
 export interface MockState {
-  registered: boolean;
+  /**
+   * The Realms the mock User is admitted to, in Admission order. With none
+   * they are Unregistered: `registration-required`.
+   */
+  realms: RealmRecord[];
   /** The User's Display name, once they have one (`POST /registrations` gives it). */
   displayName?: string;
-  households: Household[];
-  /** The `householdInvitationCodes` already redeemed: each works once. */
+  /** The fixed codes (`fixedInvitationCodes`) already redeemed: each works once. */
   redeemedCodes?: string[];
   /** Each Household's Accounts, by Household ID, in the order they were added. */
   accounts: Record<string, Account[]>;
@@ -142,8 +167,17 @@ export interface MockState {
   oldRows?: boolean;
 }
 
-/** The one Invitation code the mock API accepts. */
-export const validInvitationCode = "WELCOME-2026";
+/** The Realm of every seeded scenario, which holds Home, Cabin and Beach house. */
+export const seededRealm = { id: "0190f5f2-7c00-7000-8000-000000000a01", name: "The Examples" };
+
+/** A second Realm, with "Flat": `multi-realm` is admitted to it, and `REALM-2026` admits to it. */
+export const neighbourRealm = {
+  id: "0190f5f2-7c00-7000-8000-000000000a02",
+  name: "The Neighbours",
+};
+
+/** The Realm `BOOTSTRAP-2026` founds, unnamed until then. */
+export const bootstrapRealmId = "0190f5f2-7c00-7000-8000-000000000a03";
 
 export const seededHousehold: Household = {
   household_id: "0190f5f2-7c00-7000-8000-000000000001",
@@ -158,15 +192,113 @@ export const invitingHousehold: Household = {
   base_currency: "EUR",
 };
 
+/** The Household in `neighbourRealm`. */
+export const neighbourHousehold: Household = {
+  household_id: "0190f5f2-7c00-7000-8000-000000000004",
+  name: "Flat",
+  base_currency: "EUR",
+};
+
+/** What a fixed Invitation code redeems: its kind, its Realm and, for a Household's, the Household. */
+export type FixedInvitation =
+  | { kind: "BOOTSTRAP" | "RECOVERY" | "REALM"; realmId: string }
+  | { kind: "HOUSEHOLD"; realmId: string; household: Household };
+
 /**
- * Invitations to a Household, by code: one to "Beach house", which the mock
- * User can join (once), and one to "Home", which they already belong to in the
- * `household` scenario (409, the code stays unused). Any other code is invalid.
+ * The fixed Invitation codes, one of each kind (realms spec, "Testing
+ * Decisions: Mocks"), and two more to a Household: "Beach house", which the
+ * mock User can join, and "Home", which they already belong to in the
+ * `household` scenario (409, the code stays unused). Each works once. Any
+ * other code is invalid, unless a member or an Operator issued it.
  */
-export const householdInvitationCodes = {
-  "JOIN-BEACH-2026": invitingHousehold,
-  "JOIN-HOME-2026": seededHousehold,
-} satisfies Record<string, Household>;
+export const fixedInvitationCodes = {
+  "BOOTSTRAP-2026": { kind: "BOOTSTRAP", realmId: bootstrapRealmId },
+  "RECOVERY-2026": { kind: "RECOVERY", realmId: seededRealm.id },
+  "REALM-2026": { kind: "REALM", realmId: neighbourRealm.id },
+  "WELCOME-2026": { kind: "HOUSEHOLD", realmId: seededRealm.id, household: invitingHousehold },
+  "JOIN-BEACH-2026": { kind: "HOUSEHOLD", realmId: seededRealm.id, household: invitingHousehold },
+  "JOIN-HOME-2026": { kind: "HOUSEHOLD", realmId: seededRealm.id, household: seededHousehold },
+} satisfies Record<string, FixedInvitation>;
+
+/** The Realm each known Household belongs to, for the Invitations members issue to it. */
+export function knownRealmOf(state: MockState, householdId: string): string | undefined {
+  const mine = state.realms.find(({ households }) =>
+    households.some(({ household_id }) => household_id === householdId),
+  );
+  if (mine !== undefined) {
+    return mine.id;
+  }
+  return householdId === neighbourHousehold.household_id
+    ? neighbourRealm.id
+    : [seededHousehold, secondHousehold, invitingHousehold].some(
+          ({ household_id }) => household_id === householdId,
+        )
+      ? seededRealm.id
+      : undefined;
+}
+
+/** The name a Realm has, whether or not the mock User is admitted to it. */
+export function knownRealmName(state: MockState, realmId: string): string {
+  return (
+    state.realms.find(({ id }) => id === realmId)?.name ??
+    [seededRealm, neighbourRealm].find(({ id }) => id === realmId)?.name ??
+    ""
+  );
+}
+
+/** Whether the mock User is admitted to any Realm: if not, they are Unregistered. */
+export const isRegistered = (state: MockState): boolean => state.realms.length > 0;
+
+/** A Realm the mock User is admitted to. */
+export function realmOf(state: MockState, realmId: string): RealmRecord | undefined {
+  return state.realms.find(({ id }) => id === realmId);
+}
+
+/** A Realm as the API gives it to the mock User. */
+export const realmOut = ({ id, name, isOperator }: RealmRecord): Realm => ({
+  id,
+  name,
+  is_operator: isOperator,
+});
+
+/** Every Household of the mock User, in every Realm. */
+export const allHouseholds = (state: MockState): Household[] =>
+  state.realms.flatMap(({ households }) => households);
+
+/** A Household of the mock User, in whichever Realm. */
+export function findHousehold(state: MockState, householdId: string): Household | undefined {
+  return allHouseholds(state).find(({ household_id }) => household_id === householdId);
+}
+
+/** Whether the mock User is a member of `householdId`. */
+export const isHouseholdMember = (state: MockState, householdId: string): boolean =>
+  findHousehold(state, householdId) !== undefined;
+
+/** `state` with `realmId`'s record changed by `change`. */
+export function withRealm(
+  state: MockState,
+  realmId: string,
+  change: (realm: RealmRecord) => RealmRecord,
+): MockState {
+  return {
+    ...state,
+    realms: state.realms.map((realm) => (realm.id === realmId ? change(realm) : realm)),
+  };
+}
+
+/** `state` with the mock User no longer a member of `householdId`, in whichever Realm. */
+export function withoutHousehold(state: MockState, householdId: string): MockState {
+  return {
+    ...state,
+    realms: state.realms.map((realm) => ({
+      ...realm,
+      households: realm.households.filter(({ household_id }) => household_id !== householdId),
+    })),
+  };
+}
+
+/** The mock User's first Household, in their first Realm that has one. */
+export const firstHousehold = (state: MockState): Household | undefined => allHouseholds(state)[0];
 
 /** The member who issued the Beach house codes, and its only member. */
 const beachHouseMember: MemberRecord = {
@@ -177,7 +309,7 @@ const beachHouseMember: MemberRecord = {
 
 /**
  * A Household's members before anyone joins or leaves: the mock User, who
- * created Home and Cabin, or Rui for Beach house. Anything else has none.
+ * created Home, Cabin and Flat, or Rui for Beach house. Anything else has none.
  */
 export function seededMembers(householdId: string): MemberRecord[] {
   switch (householdId) {
@@ -187,6 +319,8 @@ export function seededMembers(householdId: string): MemberRecord[] {
       return [{ user_id: mockUserId, joined_at: "2026-06-12T19:45:00Z" }];
     case "0190f5f2-7c00-7000-8000-000000000003":
       return [beachHouseMember];
+    case "0190f5f2-7c00-7000-8000-000000000004":
+      return [{ user_id: mockUserId, joined_at: "2026-07-01T10:00:00Z" }];
     default:
       return [];
   }
@@ -203,7 +337,7 @@ export function householdMembers(state: MockState, householdId: string): MemberR
  * (`?mock-member=`, `src/mocks/browser.ts`).
  */
 export function withMember(state: MockState, displayName: string): MockState {
-  const household = state.households[0];
+  const household = firstHousehold(state);
   if (household === undefined) {
     return state;
   }
@@ -264,7 +398,7 @@ export function isOpen(invitation: InvitationRecord, now: Date = new Date()): bo
  * (`?mock-invitation=`, `src/mocks/browser.ts`). An unknown name adds none.
  */
 export function withInvitation(state: MockState, issuer: string): MockState {
-  const household = state.households[0];
+  const household = firstHousehold(state);
   if (household === undefined) {
     return state;
   }
@@ -1079,26 +1213,45 @@ export const homeNotifications: Notification[] = [
   },
 ];
 
+/** `seededRealm` as the mock User's, an Operator of it, with `households`. Rui is admitted too. */
+function seededRealmRecord(households: Household[]): RealmRecord {
+  return {
+    ...seededRealm,
+    isOperator: true,
+    admissions: [
+      {
+        user_id: beachHouseMember.user_id,
+        display_name: "Rui",
+        admitted_at: "2026-05-02T16:00:00Z",
+        is_operator: false,
+      },
+    ],
+    households,
+  };
+}
+
 /**
- * Where a session starts: `new-user` has signed in but not redeemed an
- * Invitation, `registered` has no Household yet, `household` (the default) has
- * "Home" with two Accounts and "Cabin" with none (its Scheduled transactions
- * dated relative to `today`), and `unnamed` is `household`
- * for a User who registered before display names (v0.4.0) and has none.
+ * Where a session starts. Each has the mock User an Operator of one Realm,
+ * "The Examples", unless it says otherwise: `new-user` has signed in but not
+ * redeemed an Invitation, `registered` has no Household yet, `household` (the
+ * default) has "Home" with two Accounts and "Cabin" with none (its Scheduled
+ * transactions dated relative to `today`), and `unnamed` is `household` for a
+ * User who registered before display names (v0.4.0) and has none.
+ * `multi-realm` is `household` and admitted to "The Neighbours" too, not as an
+ * Operator, with its Household "Flat"; `member-only` is `household`, not an
+ * Operator.
  */
 const seededScenarios = {
   "new-user": () => ({
-    registered: false,
-    households: [],
+    realms: [],
     accounts: {},
     connections: {},
     categories: {},
     transactions: {},
   }),
   registered: () => ({
-    registered: true,
+    realms: [seededRealmRecord([])],
     displayName: mockDisplayName,
-    households: [],
     accounts: {},
     connections: {},
     categories: {},
@@ -1109,9 +1262,8 @@ const seededScenarios = {
     const main = mainTransactions(home);
     const savings = savingsData(home);
     const state: MockState = {
-      registered: true,
+      realms: [seededRealmRecord([seededHousehold, secondHousehold])],
       displayName: mockDisplayName,
-      households: [seededHousehold, secondHousehold],
       accounts: { [seededHousehold.household_id]: seededAccounts },
       connections: {
         [seededConnection.account_id]: [seededConnection],
@@ -1148,6 +1300,21 @@ export const scenarios = {
     const state: MockState = seededScenarios.household(today);
     delete state.displayName;
     return state;
+  },
+  "multi-realm": (today: string = todayUtc()) => {
+    const state: MockState = seededScenarios.household(today);
+    return {
+      ...state,
+      realms: [
+        ...state.realms,
+        { ...neighbourRealm, isOperator: false, households: [neighbourHousehold] },
+      ],
+      categories: { ...state.categories, [neighbourHousehold.household_id]: internalCategories() },
+    };
+  },
+  "member-only": (today: string = todayUtc()) => {
+    const state: MockState = seededScenarios.household(today);
+    return withRealm(state, seededRealm.id, (realm) => ({ ...realm, isOperator: false }));
   },
 } satisfies Record<string, (today?: string) => MockState>;
 

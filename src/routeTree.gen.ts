@@ -13,31 +13,33 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
-import { Route as HouseholdsHouseholdIdRouteRouteImport } from './routes/households/$householdId/route'
-import { Route as HouseholdsNewRouteImport } from './routes/households/new'
-import { Route as HouseholdsHouseholdIdIndexRouteImport } from './routes/households/$householdId/index'
-import { Route as HouseholdsHouseholdIdBudgetsRouteImport } from './routes/households/$householdId/budgets'
-import { Route as HouseholdsHouseholdIdCategoriesRouteImport } from './routes/households/$householdId/categories'
-import { Route as HouseholdsHouseholdIdMembersRouteImport } from './routes/households/$householdId/members'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdRouteRouteImport } from './routes/households/$householdId/accounts/$accountId/route'
-import { Route as HouseholdsHouseholdIdRulesIndexRouteImport } from './routes/households/$householdId/rules/index'
-import { Route as HouseholdsHouseholdIdRulesRuleIdRouteImport } from './routes/households/$householdId/rules/$ruleId'
-import { Route as HouseholdsHouseholdIdRulesNewRouteImport } from './routes/households/$householdId/rules/new'
-import { Route as HouseholdsHouseholdIdScheduledIndexRouteImport } from './routes/households/$householdId/scheduled/index'
-import { Route as HouseholdsHouseholdIdScheduledScheduledTransactionIdRouteImport } from './routes/households/$householdId/scheduled/$scheduledTransactionId'
-import { Route as HouseholdsHouseholdIdScheduledNewRouteImport } from './routes/households/$householdId/scheduled/new'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdIndexRouteImport } from './routes/households/$householdId/accounts/$accountId/index'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdToReviewRouteImport } from './routes/households/$householdId/accounts/$accountId/to-review'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdTransactionsRouteImport } from './routes/households/$householdId/accounts/$accountId/transactions'
-import { Route as HouseholdsHouseholdIdRulesApplicationsIndexRouteImport } from './routes/households/$householdId/rules/applications/index'
-import { Route as HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRouteImport } from './routes/households/$householdId/rules/applications/$ruleApplicationId'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRouteImport } from './routes/households/$householdId/accounts/$accountId/connections/index'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRouteImport } from './routes/households/$householdId/accounts/$accountId/connections/$connectionId'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRouteImport } from './routes/households/$householdId/accounts/$accountId/connections/new'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRouteImport } from './routes/households/$householdId/accounts/$accountId/months/index'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRouteImport } from './routes/households/$householdId/accounts/$accountId/months/$bookingMonth'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRouteImport } from './routes/households/$householdId/accounts/$accountId/statement-imports/index'
-import { Route as HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRouteImport } from './routes/households/$householdId/accounts/$accountId/statement-imports/new'
+import { Route as RealmsRealmIdRouteRouteImport } from './routes/realms/$realmId/route'
+import { Route as RealmsRealmIdIndexRouteImport } from './routes/realms/$realmId/index'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdRouteRouteImport } from './routes/realms/$realmId/households/$householdId/route'
+import { Route as RealmsRealmIdHouseholdsNewRouteImport } from './routes/realms/$realmId/households/new'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdIndexRouteImport } from './routes/realms/$realmId/households/$householdId/index'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdBudgetsRouteImport } from './routes/realms/$realmId/households/$householdId/budgets'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdCategoriesRouteImport } from './routes/realms/$realmId/households/$householdId/categories'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdMembersRouteImport } from './routes/realms/$realmId/households/$householdId/members'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/route'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdRulesIndexRouteImport } from './routes/realms/$realmId/households/$householdId/rules/index'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRouteImport } from './routes/realms/$realmId/households/$householdId/rules/$ruleId'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdRulesNewRouteImport } from './routes/realms/$realmId/households/$householdId/rules/new'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRouteImport } from './routes/realms/$realmId/households/$householdId/scheduled/index'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRouteImport } from './routes/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdScheduledNewRouteImport } from './routes/realms/$realmId/households/$householdId/scheduled/new'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/index'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/to-review'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/transactions'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRouteImport } from './routes/realms/$realmId/households/$householdId/rules/applications/index'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRouteImport } from './routes/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/connections/index'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/connections/new'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/months/index'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/index'
+import { Route as RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRouteImport } from './routes/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -59,251 +61,295 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HouseholdsHouseholdIdRouteRoute =
-  HouseholdsHouseholdIdRouteRouteImport.update({
-    id: '/households/$householdId',
-    path: '/households/$householdId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const HouseholdsNewRoute = HouseholdsNewRouteImport.update({
-  id: '/households/new',
-  path: '/households/new',
+const RealmsRealmIdRouteRoute = RealmsRealmIdRouteRouteImport.update({
+  id: '/realms/$realmId',
+  path: '/realms/$realmId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HouseholdsHouseholdIdIndexRoute =
-  HouseholdsHouseholdIdIndexRouteImport.update({
+const RealmsRealmIdIndexRoute = RealmsRealmIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => RealmsRealmIdRouteRoute,
+} as any)
+const RealmsRealmIdHouseholdsHouseholdIdRouteRoute =
+  RealmsRealmIdHouseholdsHouseholdIdRouteRouteImport.update({
+    id: '/households/$householdId',
+    path: '/households/$householdId',
+    getParentRoute: () => RealmsRealmIdRouteRoute,
+  } as any)
+const RealmsRealmIdHouseholdsNewRoute =
+  RealmsRealmIdHouseholdsNewRouteImport.update({
+    id: '/households/new',
+    path: '/households/new',
+    getParentRoute: () => RealmsRealmIdRouteRoute,
+  } as any)
+const RealmsRealmIdHouseholdsHouseholdIdIndexRoute =
+  RealmsRealmIdHouseholdsHouseholdIdIndexRouteImport.update({
     id: '/',
     path: '/',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdBudgetsRoute =
-  HouseholdsHouseholdIdBudgetsRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute =
+  RealmsRealmIdHouseholdsHouseholdIdBudgetsRouteImport.update({
     id: '/budgets',
     path: '/budgets',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdCategoriesRoute =
-  HouseholdsHouseholdIdCategoriesRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute =
+  RealmsRealmIdHouseholdsHouseholdIdCategoriesRouteImport.update({
     id: '/categories',
     path: '/categories',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdMembersRoute =
-  HouseholdsHouseholdIdMembersRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdMembersRoute =
+  RealmsRealmIdHouseholdsHouseholdIdMembersRouteImport.update({
     id: '/members',
     path: '/members',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdAccountsAccountIdRouteRoute =
-  HouseholdsHouseholdIdAccountsAccountIdRouteRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteImport.update({
     id: '/accounts/$accountId',
     path: '/accounts/$accountId',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdRulesIndexRoute =
-  HouseholdsHouseholdIdRulesIndexRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdRulesIndexRoute =
+  RealmsRealmIdHouseholdsHouseholdIdRulesIndexRouteImport.update({
     id: '/rules/',
     path: '/rules/',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdRulesRuleIdRoute =
-  HouseholdsHouseholdIdRulesRuleIdRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRoute =
+  RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRouteImport.update({
     id: '/rules/$ruleId',
     path: '/rules/$ruleId',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdRulesNewRoute =
-  HouseholdsHouseholdIdRulesNewRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdRulesNewRoute =
+  RealmsRealmIdHouseholdsHouseholdIdRulesNewRouteImport.update({
     id: '/rules/new',
     path: '/rules/new',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdScheduledIndexRoute =
-  HouseholdsHouseholdIdScheduledIndexRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRoute =
+  RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRouteImport.update({
     id: '/scheduled/',
     path: '/scheduled/',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdScheduledScheduledTransactionIdRoute =
-  HouseholdsHouseholdIdScheduledScheduledTransactionIdRouteImport.update({
-    id: '/scheduled/$scheduledTransactionId',
-    path: '/scheduled/$scheduledTransactionId',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
-  } as any)
-const HouseholdsHouseholdIdScheduledNewRoute =
-  HouseholdsHouseholdIdScheduledNewRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRoute =
+  RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRouteImport.update(
+    {
+      id: '/scheduled/$scheduledTransactionId',
+      path: '/scheduled/$scheduledTransactionId',
+      getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
+    } as any,
+  )
+const RealmsRealmIdHouseholdsHouseholdIdScheduledNewRoute =
+  RealmsRealmIdHouseholdsHouseholdIdScheduledNewRouteImport.update({
     id: '/scheduled/new',
     path: '/scheduled/new',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdAccountsAccountIdIndexRoute =
-  HouseholdsHouseholdIdAccountsAccountIdIndexRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRouteImport.update({
     id: '/',
     path: '/',
-    getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+    getParentRoute: () =>
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdAccountsAccountIdToReviewRoute =
-  HouseholdsHouseholdIdAccountsAccountIdToReviewRouteImport.update({
-    id: '/to-review',
-    path: '/to-review',
-    getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
-  } as any)
-const HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute =
-  HouseholdsHouseholdIdAccountsAccountIdTransactionsRouteImport.update({
-    id: '/transactions',
-    path: '/transactions',
-    getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
-  } as any)
-const HouseholdsHouseholdIdRulesApplicationsIndexRoute =
-  HouseholdsHouseholdIdRulesApplicationsIndexRouteImport.update({
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRouteImport.update(
+    {
+      id: '/to-review',
+      path: '/to-review',
+      getParentRoute: () =>
+        RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+    } as any,
+  )
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRouteImport.update(
+    {
+      id: '/transactions',
+      path: '/transactions',
+      getParentRoute: () =>
+        RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+    } as any,
+  )
+const RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRoute =
+  RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRouteImport.update({
     id: '/rules/applications/',
     path: '/rules/applications/',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
+    getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
   } as any)
-const HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute =
-  HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRouteImport.update({
-    id: '/rules/applications/$ruleApplicationId',
-    path: '/rules/applications/$ruleApplicationId',
-    getParentRoute: () => HouseholdsHouseholdIdRouteRoute,
-  } as any)
-const HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute =
-  HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRouteImport.update({
-    id: '/connections/',
-    path: '/connections/',
-    getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
-  } as any)
-const HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute =
-  HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRouteImport.update(
+const RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute =
+  RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRouteImport.update(
+    {
+      id: '/rules/applications/$ruleApplicationId',
+      path: '/rules/applications/$ruleApplicationId',
+      getParentRoute: () => RealmsRealmIdHouseholdsHouseholdIdRouteRoute,
+    } as any,
+  )
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRouteImport.update(
+    {
+      id: '/connections/',
+      path: '/connections/',
+      getParentRoute: () =>
+        RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+    } as any,
+  )
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRouteImport.update(
     {
       id: '/connections/$connectionId',
       path: '/connections/$connectionId',
-      getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+      getParentRoute: () =>
+        RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
     } as any,
   )
-const HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute =
-  HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRouteImport.update({
-    id: '/connections/new',
-    path: '/connections/new',
-    getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
-  } as any)
-const HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute =
-  HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRouteImport.update({
-    id: '/months/',
-    path: '/months/',
-    getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
-  } as any)
-const HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute =
-  HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRouteImport.update({
-    id: '/months/$bookingMonth',
-    path: '/months/$bookingMonth',
-    getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
-  } as any)
-const HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute =
-  HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRouteImport.update(
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRouteImport.update(
+    {
+      id: '/connections/new',
+      path: '/connections/new',
+      getParentRoute: () =>
+        RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+    } as any,
+  )
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRouteImport.update(
+    {
+      id: '/months/',
+      path: '/months/',
+      getParentRoute: () =>
+        RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+    } as any,
+  )
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRouteImport.update(
+    {
+      id: '/months/$bookingMonth',
+      path: '/months/$bookingMonth',
+      getParentRoute: () =>
+        RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+    } as any,
+  )
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRouteImport.update(
     {
       id: '/statement-imports/',
       path: '/statement-imports/',
-      getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+      getParentRoute: () =>
+        RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
     } as any,
   )
-const HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute =
-  HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRouteImport.update({
-    id: '/statement-imports/new',
-    path: '/statement-imports/new',
-    getParentRoute: () => HouseholdsHouseholdIdAccountsAccountIdRouteRoute,
-  } as any)
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRouteImport.update(
+    {
+      id: '/statement-imports/new',
+      path: '/statement-imports/new',
+      getParentRoute: () =>
+        RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute,
+    } as any,
+  )
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/join': typeof JoinRoute
   '/register': typeof RegisterRoute
-  '/households/$householdId': typeof HouseholdsHouseholdIdRouteRouteWithChildren
+  '/realms/$realmId': typeof RealmsRealmIdRouteRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
-  '/households/new': typeof HouseholdsNewRoute
-  '/households/$householdId/budgets': typeof HouseholdsHouseholdIdBudgetsRoute
-  '/households/$householdId/categories': typeof HouseholdsHouseholdIdCategoriesRoute
-  '/households/$householdId/members': typeof HouseholdsHouseholdIdMembersRoute
-  '/households/$householdId/': typeof HouseholdsHouseholdIdIndexRoute
-  '/households/$householdId/accounts/$accountId': typeof HouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren
-  '/households/$householdId/rules/$ruleId': typeof HouseholdsHouseholdIdRulesRuleIdRoute
-  '/households/$householdId/rules/new': typeof HouseholdsHouseholdIdRulesNewRoute
-  '/households/$householdId/scheduled/$scheduledTransactionId': typeof HouseholdsHouseholdIdScheduledScheduledTransactionIdRoute
-  '/households/$householdId/scheduled/new': typeof HouseholdsHouseholdIdScheduledNewRoute
-  '/households/$householdId/rules/': typeof HouseholdsHouseholdIdRulesIndexRoute
-  '/households/$householdId/scheduled/': typeof HouseholdsHouseholdIdScheduledIndexRoute
-  '/households/$householdId/accounts/$accountId/to-review': typeof HouseholdsHouseholdIdAccountsAccountIdToReviewRoute
-  '/households/$householdId/accounts/$accountId/transactions': typeof HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
-  '/households/$householdId/rules/applications/$ruleApplicationId': typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
-  '/households/$householdId/accounts/$accountId/': typeof HouseholdsHouseholdIdAccountsAccountIdIndexRoute
-  '/households/$householdId/rules/applications/': typeof HouseholdsHouseholdIdRulesApplicationsIndexRoute
-  '/households/$householdId/accounts/$accountId/connections/$connectionId': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
-  '/households/$householdId/accounts/$accountId/connections/new': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
-  '/households/$householdId/accounts/$accountId/months/$bookingMonth': typeof HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
-  '/households/$householdId/accounts/$accountId/statement-imports/new': typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute
-  '/households/$householdId/accounts/$accountId/connections/': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute
-  '/households/$householdId/accounts/$accountId/months/': typeof HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute
-  '/households/$householdId/accounts/$accountId/statement-imports/': typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute
+  '/realms/$realmId/': typeof RealmsRealmIdIndexRoute
+  '/realms/$realmId/households/$householdId': typeof RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren
+  '/realms/$realmId/households/new': typeof RealmsRealmIdHouseholdsNewRoute
+  '/realms/$realmId/households/$householdId/budgets': typeof RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute
+  '/realms/$realmId/households/$householdId/categories': typeof RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute
+  '/realms/$realmId/households/$householdId/members': typeof RealmsRealmIdHouseholdsHouseholdIdMembersRoute
+  '/realms/$realmId/households/$householdId/': typeof RealmsRealmIdHouseholdsHouseholdIdIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren
+  '/realms/$realmId/households/$householdId/rules/$ruleId': typeof RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRoute
+  '/realms/$realmId/households/$householdId/rules/new': typeof RealmsRealmIdHouseholdsHouseholdIdRulesNewRoute
+  '/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId': typeof RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRoute
+  '/realms/$realmId/households/$householdId/scheduled/new': typeof RealmsRealmIdHouseholdsHouseholdIdScheduledNewRoute
+  '/realms/$realmId/households/$householdId/rules/': typeof RealmsRealmIdHouseholdsHouseholdIdRulesIndexRoute
+  '/realms/$realmId/households/$householdId/scheduled/': typeof RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/to-review': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/transactions': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
+  '/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId': typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRoute
+  '/realms/$realmId/households/$householdId/rules/applications/': typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/connections/new': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/connections/': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/months/': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/join': typeof JoinRoute
   '/register': typeof RegisterRoute
   '/auth/callback': typeof AuthCallbackRoute
-  '/households/new': typeof HouseholdsNewRoute
-  '/households/$householdId/budgets': typeof HouseholdsHouseholdIdBudgetsRoute
-  '/households/$householdId/categories': typeof HouseholdsHouseholdIdCategoriesRoute
-  '/households/$householdId/members': typeof HouseholdsHouseholdIdMembersRoute
-  '/households/$householdId': typeof HouseholdsHouseholdIdIndexRoute
-  '/households/$householdId/rules/$ruleId': typeof HouseholdsHouseholdIdRulesRuleIdRoute
-  '/households/$householdId/rules/new': typeof HouseholdsHouseholdIdRulesNewRoute
-  '/households/$householdId/scheduled/$scheduledTransactionId': typeof HouseholdsHouseholdIdScheduledScheduledTransactionIdRoute
-  '/households/$householdId/scheduled/new': typeof HouseholdsHouseholdIdScheduledNewRoute
-  '/households/$householdId/rules': typeof HouseholdsHouseholdIdRulesIndexRoute
-  '/households/$householdId/scheduled': typeof HouseholdsHouseholdIdScheduledIndexRoute
-  '/households/$householdId/accounts/$accountId/to-review': typeof HouseholdsHouseholdIdAccountsAccountIdToReviewRoute
-  '/households/$householdId/accounts/$accountId/transactions': typeof HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
-  '/households/$householdId/rules/applications/$ruleApplicationId': typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
-  '/households/$householdId/accounts/$accountId': typeof HouseholdsHouseholdIdAccountsAccountIdIndexRoute
-  '/households/$householdId/rules/applications': typeof HouseholdsHouseholdIdRulesApplicationsIndexRoute
-  '/households/$householdId/accounts/$accountId/connections/$connectionId': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
-  '/households/$householdId/accounts/$accountId/connections/new': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
-  '/households/$householdId/accounts/$accountId/months/$bookingMonth': typeof HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
-  '/households/$householdId/accounts/$accountId/statement-imports/new': typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute
-  '/households/$householdId/accounts/$accountId/connections': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute
-  '/households/$householdId/accounts/$accountId/months': typeof HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute
-  '/households/$householdId/accounts/$accountId/statement-imports': typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute
+  '/realms/$realmId': typeof RealmsRealmIdIndexRoute
+  '/realms/$realmId/households/new': typeof RealmsRealmIdHouseholdsNewRoute
+  '/realms/$realmId/households/$householdId/budgets': typeof RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute
+  '/realms/$realmId/households/$householdId/categories': typeof RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute
+  '/realms/$realmId/households/$householdId/members': typeof RealmsRealmIdHouseholdsHouseholdIdMembersRoute
+  '/realms/$realmId/households/$householdId': typeof RealmsRealmIdHouseholdsHouseholdIdIndexRoute
+  '/realms/$realmId/households/$householdId/rules/$ruleId': typeof RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRoute
+  '/realms/$realmId/households/$householdId/rules/new': typeof RealmsRealmIdHouseholdsHouseholdIdRulesNewRoute
+  '/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId': typeof RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRoute
+  '/realms/$realmId/households/$householdId/scheduled/new': typeof RealmsRealmIdHouseholdsHouseholdIdScheduledNewRoute
+  '/realms/$realmId/households/$householdId/rules': typeof RealmsRealmIdHouseholdsHouseholdIdRulesIndexRoute
+  '/realms/$realmId/households/$householdId/scheduled': typeof RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/to-review': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/transactions': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
+  '/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId': typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRoute
+  '/realms/$realmId/households/$householdId/rules/applications': typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/connections/new': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/connections': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/months': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/join': typeof JoinRoute
   '/register': typeof RegisterRoute
-  '/households/$householdId': typeof HouseholdsHouseholdIdRouteRouteWithChildren
+  '/realms/$realmId': typeof RealmsRealmIdRouteRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
-  '/households/new': typeof HouseholdsNewRoute
-  '/households/$householdId/budgets': typeof HouseholdsHouseholdIdBudgetsRoute
-  '/households/$householdId/categories': typeof HouseholdsHouseholdIdCategoriesRoute
-  '/households/$householdId/members': typeof HouseholdsHouseholdIdMembersRoute
-  '/households/$householdId/': typeof HouseholdsHouseholdIdIndexRoute
-  '/households/$householdId/accounts/$accountId': typeof HouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren
-  '/households/$householdId/rules/$ruleId': typeof HouseholdsHouseholdIdRulesRuleIdRoute
-  '/households/$householdId/rules/new': typeof HouseholdsHouseholdIdRulesNewRoute
-  '/households/$householdId/scheduled/$scheduledTransactionId': typeof HouseholdsHouseholdIdScheduledScheduledTransactionIdRoute
-  '/households/$householdId/scheduled/new': typeof HouseholdsHouseholdIdScheduledNewRoute
-  '/households/$householdId/rules/': typeof HouseholdsHouseholdIdRulesIndexRoute
-  '/households/$householdId/scheduled/': typeof HouseholdsHouseholdIdScheduledIndexRoute
-  '/households/$householdId/accounts/$accountId/to-review': typeof HouseholdsHouseholdIdAccountsAccountIdToReviewRoute
-  '/households/$householdId/accounts/$accountId/transactions': typeof HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
-  '/households/$householdId/rules/applications/$ruleApplicationId': typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
-  '/households/$householdId/accounts/$accountId/': typeof HouseholdsHouseholdIdAccountsAccountIdIndexRoute
-  '/households/$householdId/rules/applications/': typeof HouseholdsHouseholdIdRulesApplicationsIndexRoute
-  '/households/$householdId/accounts/$accountId/connections/$connectionId': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
-  '/households/$householdId/accounts/$accountId/connections/new': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
-  '/households/$householdId/accounts/$accountId/months/$bookingMonth': typeof HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
-  '/households/$householdId/accounts/$accountId/statement-imports/new': typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute
-  '/households/$householdId/accounts/$accountId/connections/': typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute
-  '/households/$householdId/accounts/$accountId/months/': typeof HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute
-  '/households/$householdId/accounts/$accountId/statement-imports/': typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute
+  '/realms/$realmId/': typeof RealmsRealmIdIndexRoute
+  '/realms/$realmId/households/$householdId': typeof RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren
+  '/realms/$realmId/households/new': typeof RealmsRealmIdHouseholdsNewRoute
+  '/realms/$realmId/households/$householdId/budgets': typeof RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute
+  '/realms/$realmId/households/$householdId/categories': typeof RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute
+  '/realms/$realmId/households/$householdId/members': typeof RealmsRealmIdHouseholdsHouseholdIdMembersRoute
+  '/realms/$realmId/households/$householdId/': typeof RealmsRealmIdHouseholdsHouseholdIdIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren
+  '/realms/$realmId/households/$householdId/rules/$ruleId': typeof RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRoute
+  '/realms/$realmId/households/$householdId/rules/new': typeof RealmsRealmIdHouseholdsHouseholdIdRulesNewRoute
+  '/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId': typeof RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRoute
+  '/realms/$realmId/households/$householdId/scheduled/new': typeof RealmsRealmIdHouseholdsHouseholdIdScheduledNewRoute
+  '/realms/$realmId/households/$householdId/rules/': typeof RealmsRealmIdHouseholdsHouseholdIdRulesIndexRoute
+  '/realms/$realmId/households/$householdId/scheduled/': typeof RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/to-review': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/transactions': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
+  '/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId': typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRoute
+  '/realms/$realmId/households/$householdId/rules/applications/': typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/connections/new': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/connections/': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/months/': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute
+  '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/': typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -311,101 +357,105 @@ export interface FileRouteTypes {
     | '/'
     | '/join'
     | '/register'
-    | '/households/$householdId'
+    | '/realms/$realmId'
     | '/auth/callback'
-    | '/households/new'
-    | '/households/$householdId/budgets'
-    | '/households/$householdId/categories'
-    | '/households/$householdId/members'
-    | '/households/$householdId/'
-    | '/households/$householdId/accounts/$accountId'
-    | '/households/$householdId/rules/$ruleId'
-    | '/households/$householdId/rules/new'
-    | '/households/$householdId/scheduled/$scheduledTransactionId'
-    | '/households/$householdId/scheduled/new'
-    | '/households/$householdId/rules/'
-    | '/households/$householdId/scheduled/'
-    | '/households/$householdId/accounts/$accountId/to-review'
-    | '/households/$householdId/accounts/$accountId/transactions'
-    | '/households/$householdId/rules/applications/$ruleApplicationId'
-    | '/households/$householdId/accounts/$accountId/'
-    | '/households/$householdId/rules/applications/'
-    | '/households/$householdId/accounts/$accountId/connections/$connectionId'
-    | '/households/$householdId/accounts/$accountId/connections/new'
-    | '/households/$householdId/accounts/$accountId/months/$bookingMonth'
-    | '/households/$householdId/accounts/$accountId/statement-imports/new'
-    | '/households/$householdId/accounts/$accountId/connections/'
-    | '/households/$householdId/accounts/$accountId/months/'
-    | '/households/$householdId/accounts/$accountId/statement-imports/'
+    | '/realms/$realmId/'
+    | '/realms/$realmId/households/$householdId'
+    | '/realms/$realmId/households/new'
+    | '/realms/$realmId/households/$householdId/budgets'
+    | '/realms/$realmId/households/$householdId/categories'
+    | '/realms/$realmId/households/$householdId/members'
+    | '/realms/$realmId/households/$householdId/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId'
+    | '/realms/$realmId/households/$householdId/rules/$ruleId'
+    | '/realms/$realmId/households/$householdId/rules/new'
+    | '/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId'
+    | '/realms/$realmId/households/$householdId/scheduled/new'
+    | '/realms/$realmId/households/$householdId/rules/'
+    | '/realms/$realmId/households/$householdId/scheduled/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/to-review'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/transactions'
+    | '/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/'
+    | '/realms/$realmId/households/$householdId/rules/applications/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/connections/new'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/connections/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/months/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/join'
     | '/register'
     | '/auth/callback'
-    | '/households/new'
-    | '/households/$householdId/budgets'
-    | '/households/$householdId/categories'
-    | '/households/$householdId/members'
-    | '/households/$householdId'
-    | '/households/$householdId/rules/$ruleId'
-    | '/households/$householdId/rules/new'
-    | '/households/$householdId/scheduled/$scheduledTransactionId'
-    | '/households/$householdId/scheduled/new'
-    | '/households/$householdId/rules'
-    | '/households/$householdId/scheduled'
-    | '/households/$householdId/accounts/$accountId/to-review'
-    | '/households/$householdId/accounts/$accountId/transactions'
-    | '/households/$householdId/rules/applications/$ruleApplicationId'
-    | '/households/$householdId/accounts/$accountId'
-    | '/households/$householdId/rules/applications'
-    | '/households/$householdId/accounts/$accountId/connections/$connectionId'
-    | '/households/$householdId/accounts/$accountId/connections/new'
-    | '/households/$householdId/accounts/$accountId/months/$bookingMonth'
-    | '/households/$householdId/accounts/$accountId/statement-imports/new'
-    | '/households/$householdId/accounts/$accountId/connections'
-    | '/households/$householdId/accounts/$accountId/months'
-    | '/households/$householdId/accounts/$accountId/statement-imports'
+    | '/realms/$realmId'
+    | '/realms/$realmId/households/new'
+    | '/realms/$realmId/households/$householdId/budgets'
+    | '/realms/$realmId/households/$householdId/categories'
+    | '/realms/$realmId/households/$householdId/members'
+    | '/realms/$realmId/households/$householdId'
+    | '/realms/$realmId/households/$householdId/rules/$ruleId'
+    | '/realms/$realmId/households/$householdId/rules/new'
+    | '/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId'
+    | '/realms/$realmId/households/$householdId/scheduled/new'
+    | '/realms/$realmId/households/$householdId/rules'
+    | '/realms/$realmId/households/$householdId/scheduled'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/to-review'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/transactions'
+    | '/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId'
+    | '/realms/$realmId/households/$householdId/rules/applications'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/connections/new'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/connections'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/months'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports'
   id:
     | '__root__'
     | '/'
     | '/join'
     | '/register'
-    | '/households/$householdId'
+    | '/realms/$realmId'
     | '/auth/callback'
-    | '/households/new'
-    | '/households/$householdId/budgets'
-    | '/households/$householdId/categories'
-    | '/households/$householdId/members'
-    | '/households/$householdId/'
-    | '/households/$householdId/accounts/$accountId'
-    | '/households/$householdId/rules/$ruleId'
-    | '/households/$householdId/rules/new'
-    | '/households/$householdId/scheduled/$scheduledTransactionId'
-    | '/households/$householdId/scheduled/new'
-    | '/households/$householdId/rules/'
-    | '/households/$householdId/scheduled/'
-    | '/households/$householdId/accounts/$accountId/to-review'
-    | '/households/$householdId/accounts/$accountId/transactions'
-    | '/households/$householdId/rules/applications/$ruleApplicationId'
-    | '/households/$householdId/accounts/$accountId/'
-    | '/households/$householdId/rules/applications/'
-    | '/households/$householdId/accounts/$accountId/connections/$connectionId'
-    | '/households/$householdId/accounts/$accountId/connections/new'
-    | '/households/$householdId/accounts/$accountId/months/$bookingMonth'
-    | '/households/$householdId/accounts/$accountId/statement-imports/new'
-    | '/households/$householdId/accounts/$accountId/connections/'
-    | '/households/$householdId/accounts/$accountId/months/'
-    | '/households/$householdId/accounts/$accountId/statement-imports/'
+    | '/realms/$realmId/'
+    | '/realms/$realmId/households/$householdId'
+    | '/realms/$realmId/households/new'
+    | '/realms/$realmId/households/$householdId/budgets'
+    | '/realms/$realmId/households/$householdId/categories'
+    | '/realms/$realmId/households/$householdId/members'
+    | '/realms/$realmId/households/$householdId/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId'
+    | '/realms/$realmId/households/$householdId/rules/$ruleId'
+    | '/realms/$realmId/households/$householdId/rules/new'
+    | '/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId'
+    | '/realms/$realmId/households/$householdId/scheduled/new'
+    | '/realms/$realmId/households/$householdId/rules/'
+    | '/realms/$realmId/households/$householdId/scheduled/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/to-review'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/transactions'
+    | '/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/'
+    | '/realms/$realmId/households/$householdId/rules/applications/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/connections/new'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/connections/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/months/'
+    | '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   JoinRoute: typeof JoinRoute
   RegisterRoute: typeof RegisterRoute
-  HouseholdsHouseholdIdRouteRoute: typeof HouseholdsHouseholdIdRouteRouteWithChildren
+  RealmsRealmIdRouteRoute: typeof RealmsRealmIdRouteRouteWithChildren
   AuthCallbackRoute: typeof AuthCallbackRoute
-  HouseholdsNewRoute: typeof HouseholdsNewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -438,278 +488,313 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/households/$householdId': {
-      id: '/households/$householdId'
+    '/realms/$realmId': {
+      id: '/realms/$realmId'
+      path: '/realms/$realmId'
+      fullPath: '/realms/$realmId'
+      preLoaderRoute: typeof RealmsRealmIdRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/realms/$realmId/': {
+      id: '/realms/$realmId/'
+      path: '/'
+      fullPath: '/realms/$realmId/'
+      preLoaderRoute: typeof RealmsRealmIdIndexRouteImport
+      parentRoute: typeof RealmsRealmIdRouteRoute
+    }
+    '/realms/$realmId/households/$householdId': {
+      id: '/realms/$realmId/households/$householdId'
       path: '/households/$householdId'
-      fullPath: '/households/$householdId'
-      preLoaderRoute: typeof HouseholdsHouseholdIdRouteRouteImport
-      parentRoute: typeof rootRouteImport
+      fullPath: '/realms/$realmId/households/$householdId'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRouteImport
+      parentRoute: typeof RealmsRealmIdRouteRoute
     }
-    '/households/new': {
-      id: '/households/new'
+    '/realms/$realmId/households/new': {
+      id: '/realms/$realmId/households/new'
       path: '/households/new'
-      fullPath: '/households/new'
-      preLoaderRoute: typeof HouseholdsNewRouteImport
-      parentRoute: typeof rootRouteImport
+      fullPath: '/realms/$realmId/households/new'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsNewRouteImport
+      parentRoute: typeof RealmsRealmIdRouteRoute
     }
-    '/households/$householdId/': {
-      id: '/households/$householdId/'
+    '/realms/$realmId/households/$householdId/': {
+      id: '/realms/$realmId/households/$householdId/'
       path: '/'
-      fullPath: '/households/$householdId/'
-      preLoaderRoute: typeof HouseholdsHouseholdIdIndexRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdIndexRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/budgets': {
-      id: '/households/$householdId/budgets'
+    '/realms/$realmId/households/$householdId/budgets': {
+      id: '/realms/$realmId/households/$householdId/budgets'
       path: '/budgets'
-      fullPath: '/households/$householdId/budgets'
-      preLoaderRoute: typeof HouseholdsHouseholdIdBudgetsRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/budgets'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdBudgetsRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/categories': {
-      id: '/households/$householdId/categories'
+    '/realms/$realmId/households/$householdId/categories': {
+      id: '/realms/$realmId/households/$householdId/categories'
       path: '/categories'
-      fullPath: '/households/$householdId/categories'
-      preLoaderRoute: typeof HouseholdsHouseholdIdCategoriesRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/categories'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdCategoriesRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/members': {
-      id: '/households/$householdId/members'
+    '/realms/$realmId/households/$householdId/members': {
+      id: '/realms/$realmId/households/$householdId/members'
       path: '/members'
-      fullPath: '/households/$householdId/members'
-      preLoaderRoute: typeof HouseholdsHouseholdIdMembersRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/members'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdMembersRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId': {
-      id: '/households/$householdId/accounts/$accountId'
+    '/realms/$realmId/households/$householdId/accounts/$accountId': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId'
       path: '/accounts/$accountId'
-      fullPath: '/households/$householdId/accounts/$accountId'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/rules/': {
-      id: '/households/$householdId/rules/'
+    '/realms/$realmId/households/$householdId/rules/': {
+      id: '/realms/$realmId/households/$householdId/rules/'
       path: '/rules'
-      fullPath: '/households/$householdId/rules/'
-      preLoaderRoute: typeof HouseholdsHouseholdIdRulesIndexRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/rules/'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesIndexRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/rules/$ruleId': {
-      id: '/households/$householdId/rules/$ruleId'
+    '/realms/$realmId/households/$householdId/rules/$ruleId': {
+      id: '/realms/$realmId/households/$householdId/rules/$ruleId'
       path: '/rules/$ruleId'
-      fullPath: '/households/$householdId/rules/$ruleId'
-      preLoaderRoute: typeof HouseholdsHouseholdIdRulesRuleIdRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/rules/$ruleId'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/rules/new': {
-      id: '/households/$householdId/rules/new'
+    '/realms/$realmId/households/$householdId/rules/new': {
+      id: '/realms/$realmId/households/$householdId/rules/new'
       path: '/rules/new'
-      fullPath: '/households/$householdId/rules/new'
-      preLoaderRoute: typeof HouseholdsHouseholdIdRulesNewRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/rules/new'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesNewRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/scheduled/': {
-      id: '/households/$householdId/scheduled/'
+    '/realms/$realmId/households/$householdId/scheduled/': {
+      id: '/realms/$realmId/households/$householdId/scheduled/'
       path: '/scheduled'
-      fullPath: '/households/$householdId/scheduled/'
-      preLoaderRoute: typeof HouseholdsHouseholdIdScheduledIndexRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/scheduled/'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/scheduled/$scheduledTransactionId': {
-      id: '/households/$householdId/scheduled/$scheduledTransactionId'
+    '/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId': {
+      id: '/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId'
       path: '/scheduled/$scheduledTransactionId'
-      fullPath: '/households/$householdId/scheduled/$scheduledTransactionId'
-      preLoaderRoute: typeof HouseholdsHouseholdIdScheduledScheduledTransactionIdRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/scheduled/new': {
-      id: '/households/$householdId/scheduled/new'
+    '/realms/$realmId/households/$householdId/scheduled/new': {
+      id: '/realms/$realmId/households/$householdId/scheduled/new'
       path: '/scheduled/new'
-      fullPath: '/households/$householdId/scheduled/new'
-      preLoaderRoute: typeof HouseholdsHouseholdIdScheduledNewRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/scheduled/new'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdScheduledNewRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/': {
-      id: '/households/$householdId/accounts/$accountId/'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/'
       path: '/'
-      fullPath: '/households/$householdId/accounts/$accountId/'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdIndexRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/to-review': {
-      id: '/households/$householdId/accounts/$accountId/to-review'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/to-review': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/to-review'
       path: '/to-review'
-      fullPath: '/households/$householdId/accounts/$accountId/to-review'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdToReviewRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/to-review'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/transactions': {
-      id: '/households/$householdId/accounts/$accountId/transactions'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/transactions': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/transactions'
       path: '/transactions'
-      fullPath: '/households/$householdId/accounts/$accountId/transactions'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdTransactionsRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/transactions'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
-    '/households/$householdId/rules/applications/': {
-      id: '/households/$householdId/rules/applications/'
+    '/realms/$realmId/households/$householdId/rules/applications/': {
+      id: '/realms/$realmId/households/$householdId/rules/applications/'
       path: '/rules/applications'
-      fullPath: '/households/$householdId/rules/applications/'
-      preLoaderRoute: typeof HouseholdsHouseholdIdRulesApplicationsIndexRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/rules/applications/'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/rules/applications/$ruleApplicationId': {
-      id: '/households/$householdId/rules/applications/$ruleApplicationId'
+    '/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId': {
+      id: '/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId'
       path: '/rules/applications/$ruleApplicationId'
-      fullPath: '/households/$householdId/rules/applications/$ruleApplicationId'
-      preLoaderRoute: typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/rules/applications/$ruleApplicationId'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/connections/': {
-      id: '/households/$householdId/accounts/$accountId/connections/'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/connections/': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/connections/'
       path: '/connections'
-      fullPath: '/households/$householdId/accounts/$accountId/connections/'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/connections/'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/connections/$connectionId': {
-      id: '/households/$householdId/accounts/$accountId/connections/$connectionId'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId'
       path: '/connections/$connectionId'
-      fullPath: '/households/$householdId/accounts/$accountId/connections/$connectionId'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/connections/$connectionId'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/connections/new': {
-      id: '/households/$householdId/accounts/$accountId/connections/new'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/connections/new': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/connections/new'
       path: '/connections/new'
-      fullPath: '/households/$householdId/accounts/$accountId/connections/new'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/connections/new'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/months/': {
-      id: '/households/$householdId/accounts/$accountId/months/'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/months/': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/months/'
       path: '/months'
-      fullPath: '/households/$householdId/accounts/$accountId/months/'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/months/'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/months/$bookingMonth': {
-      id: '/households/$householdId/accounts/$accountId/months/$bookingMonth'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth'
       path: '/months/$bookingMonth'
-      fullPath: '/households/$householdId/accounts/$accountId/months/$bookingMonth'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/statement-imports/': {
-      id: '/households/$householdId/accounts/$accountId/statement-imports/'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/'
       path: '/statement-imports'
-      fullPath: '/households/$householdId/accounts/$accountId/statement-imports/'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
-    '/households/$householdId/accounts/$accountId/statement-imports/new': {
-      id: '/households/$householdId/accounts/$accountId/statement-imports/new'
+    '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new': {
+      id: '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new'
       path: '/statement-imports/new'
-      fullPath: '/households/$householdId/accounts/$accountId/statement-imports/new'
-      preLoaderRoute: typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRouteImport
-      parentRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRoute
+      fullPath: '/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new'
+      preLoaderRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRouteImport
+      parentRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute
     }
   }
 }
 
-interface HouseholdsHouseholdIdAccountsAccountIdRouteRouteChildren {
-  HouseholdsHouseholdIdAccountsAccountIdToReviewRoute: typeof HouseholdsHouseholdIdAccountsAccountIdToReviewRoute
-  HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute: typeof HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
-  HouseholdsHouseholdIdAccountsAccountIdIndexRoute: typeof HouseholdsHouseholdIdAccountsAccountIdIndexRoute
-  HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute: typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
-  HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute: typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
-  HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute: typeof HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
-  HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute: typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute
-  HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute: typeof HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute
-  HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute: typeof HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute
-  HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute: typeof HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute
+interface RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteChildren {
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute
 }
 
-const HouseholdsHouseholdIdAccountsAccountIdRouteRouteChildren: HouseholdsHouseholdIdAccountsAccountIdRouteRouteChildren =
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteChildren: RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteChildren =
   {
-    HouseholdsHouseholdIdAccountsAccountIdToReviewRoute:
-      HouseholdsHouseholdIdAccountsAccountIdToReviewRoute,
-    HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute:
-      HouseholdsHouseholdIdAccountsAccountIdTransactionsRoute,
-    HouseholdsHouseholdIdAccountsAccountIdIndexRoute:
-      HouseholdsHouseholdIdAccountsAccountIdIndexRoute,
-    HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute:
-      HouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute,
-    HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute:
-      HouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute,
-    HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute:
-      HouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute,
-    HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute:
-      HouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute,
-    HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute:
-      HouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute,
-    HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute:
-      HouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute,
-    HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute:
-      HouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdIndexRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsConnectionIdRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsNewRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsBookingMonthRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsNewRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdConnectionsIndexRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdMonthsIndexRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdStatementImportsIndexRoute,
   }
 
-const HouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren =
-  HouseholdsHouseholdIdAccountsAccountIdRouteRoute._addFileChildren(
-    HouseholdsHouseholdIdAccountsAccountIdRouteRouteChildren,
+const RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren =
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute._addFileChildren(
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteChildren,
   )
 
-interface HouseholdsHouseholdIdRouteRouteChildren {
-  HouseholdsHouseholdIdBudgetsRoute: typeof HouseholdsHouseholdIdBudgetsRoute
-  HouseholdsHouseholdIdCategoriesRoute: typeof HouseholdsHouseholdIdCategoriesRoute
-  HouseholdsHouseholdIdMembersRoute: typeof HouseholdsHouseholdIdMembersRoute
-  HouseholdsHouseholdIdIndexRoute: typeof HouseholdsHouseholdIdIndexRoute
-  HouseholdsHouseholdIdAccountsAccountIdRouteRoute: typeof HouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren
-  HouseholdsHouseholdIdRulesRuleIdRoute: typeof HouseholdsHouseholdIdRulesRuleIdRoute
-  HouseholdsHouseholdIdRulesNewRoute: typeof HouseholdsHouseholdIdRulesNewRoute
-  HouseholdsHouseholdIdScheduledScheduledTransactionIdRoute: typeof HouseholdsHouseholdIdScheduledScheduledTransactionIdRoute
-  HouseholdsHouseholdIdScheduledNewRoute: typeof HouseholdsHouseholdIdScheduledNewRoute
-  HouseholdsHouseholdIdRulesIndexRoute: typeof HouseholdsHouseholdIdRulesIndexRoute
-  HouseholdsHouseholdIdScheduledIndexRoute: typeof HouseholdsHouseholdIdScheduledIndexRoute
-  HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute: typeof HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
-  HouseholdsHouseholdIdRulesApplicationsIndexRoute: typeof HouseholdsHouseholdIdRulesApplicationsIndexRoute
+interface RealmsRealmIdHouseholdsHouseholdIdRouteRouteChildren {
+  RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute: typeof RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute
+  RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute: typeof RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute
+  RealmsRealmIdHouseholdsHouseholdIdMembersRoute: typeof RealmsRealmIdHouseholdsHouseholdIdMembersRoute
+  RealmsRealmIdHouseholdsHouseholdIdIndexRoute: typeof RealmsRealmIdHouseholdsHouseholdIdIndexRoute
+  RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren
+  RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRoute
+  RealmsRealmIdHouseholdsHouseholdIdRulesNewRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesNewRoute
+  RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRoute: typeof RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRoute
+  RealmsRealmIdHouseholdsHouseholdIdScheduledNewRoute: typeof RealmsRealmIdHouseholdsHouseholdIdScheduledNewRoute
+  RealmsRealmIdHouseholdsHouseholdIdRulesIndexRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesIndexRoute
+  RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRoute: typeof RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRoute
+  RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute
+  RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRoute
 }
 
-const HouseholdsHouseholdIdRouteRouteChildren: HouseholdsHouseholdIdRouteRouteChildren =
+const RealmsRealmIdHouseholdsHouseholdIdRouteRouteChildren: RealmsRealmIdHouseholdsHouseholdIdRouteRouteChildren =
   {
-    HouseholdsHouseholdIdBudgetsRoute: HouseholdsHouseholdIdBudgetsRoute,
-    HouseholdsHouseholdIdCategoriesRoute: HouseholdsHouseholdIdCategoriesRoute,
-    HouseholdsHouseholdIdMembersRoute: HouseholdsHouseholdIdMembersRoute,
-    HouseholdsHouseholdIdIndexRoute: HouseholdsHouseholdIdIndexRoute,
-    HouseholdsHouseholdIdAccountsAccountIdRouteRoute:
-      HouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren,
-    HouseholdsHouseholdIdRulesRuleIdRoute:
-      HouseholdsHouseholdIdRulesRuleIdRoute,
-    HouseholdsHouseholdIdRulesNewRoute: HouseholdsHouseholdIdRulesNewRoute,
-    HouseholdsHouseholdIdScheduledScheduledTransactionIdRoute:
-      HouseholdsHouseholdIdScheduledScheduledTransactionIdRoute,
-    HouseholdsHouseholdIdScheduledNewRoute:
-      HouseholdsHouseholdIdScheduledNewRoute,
-    HouseholdsHouseholdIdRulesIndexRoute: HouseholdsHouseholdIdRulesIndexRoute,
-    HouseholdsHouseholdIdScheduledIndexRoute:
-      HouseholdsHouseholdIdScheduledIndexRoute,
-    HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute:
-      HouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute,
-    HouseholdsHouseholdIdRulesApplicationsIndexRoute:
-      HouseholdsHouseholdIdRulesApplicationsIndexRoute,
+    RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute:
+      RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute,
+    RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute:
+      RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute,
+    RealmsRealmIdHouseholdsHouseholdIdMembersRoute:
+      RealmsRealmIdHouseholdsHouseholdIdMembersRoute,
+    RealmsRealmIdHouseholdsHouseholdIdIndexRoute:
+      RealmsRealmIdHouseholdsHouseholdIdIndexRoute,
+    RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRoute:
+      RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteWithChildren,
+    RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRoute:
+      RealmsRealmIdHouseholdsHouseholdIdRulesRuleIdRoute,
+    RealmsRealmIdHouseholdsHouseholdIdRulesNewRoute:
+      RealmsRealmIdHouseholdsHouseholdIdRulesNewRoute,
+    RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRoute:
+      RealmsRealmIdHouseholdsHouseholdIdScheduledScheduledTransactionIdRoute,
+    RealmsRealmIdHouseholdsHouseholdIdScheduledNewRoute:
+      RealmsRealmIdHouseholdsHouseholdIdScheduledNewRoute,
+    RealmsRealmIdHouseholdsHouseholdIdRulesIndexRoute:
+      RealmsRealmIdHouseholdsHouseholdIdRulesIndexRoute,
+    RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRoute:
+      RealmsRealmIdHouseholdsHouseholdIdScheduledIndexRoute,
+    RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute:
+      RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsRuleApplicationIdRoute,
+    RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRoute:
+      RealmsRealmIdHouseholdsHouseholdIdRulesApplicationsIndexRoute,
   }
 
-const HouseholdsHouseholdIdRouteRouteWithChildren =
-  HouseholdsHouseholdIdRouteRoute._addFileChildren(
-    HouseholdsHouseholdIdRouteRouteChildren,
+const RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren =
+  RealmsRealmIdHouseholdsHouseholdIdRouteRoute._addFileChildren(
+    RealmsRealmIdHouseholdsHouseholdIdRouteRouteChildren,
   )
+
+interface RealmsRealmIdRouteRouteChildren {
+  RealmsRealmIdIndexRoute: typeof RealmsRealmIdIndexRoute
+  RealmsRealmIdHouseholdsHouseholdIdRouteRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren
+  RealmsRealmIdHouseholdsNewRoute: typeof RealmsRealmIdHouseholdsNewRoute
+}
+
+const RealmsRealmIdRouteRouteChildren: RealmsRealmIdRouteRouteChildren = {
+  RealmsRealmIdIndexRoute: RealmsRealmIdIndexRoute,
+  RealmsRealmIdHouseholdsHouseholdIdRouteRoute:
+    RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren,
+  RealmsRealmIdHouseholdsNewRoute: RealmsRealmIdHouseholdsNewRoute,
+}
+
+const RealmsRealmIdRouteRouteWithChildren =
+  RealmsRealmIdRouteRoute._addFileChildren(RealmsRealmIdRouteRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   JoinRoute: JoinRoute,
   RegisterRoute: RegisterRoute,
-  HouseholdsHouseholdIdRouteRoute: HouseholdsHouseholdIdRouteRouteWithChildren,
+  RealmsRealmIdRouteRoute: RealmsRealmIdRouteRouteWithChildren,
   AuthCallbackRoute: AuthCallbackRoute,
-  HouseholdsNewRoute: HouseholdsNewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

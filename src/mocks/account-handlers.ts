@@ -4,7 +4,7 @@
 // (../wallet-accountant/internal/ledger/adapters/http/accounts.go, app/cash.go).
 import { parseExactJson } from "../api/exact-json";
 import type { components, Decimal } from "../api/schema.gen";
-import type { MockDb, MockState } from "./db";
+import { isHouseholdMember, type MockDb, type MockState } from "./db";
 import { http, withExactAmounts } from "./http";
 import { monthOf, withCounts } from "./months";
 import { currencyPlaces, fromUnits, toUnits } from "./statement-files";
@@ -97,12 +97,10 @@ export function openingBalanceTransaction(
 export function accountHandlers(db: MockDb) {
   return [
     http.post(
-      "/households/{household_id}/accounts/{account_id}/opening-count",
+      "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/opening-count",
       async ({ params, request, response }) => {
         const state = db.read();
-        const isMember =
-          state.registered &&
-          state.households.some(({ household_id }) => household_id === params.household_id);
+        const isMember = isHouseholdMember(state, params.household_id);
         const accounts = isMember ? (state.accounts[params.household_id] ?? []) : [];
         const account = accounts.find(({ account_id }) => account_id === params.account_id);
         if (account === undefined) {

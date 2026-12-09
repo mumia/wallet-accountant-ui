@@ -9,6 +9,7 @@ import type { ScheduledSearch } from "../../lib/search";
 import { defaultPeriod } from "./occurrences-model";
 import { OccurrencesTab } from "./occurrences-tab";
 import { ScheduledTransactionsTab } from "./scheduled-transactions-tab";
+import { useRealmId } from "../../lib/realm-id";
 
 /** The page's tabs, the first the default. */
 const shownTabs = ["occurrences", "scheduled-transactions", "forecast"] as const;
@@ -31,13 +32,14 @@ export function ScheduledPage({
   search: ScheduledSearch;
   forecast: ReactNode;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const navigate = useNavigate();
   const tab = tabOf(search);
   const show = (next: ScheduledSearch) => {
     void navigate({
-      to: "/households/$householdId/scheduled",
-      params: { householdId },
+      to: "/realms/$realmId/households/$householdId/scheduled",
+      params: { realmId, householdId },
       search: next,
     });
   };
@@ -47,8 +49,8 @@ export function ScheduledPage({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
         <Link
-          to="/households/$householdId/scheduled/new"
-          params={{ householdId }}
+          to="/realms/$realmId/households/$householdId/scheduled/new"
+          params={{ realmId, householdId }}
           search={search.account === undefined ? {} : { account: search.account }}
           className={buttonVariants({ variant: "outline" })}
         >

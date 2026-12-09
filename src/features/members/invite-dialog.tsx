@@ -20,6 +20,7 @@ import { Field, FieldGroup, FieldLabel } from "../../components/ui/field";
 import { Input } from "../../components/ui/input";
 import { invitationLink } from "../../lib/invitation-link";
 import { dateAndTime } from "./invitation-dates";
+import { useRealmId } from "../../lib/realm-id";
 
 type IssuedInvitation = components["schemas"]["IssuedInvitation"];
 
@@ -41,20 +42,29 @@ export function InviteDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("members");
   const { api } = useApi();
   const queryClient = useQueryClient();
-  const params = { path: { household_id: householdId } };
-  const invitationsKey = api.queryOptions("get", "/households/{household_id}/invitations", {
-    params,
-  }).queryKey;
+  const params = { path: { realm_id: realmId, household_id: householdId } };
+  const invitationsKey = api.queryOptions(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/invitations",
+    {
+      params,
+    },
+  ).queryKey;
   const refreshList = () => queryClient.invalidateQueries({ queryKey: invitationsKey });
   // Refreshes the list itself too, in case the dialog closed while it was issuing.
-  const create = api.useMutation("post", "/households/{household_id}/invitations", {
-    onSuccess: () => {
-      void refreshList();
+  const create = api.useMutation(
+    "post",
+    "/realms/{realm_id}/households/{household_id}/invitations",
+    {
+      onSuccess: () => {
+        void refreshList();
+      },
     },
-  });
+  );
 
   return (
     <Dialog

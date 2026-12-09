@@ -21,6 +21,7 @@ import { formatDateShort, todayUtc, type IsoDate } from "../../lib/date";
 import { scheduledTransactionsQuery } from "./scheduled-query";
 import { ExpectsCell } from "./expects-cell";
 import { isEnded, termInForce } from "./scheduled-text";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * The Scheduled transactions tab (spec, "The Scheduled transactions tab"):
@@ -38,20 +39,25 @@ export function ScheduledTransactionsTab({
   /** Shows another Account's, or all with undefined. */
   onAccount: (accountId: string | undefined) => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("scheduled");
   const { api, fetchClient } = useApi();
   const filterId = useId();
-  const path = { params: { path: { household_id: householdId } } };
+  const path = { params: { path: { realm_id: realmId, household_id: householdId } } };
   // The route's loader has read these; the Accounts come with the shell.
   const { data: list } = useSuspenseQuery(
-    scheduledTransactionsQuery(fetchClient, householdId, accountId),
+    scheduledTransactionsQuery(fetchClient, realmId, householdId, accountId),
   );
   const { data: accounts } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts",
+    "/realms/{realm_id}/households/{household_id}/accounts",
     path,
   );
-  const { data: tree } = api.useSuspenseQuery("get", "/households/{household_id}/categories", path);
+  const { data: tree } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/categories",
+    path,
+  );
   const accountNames = useMemo(
     () => new Map(accounts.items.map(({ account_id, name }) => [account_id, name])),
     [accounts],
@@ -96,8 +102,8 @@ export function ScheduledTransactionsTab({
                 : t("list.emptyFiltered", { account: filtered })}
             </p>
             <Link
-              to="/households/$householdId/scheduled/new"
-              params={{ householdId }}
+              to="/realms/$realmId/households/$householdId/scheduled/new"
+              params={{ realmId, householdId }}
               search={accountId === undefined ? {} : { account: accountId }}
               className={buttonVariants({ variant: "outline" })}
             >
@@ -126,8 +132,9 @@ export function ScheduledTransactionsTab({
                       <TableCell className="pl-4 font-medium whitespace-normal">
                         <span className="inline-flex flex-wrap items-center gap-2">
                           <Link
-                            to="/households/$householdId/scheduled/$scheduledTransactionId"
+                            to="/realms/$realmId/households/$householdId/scheduled/$scheduledTransactionId"
                             params={{
+                              realmId,
                               householdId,
                               scheduledTransactionId: scheduled.scheduled_transaction_id,
                             }}

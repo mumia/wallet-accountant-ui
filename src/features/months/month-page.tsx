@@ -13,6 +13,7 @@ import { InTransitCount } from "./in-transit-count";
 import { AwaitingFirstImport, MonthStateBadge } from "./months-tab";
 import { useMonths } from "./months-query";
 import { OpenMonth } from "./open-month";
+import { useRealmId } from "../../lib/realm-id";
 
 /**
  * One month of an Account (spec, "Month screen"): ← / → between its months,
@@ -28,18 +29,21 @@ export function MonthPage({
   accountId: string;
   bookingMonth: string;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("months");
   const { api } = useApi();
-  const path = { params: { path: { household_id: householdId, account_id: accountId } } };
+  const path = {
+    params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } },
+  };
   // The routes' loaders have fetched these.
   const { data: account } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}",
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
     path,
   );
   const { data: currencies } = api.useSuspenseQuery("get", "/currencies");
   const { data: months } = useMonths(householdId, accountId);
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
   const index = months.items.findIndex(({ booking_month }) => booking_month === bookingMonth);
   const status = months.items[index];
   // Newest first: the next month is the one before in the list.
@@ -56,7 +60,7 @@ export function MonthPage({
         <CardContent className="grid justify-items-start gap-3">
           <p>{t("notAMonth", { month: label })}</p>
           <Link
-            to="/households/$householdId/accounts/$accountId/months"
+            to="/realms/$realmId/households/$householdId/accounts/$accountId/months"
             params={params}
             className={buttonVariants({ variant: "outline" })}
           >
@@ -78,7 +82,7 @@ export function MonthPage({
       </Button>
     ) : (
       <Link
-        to="/households/$householdId/accounts/$accountId/months/$bookingMonth"
+        to="/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth"
         params={{ ...params, bookingMonth: to }}
         aria-label={t(name === "previous" ? "previous" : "next", { month: formatMonth(to) })}
         className={buttonVariants({ variant: "outline", size: "icon" })}
@@ -131,7 +135,7 @@ export function MonthPage({
           <CardContent className="grid justify-items-start gap-3">
             <p>{t("notOpenYet.body", { month: label, open: formatMonth(openMonth) })}</p>
             <Link
-              to="/households/$householdId/accounts/$accountId/months/$bookingMonth"
+              to="/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth"
               params={{ ...params, bookingMonth: openMonth }}
               className={buttonVariants({ variant: "outline" })}
             >
@@ -145,7 +149,7 @@ export function MonthPage({
             {/* Unlike Pending rows, a Suspected duplicate here can be decided now. */}
             {status.suspected_duplicates > 0 && (
               <Link
-                to="/households/$householdId/accounts/$accountId/to-review"
+                to="/realms/$realmId/households/$householdId/accounts/$accountId/to-review"
                 params={params}
                 search={{ booking_month: bookingMonth, state: "SUSPECTED_DUPLICATE" }}
                 className="text-sm font-medium underline underline-offset-4"

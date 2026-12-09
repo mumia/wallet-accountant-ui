@@ -6,7 +6,8 @@ import { expectAccessible } from "./axe";
 // (−€18.00, Nov 19) Pending in its open month, November 2026. Each test adds
 // its own cash Accounts, counted at €40.00, and makes its Transfer through the
 // API; then reverses a leg in the UI.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const mainId = "0190f5f2-7c00-7000-8000-000000000101";
 const main = `${home}/accounts/${mainId}`;
 const cafeRow = "0190f5f2-7c00-7000-8000-000000000507";

@@ -4,15 +4,15 @@
 // backend Unmatches eventually.
 import type { QueryClient } from "@tanstack/react-query";
 
-const path = "/households/{household_id}/scheduled-transactions";
+const path = "/realms/{realm_id}/households/{household_id}/scheduled-transactions";
 
 /** The paths whose reads a Scheduled transaction or Occurrence write changes. */
 const plannedPaths = new Set([
   path,
   `${path}/{scheduled_transaction_id}`,
   `${path}/{scheduled_transaction_id}/occurrences`,
-  "/households/{household_id}/occurrences",
-  "/households/{household_id}/forecast",
+  "/realms/{realm_id}/households/{household_id}/occurrences",
+  "/realms/{realm_id}/households/{household_id}/forecast",
 ]);
 
 /** The Household a read's key (openapi-react-query's) is for, if any. */

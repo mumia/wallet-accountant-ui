@@ -19,6 +19,7 @@ import type { components } from "../../api/schema.gen";
 import { toReviewCount } from "../../lib/account-months";
 import { isCash } from "../../lib/account-query";
 import { formatMonth, type Month } from "../../lib/month";
+import { useRealmId } from "../../lib/realm-id";
 
 type Account = components["schemas"]["Account"];
 
@@ -28,14 +29,19 @@ type Account = components["schemas"]["Account"];
  * `GET …/accounts` alone.
  */
 export function AccountsOverview({ householdId }: { householdId: string }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("accounts");
   const { api } = useApi();
   const labels = useAccountLabels();
   const openAddAccount = useOpenAddAccount();
   // The layout route's loader has fetched them already.
-  const { data: accounts } = api.useSuspenseQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
-  });
+  const { data: accounts } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/accounts",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  );
 
   const addAccount = (
     <Button variant="outline" onClick={openAddAccount}>
@@ -75,8 +81,8 @@ export function AccountsOverview({ householdId }: { householdId: string }) {
                   <TableRow key={account.account_id}>
                     <TableCell className="pl-4">
                       <Link
-                        to="/households/$householdId/accounts/$accountId"
-                        params={{ householdId, accountId: account.account_id }}
+                        to="/realms/$realmId/households/$householdId/accounts/$accountId"
+                        params={{ realmId, householdId, accountId: account.account_id }}
                         className="font-medium underline-offset-4 hover:underline"
                       >
                         {account.name}
@@ -94,8 +100,9 @@ export function AccountsOverview({ householdId }: { householdId: string }) {
                         <span className="text-muted-foreground">{labels.awaiting}</span>
                       ) : (
                         <Link
-                          to="/households/$householdId/accounts/$accountId/months/$bookingMonth"
+                          to="/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth"
                           params={{
+                            realmId,
                             householdId,
                             accountId: account.account_id,
                             bookingMonth: account.open_month,
@@ -135,6 +142,7 @@ export function AccountsOverview({ householdId }: { householdId: string }) {
  * any; "—" for a cash Account.
  */
 function ToReview({ householdId, account }: { householdId: string; account: Account }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("accounts");
   if (isCash(account)) {
     // Kept by hand: it never has rows to review.
@@ -151,8 +159,8 @@ function ToReview({ householdId, account }: { householdId: string; account: Acco
   }
   return (
     <Link
-      to="/households/$householdId/accounts/$accountId/to-review"
-      params={{ householdId, accountId: account.account_id }}
+      to="/realms/$realmId/households/$householdId/accounts/$accountId/to-review"
+      params={{ realmId, householdId, accountId: account.account_id }}
       aria-label={t("overview.toReviewLink", { count, account: account.name })}
       className="font-medium underline-offset-4 hover:underline"
     >

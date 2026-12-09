@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseExactJson } from "../api/exact-json";
 import type { components } from "../api/schema.gen";
 import { mockDb } from "../test/server";
+import { seededRealm } from "./db";
 
 const api = "http://localhost/api";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
@@ -30,7 +31,7 @@ async function call(method: string, path: string, body?: string) {
 async function addCash(name = "Wallet", currency = "EUR", startDate = "2026-11-01") {
   const { body } = await call(
     "POST",
-    `/households/${home}/accounts`,
+    `/realms/${seededRealm.id}/households/${home}/accounts`,
     `{"name":"${name}","kind":"CASH","currency":"${currency}","start_date":"${startDate}","opening_count":{"amount":40.00,"currency":"${currency}"},"opening_count_confirmation":{"amount":40.00,"currency":"${currency}"}}`,
   );
   return (body as Account).account_id;
@@ -40,7 +41,7 @@ async function addCash(name = "Wallet", currency = "EUR", startDate = "2026-11-0
 async function noteLeg(cash: string, date: string, amount = "18", counterpart = main) {
   const { body } = await call(
     "POST",
-    `/households/${home}/accounts/${cash}/transactions`,
+    `/realms/${seededRealm.id}/households/${home}/accounts/${cash}/transactions`,
     `{"date":"${date}","amount":{"amount":${amount},"currency":"EUR"},"description":"ATM","counterpart_account_id":"${counterpart}"}`,
   );
   return body as AccountTransaction;
@@ -49,18 +50,22 @@ async function noteLeg(cash: string, date: string, amount = "18", counterpart = 
 const suggestions = (cash: string, row = cafeRow) =>
   call(
     "GET",
-    `/households/${home}/imported-transactions/${row}/transfer-suggestions?account_id=${cash}`,
+    `/realms/${seededRealm.id}/households/${home}/imported-transactions/${row}/transfer-suggestions?account_id=${cash}`,
   );
 
 const accept = (body: string, row = cafeRow) =>
-  call("POST", `/households/${home}/imported-transactions/${row}/accept`, body);
+  call(
+    "POST",
+    `/realms/${seededRealm.id}/households/${home}/imported-transactions/${row}/accept`,
+    body,
+  );
 
 const transactionsOfMonth = async (accountId: string, month: string) =>
   (
     (
       await call(
         "GET",
-        `/households/${home}/accounts/${accountId}/transactions?booking_month=${month}&limit=200`,
+        `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}/transactions?booking_month=${month}&limit=200`,
       )
     ).body as { items: AccountTransaction[] }
   ).items;
@@ -68,12 +73,15 @@ const transactionsOfMonth = async (accountId: string, month: string) =>
 const transactionsOf = (accountId: string) => transactionsOfMonth(accountId, "2026-11");
 
 const balanceOf = async (accountId: string) =>
-  ((await call("GET", `/households/${home}/accounts/${accountId}`)).body as Account).balance;
+  (
+    (await call("GET", `/realms/${seededRealm.id}/households/${home}/accounts/${accountId}`))
+      .body as Account
+  ).balance;
 
 const rowState = async (row = cafeRow) => {
   const { body } = await call(
     "GET",
-    `/households/${home}/accounts/${main}/imported-transactions?state=PENDING`,
+    `/realms/${seededRealm.id}/households/${home}/accounts/${main}/imported-transactions?state=PENDING`,
   );
   return (body as { items: ImportedTransaction[] }).items.some(
     ({ imported_transaction_id }) => imported_transaction_id === row,
@@ -117,7 +125,7 @@ describe("GET …/transfer-suggestions", () => {
 
     const { status, body } = await call(
       "GET",
-      `/households/${home}/imported-transactions/${cafeRow}/transfer-suggestions`,
+      `/realms/${seededRealm.id}/households/${home}/imported-transactions/${cafeRow}/transfer-suggestions`,
     );
 
     expect(status).toBe(200);
@@ -284,7 +292,10 @@ describe("POST …/accept with a Transfer", () => {
 
 describe("POST …/reverse on a Transfer leg", () => {
   const reverse = (transactionId: string) =>
-    call("POST", `/households/${home}/transactions/${transactionId}/reverse`);
+    call(
+      "POST",
+      `/realms/${seededRealm.id}/households/${home}/transactions/${transactionId}/reverse`,
+    );
   const legOn = async (accountId: string, counterpart: string) =>
     (await transactionsOf(accountId)).find(
       ({ counterpart_account_id, reversal_of_transaction_id }) =>
@@ -362,7 +373,7 @@ describe("POST …/reverse on a Transfer leg", () => {
     await noteLeg(wallet, "2026-10-15", "-5", purse);
     const closed = await call(
       "POST",
-      `/households/${home}/accounts/${purse}/months/2026-10/close`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${purse}/months/2026-10/close`,
       `{"statement_balance":{"amount":45.00,"currency":"EUR"},"counted_on":"2026-11-01"}`,
     );
     expect(closed.status).toBe(200);
@@ -390,7 +401,7 @@ describe("ImportedTransaction.account_id", () => {
   it("names the row's Account when listed and when Accepted", async () => {
     const { body } = await call(
       "GET",
-      `/households/${home}/accounts/${main}/imported-transactions`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${main}/imported-transactions`,
     );
     const { items } = body as { items: ImportedTransaction[] };
     expect(items.length).toBeGreaterThan(0);
@@ -409,7 +420,12 @@ describe("ImportedTransaction.category_suggestions", () => {
 
   const listed = async () =>
     (
-      (await call("GET", `/households/${home}/accounts/${main}/imported-transactions`)).body as {
+      (
+        await call(
+          "GET",
+          `/realms/${seededRealm.id}/households/${home}/accounts/${main}/imported-transactions`,
+        )
+      ).body as {
         items: ImportedTransaction[];
       }
     ).items;
@@ -443,7 +459,7 @@ describe("ImportedTransaction.category_suggestions", () => {
   it("leaves them out of a command's answer: Keep and Accept", async () => {
     const kept = await call(
       "POST",
-      `/households/${home}/imported-transactions/${duplicateRow}/keep`,
+      `/realms/${seededRealm.id}/households/${home}/imported-transactions/${duplicateRow}/keep`,
     );
     expect(kept.status).toBe(200);
     expect(kept.body).toMatchObject({ state: "PENDING" });
@@ -461,7 +477,7 @@ describe("loan and crypto wallet Accounts in Transfers", () => {
   async function addLoan(kind = "LOAN", withRow = false) {
     const { body } = await call(
       "POST",
-      `/households/${home}/accounts`,
+      `/realms/${seededRealm.id}/households/${home}/accounts`,
       `{"name":"Mortgage","kind":"${kind}","currency":"EUR","start_date":"2026-11-01"}`,
     );
     const loan = (body as Account).account_id;
@@ -527,7 +543,7 @@ describe("loan and crypto wallet Accounts in Transfers", () => {
       (
         await call(
           "GET",
-          `/households/${home}/imported-transactions/${loanRow}/transfer-suggestions`,
+          `/realms/${seededRealm.id}/households/${home}/imported-transactions/${loanRow}/transfer-suggestions`,
         )
       ).body,
     ).toMatchObject(refusedFor(loan));
@@ -539,7 +555,7 @@ describe("loan and crypto wallet Accounts in Transfers", () => {
 
     const { status, body } = await call(
       "POST",
-      `/households/${home}/accounts/${wallet}/transactions`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${wallet}/transactions`,
       `{"date":"2026-11-19","amount":{"amount":-5,"currency":"EUR"},"description":"To the loan","counterpart_account_id":"${loan}"}`,
     );
 
@@ -623,7 +639,10 @@ describe("a bank or credit card counterpart", () => {
 
     const named = (await suggestions(savings)).body as TransferSuggestionList;
     const all = (
-      await call("GET", `/households/${home}/imported-transactions/${cafeRow}/transfer-suggestions`)
+      await call(
+        "GET",
+        `/realms/${seededRealm.id}/households/${home}/imported-transactions/${cafeRow}/transfer-suggestions`,
+      )
     ).body as TransferSuggestionList;
 
     expect(named.legs.map(({ transaction_id }) => transaction_id)).toEqual([leg.transaction_id]);
@@ -699,7 +718,7 @@ describe("Accept both: a pending row on the counterpart", () => {
   const cardRowState = async (n: number) => {
     const { body } = await call(
       "GET",
-      `/households/${home}/accounts/${card}/imported-transactions`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${card}/imported-transactions`,
     );
     return (body as { items: ImportedTransaction[] }).items.find(
       ({ imported_transaction_id }) => imported_transaction_id === cardRowId(n),
@@ -808,7 +827,7 @@ describe("Accept both: a pending row on the counterpart", () => {
 
       const { status } = await call(
         "POST",
-        `/households/${home}/transactions/${reversed?.transaction_id ?? ""}/reverse`,
+        `/realms/${seededRealm.id}/households/${home}/transactions/${reversed?.transaction_id ?? ""}/reverse`,
       );
 
       expect(status).toBe(201);
@@ -914,7 +933,7 @@ describe("an Imported transaction's Other party", () => {
     const wallet = await addCash();
     await call(
       "POST",
-      `/households/${home}/accounts/${wallet}/transactions`,
+      `/realms/${seededRealm.id}/households/${home}/accounts/${wallet}/transactions`,
       `{"date":"2026-11-18","amount":{"amount":4.20,"currency":"EUR"},"description":"ATM","party":"Bol.com","counterpart_account_id":"${main}"}`,
     );
 

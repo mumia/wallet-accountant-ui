@@ -7,7 +7,8 @@ import { expectAccessible } from "./axe";
 // Main's Rent rows are Matched to Rent's Occurrences up to Nov 1; its Dec 1
 // row is suggested for Rent's Overdue Dec 1 Occurrence. Main's open month is
 // November.
-const home = "/households/0190f5f2-7c00-7000-8000-000000000001";
+const home =
+  "/realms/0190f5f2-7c00-7000-8000-000000000a01/households/0190f5f2-7c00-7000-8000-000000000001";
 const mainId = "0190f5f2-7c00-7000-8000-000000000101";
 const main = `${home}/accounts/${mainId}`;
 const scheduled = `${home}/scheduled`;

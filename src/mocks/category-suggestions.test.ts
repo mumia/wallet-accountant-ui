@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { components } from "../api/schema.gen";
 import { descriptionKey, similarity, similarityThreshold } from "./category-suggestions";
-import { fixtureRuleIds } from "./db";
+import { fixtureRuleIds, seededRealm } from "./db";
 
 const api = "http://localhost/api";
 const home = "0190f5f2-7c00-7000-8000-000000000001";
@@ -39,7 +39,7 @@ async function call(method: string, path: string, body?: unknown) {
 
 /** Home's Category ID by name; the IDs change with each reset of the mock. */
 async function category(name: string): Promise<string> {
-  const { body } = await call("GET", `/households/${home}/categories`);
+  const { body } = await call("GET", `/realms/${seededRealm.id}/households/${home}/categories`);
   const found = (body as { items: (Category & { children?: Category[] })[] }).items
     .flatMap((node) => [node, ...(node.children ?? [])])
     .find((candidate) => candidate.name === name);
@@ -52,7 +52,7 @@ async function category(name: string): Promise<string> {
 async function listed(account = main): Promise<ImportedTransaction[]> {
   const { body } = await call(
     "GET",
-    `/households/${home}/accounts/${account}/imported-transactions?limit=200`,
+    `/realms/${seededRealm.id}/households/${home}/accounts/${account}/imported-transactions?limit=200`,
   );
   return (body as { items: ImportedTransaction[] }).items;
 }
@@ -83,7 +83,7 @@ async function suggested(row: string, account = main): Promise<string[]> {
 }
 
 const rule = async (change: Record<string, unknown>) =>
-  call("POST", `/households/${home}/rules`, {
+  call("POST", `/realms/${seededRealm.id}/households/${home}/rules`, {
     name: "A Rule",
     enabled: true,
     conditions: { party: { operator: "CONTAINS", value: "x" } },
@@ -158,7 +158,11 @@ describe("Rule suggestions", () => {
   });
 
   it("leave out a disabled Rule, and a Party condition never holds without a Party", async () => {
-    await call("PATCH", `/households/${home}/rules/${fixtureRuleIds.salary}`, { enabled: false });
+    await call(
+      "PATCH",
+      `/realms/${seededRealm.id}/households/${home}/rules/${fixtureRuleIds.salary}`,
+      { enabled: false },
+    );
     await rule({ name: "Ikea", conditions: { party: { operator: "CONTAINS", value: "ikea" } } });
 
     expect(await suggested(rows.salary)).toEqual([]);
@@ -178,7 +182,11 @@ describe("Rule suggestions", () => {
 
 describe("the Category source an Accept records", () => {
   const accept = (row: string, body: unknown) =>
-    call("POST", `/households/${home}/imported-transactions/${row}/accept`, body);
+    call(
+      "POST",
+      `/realms/${seededRealm.id}/households/${home}/imported-transactions/${row}/accept`,
+      body,
+    );
   const sourceOf = async (row: string) =>
     (await listed()).find(({ imported_transaction_id }) => imported_transaction_id === row)
       ?.category_source;

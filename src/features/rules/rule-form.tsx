@@ -62,6 +62,7 @@ import {
 import { prefilledRuleValues } from "./rule-prefill";
 import { RulePreviewStep } from "./rule-preview-step";
 import { useUndoRuleApplication } from "./undo-rule-application";
+import { useRealmId } from "../../lib/realm-id";
 
 const directions = ["", "IN", "OUT"] as const;
 
@@ -92,6 +93,7 @@ export function RuleForm({
   /** A new Rule's values from a row in To review. */
   prefill?: NewRuleSearch | undefined;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("rules");
   const infoToast = useInfoToast();
   const undo = useUndoRuleApplication(householdId);
@@ -102,11 +104,15 @@ export function RuleForm({
   const fieldId = (name: string) => `${id}-${name}`;
   const errorId = (name: string) => `${id}-${name}-error`;
 
-  const path = { params: { path: { household_id: householdId } } };
-  const { data: tree } = api.useSuspenseQuery("get", "/households/{household_id}/categories", path);
+  const path = { params: { path: { realm_id: realmId, household_id: householdId } } };
+  const { data: tree } = api.useSuspenseQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/categories",
+    path,
+  );
   const { data: accounts } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts",
+    "/realms/{realm_id}/households/{household_id}/accounts",
     path,
   );
   const categories = useMemo(() => flattenCategories(tree.items), [tree]);
@@ -143,8 +149,11 @@ export function RuleForm({
       ? current.applyToPast
       : changesDefinition(rule, current) || enablesWithApply(rule, current, applyOnEnable);
 
-  const create = api.useMutation("post", "/households/{household_id}/rules");
-  const change = api.useMutation("patch", "/households/{household_id}/rules/{rule_id}");
+  const create = api.useMutation("post", "/realms/{realm_id}/households/{household_id}/rules");
+  const change = api.useMutation(
+    "patch",
+    "/realms/{realm_id}/households/{household_id}/rules/{rule_id}",
+  );
   const write = rule === undefined ? create : change;
 
   // Saving leaves the page on purpose; anything else with unsaved changes asks first.
@@ -157,13 +166,16 @@ export function RuleForm({
 
   const backToList = async () => {
     leaving.current = true;
-    await navigate({ to: "/households/$householdId/rules", params: { householdId } });
+    await navigate({
+      to: "/realms/$realmId/households/$householdId/rules",
+      params: { realmId, householdId },
+    });
   };
 
   /** The answer to a write sent with `count`, the count its preview gave, if it had one. */
   const options = (count?: number) => ({
     onSuccess: async ({ rule_application_id }: components["schemas"]["RuleWritten"]) => {
-      await refreshAfterRuleWrite(queryClient, householdId);
+      await refreshAfterRuleWrite(queryClient, realmId, householdId);
       if (rule_application_id !== undefined) {
         await refreshAfterRuleApplication(queryClient, householdId);
         infoToast(t("form.saved", { count: count ?? 0 }), {
@@ -214,7 +226,10 @@ export function RuleForm({
         return;
       }
       change.mutate(
-        { params: { path: { household_id: householdId, rule_id: rule.rule_id } }, body },
+        {
+          params: { path: { realm_id: realmId, household_id: householdId, rule_id: rule.rule_id } },
+          body,
+        },
         options(count),
       );
     } else {
@@ -244,8 +259,8 @@ export function RuleForm({
     <div className={`mx-auto grid gap-6 ${preview === undefined ? "max-w-2xl" : "max-w-5xl"}`}>
       <div className="grid gap-2">
         <Link
-          to="/households/$householdId/rules"
-          params={{ householdId }}
+          to="/realms/$realmId/households/$householdId/rules"
+          params={{ realmId, householdId }}
           className={buttonVariants({ variant: "link", className: "justify-self-start px-0" })}
         >
           <ChevronLeftIcon aria-hidden="true" />
@@ -498,8 +513,8 @@ export function RuleForm({
                       : t("form.save")}
                 </Button>
                 <Link
-                  to="/households/$householdId/rules"
-                  params={{ householdId }}
+                  to="/realms/$realmId/households/$householdId/rules"
+                  params={{ realmId, householdId }}
                   className={buttonVariants({ variant: "outline" })}
                 >
                   {t("form.cancel")}

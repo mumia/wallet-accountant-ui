@@ -50,6 +50,7 @@ import {
   type TransferChoice,
 } from "./to-review-query";
 import { TransferSuggestionsDialog, type Suggesting } from "./transfer-suggestions-dialog";
+import { useRealmId } from "../../lib/realm-id";
 
 interface ToReviewTabProps {
   householdId: string;
@@ -69,19 +70,20 @@ export function ToReviewTab({
   bookingMonth,
   suspectedOnly,
 }: ToReviewTabProps) {
+  const realmId = useRealmId();
   const { t } = useTranslation("toReview");
   const { api } = useApi();
   const navigate = useNavigate();
   const { data: account } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}",
-    { params: { path: { household_id: householdId, account_id: accountId } } },
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}",
+    { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
   );
   // The route's loader has fetched them already.
   const { data: accountMonths } = api.useSuspenseQuery(
     "get",
-    "/households/{household_id}/accounts/{account_id}/months",
-    { params: { path: { household_id: householdId, account_id: accountId } } },
+    "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months",
+    { params: { path: { realm_id: realmId, household_id: householdId, account_id: accountId } } },
   );
   // No month means all months: rows To review may wait in months not open yet.
   const month = bookingMonth ?? "all";
@@ -89,7 +91,7 @@ export function ToReviewTab({
     () => toReviewMonths(accountMonths.items, month === "all" ? undefined : month),
     [accountMonths, month],
   );
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
 
   if (account.awaiting_first_statement_import) {
     return (
@@ -97,7 +99,7 @@ export function ToReviewTab({
         <CardContent className="grid justify-items-start gap-3">
           <p>{t("awaiting")}</p>
           <Link
-            to="/households/$householdId/accounts/$accountId/statement-imports/new"
+            to="/realms/$realmId/households/$householdId/accounts/$accountId/statement-imports/new"
             params={params}
             className={buttonVariants()}
           >
@@ -109,7 +111,11 @@ export function ToReviewTab({
   }
 
   const show = (search: { booking_month?: MonthChoice; state?: "SUSPECTED_DUPLICATE" }) =>
-    navigate({ to: "/households/$householdId/accounts/$accountId/to-review", params, search });
+    navigate({
+      to: "/realms/$realmId/households/$householdId/accounts/$accountId/to-review",
+      params,
+      search,
+    });
 
   return (
     <section aria-label={t("title")} className="grid gap-3">
@@ -176,17 +182,22 @@ function ReviewLists({
   suspectedOnly: boolean;
   onShowAll: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("toReview");
   const { t: tCommon } = useTranslation();
   const { api, fetchClient } = useApi();
-  const categories = api.useQuery("get", "/households/{household_id}/categories", {
-    params: { path: { household_id: householdId } },
-  }).data?.items;
-  const accounts = api.useQuery("get", "/households/{household_id}/accounts", {
-    params: { path: { household_id: householdId } },
+  const categories = api.useQuery(
+    "get",
+    "/realms/{realm_id}/households/{household_id}/categories",
+    {
+      params: { path: { realm_id: realmId, household_id: householdId } },
+    },
+  ).data?.items;
+  const accounts = api.useQuery("get", "/realms/{realm_id}/households/{household_id}/accounts", {
+    params: { path: { realm_id: realmId, household_id: householdId } },
   }).data?.items;
   // Names a suggestion's Rules; until they load, a Rule's badge says "Rule".
-  const rules = useQuery(rulesQuery(fetchClient, householdId)).data;
+  const rules = useQuery(rulesQuery(fetchClient, realmId, householdId)).data;
   const queryClient = useQueryClient();
   const suspectedQuery = useAllRows(householdId, accountId, "SUSPECTED_DUPLICATE", month, true);
   const pendingMonth = useAllRows(
@@ -224,8 +235,8 @@ function ReviewLists({
   // Make a Rule (spec, "Make a Rule from a row"): the new Rule form, pre-filled from the row.
   const makeRule = (row: ImportedTransaction, categoryId: string | undefined) =>
     void navigate({
-      to: "/households/$householdId/rules/new",
-      params: { householdId },
+      to: "/realms/$realmId/households/$householdId/rules/new",
+      params: { realmId, householdId },
       search: ruleFromRow(row, categoryId, kindOf),
     });
   // A Pending row booked after the open month waits for its month to open. A
@@ -401,7 +412,7 @@ function ReviewLists({
         ...api.queryOptions(
           "get",
           suggestionsPath,
-          suggestionsParams(householdId, id, counterpart.account_id),
+          suggestionsParams(realmId, householdId, id, counterpart.account_id),
         ),
         staleTime: 0,
       });
@@ -430,8 +441,8 @@ function ReviewLists({
     label: t("viewInTransactions"),
     onClick: () =>
       void navigate({
-        to: "/households/$householdId/accounts/$accountId/transactions",
-        params: { householdId, accountId },
+        to: "/realms/$realmId/households/$householdId/accounts/$accountId/transactions",
+        params: { realmId, householdId, accountId },
       }),
   };
 
@@ -834,8 +845,9 @@ function Empty({
   suspectedOnly: boolean;
   onShowAll: () => void;
 }) {
+  const realmId = useRealmId();
   const { t } = useTranslation("toReview");
-  const params = { householdId, accountId };
+  const params = { realmId, householdId, accountId };
   return (
     <Card>
       <CardContent className="grid justify-items-start gap-3">
@@ -846,7 +858,7 @@ function Empty({
           <>
             <p>{t("empty.none")}</p>
             <Link
-              to="/households/$householdId/accounts/$accountId/transactions"
+              to="/realms/$realmId/households/$householdId/accounts/$accountId/transactions"
               params={params}
               className={buttonVariants({ variant: "outline" })}
             >
@@ -861,7 +873,7 @@ function Empty({
                 {t("empty.showAllMonths")}
               </Button>
               <Link
-                to="/households/$householdId/accounts/$accountId/months/$bookingMonth"
+                to="/realms/$realmId/households/$householdId/accounts/$accountId/months/$bookingMonth"
                 params={{ ...params, bookingMonth: month }}
                 className={buttonVariants({ variant: "outline" })}
               >
