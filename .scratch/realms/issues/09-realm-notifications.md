@@ -1,6 +1,6 @@
 # 09: Realm Notifications
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 06
 Waits on backend: no.
 

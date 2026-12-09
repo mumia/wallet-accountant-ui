@@ -1,6 +1,6 @@
 # 07: Admissions and Operators
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 06
 Waits on backend: no.
 

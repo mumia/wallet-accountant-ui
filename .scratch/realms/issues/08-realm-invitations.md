@@ -1,6 +1,6 @@
 # 08: Realm Invitations
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 06
 Waits on backend: no.
 
