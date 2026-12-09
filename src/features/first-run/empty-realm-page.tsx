@@ -6,11 +6,13 @@ import { useApi } from "../../api/context";
 import { buttonVariants } from "../../components/ui/button";
 import { saveLastLocation } from "../../lib/last-location";
 import { useRealmId } from "../../lib/realm-id";
+import { RealmRow } from "../../components/realm-row";
 import { FirstRunCard } from "./first-run-card";
 
 /**
  * A Realm with no Households of the User's (realms spec, "Routes"): they're
- * offered to create one. The Realm's layout route has read the Realm.
+ * offered to create one, under the Realm row, which names the Realm and
+ * switches to another. The Realm's layout route has read the Realm.
  */
 export function EmptyRealmPage() {
   const { t } = useTranslation("firstRun");
@@ -28,6 +30,7 @@ export function EmptyRealmPage() {
     <FirstRunCard
       title={t("emptyRealm.title")}
       description={t("emptyRealm.description", { realm: realm.name })}
+      above={<RealmRow />}
     >
       <Link to="/realms/$realmId/households/new" params={{ realmId }} className={buttonVariants()}>
         {t("emptyRealm.create")}

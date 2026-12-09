@@ -8,6 +8,9 @@ import { RealmIdProvider } from "../../../lib/realm-id";
 // admitted to answers 404, which shows Not-a-member for now.
 export const Route = createFileRoute("/realms/$realmId")({
   loader: async ({ context: { api, queryClient }, params: { realmId } }) => {
+    // The Realm row names the Realm from the list, read alongside. Its failure
+    // is left to the row's own read, so the Realm's 404 comes first.
+    const realms = queryClient.query(api.queryOptions("get", "/realms")).catch(() => undefined);
     try {
       await queryClient.query(
         api.queryOptions("get", "/realms/{realm_id}", { params: { path: { realm_id: realmId } } }),
@@ -18,6 +21,7 @@ export const Route = createFileRoute("/realms/$realmId")({
       }
       throw error;
     }
+    await realms;
   },
   errorComponent: HouseholdError,
   component: function RealmLayout() {

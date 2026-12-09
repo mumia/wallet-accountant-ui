@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { expectAccessible } from "./axe";
+import { expectAccessible, menuOpen } from "./axe";
 
 // The default mock scenario (src/mocks/db.ts): "Home" with Main (a balance) and
 // Credit card (awaiting its first Statement import), and "Cabin" with no Accounts.
@@ -65,7 +65,7 @@ test("switching Households changes the URL, and back and forward work", async ({
   await page.goto(home);
   await page.getByRole("button", { name: /^Household/ }).click();
   await expect(page.getByRole("menuitemradio", { name: "Home" })).toBeChecked();
-  await expectAccessible(page);
+  await expectAccessible(page, menuOpen);
   await page.getByRole("menuitemradio", { name: "Cabin" }).click();
 
   await expect(page).toHaveURL(cabin);

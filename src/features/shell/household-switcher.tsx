@@ -70,7 +70,12 @@ export function HouseholdSwitcher({
               }}
             >
               {households.map((household) => (
-                <DropdownMenuRadioItem key={household.household_id} value={household.household_id}>
+                // The shell stays mounted across Households, so the menu closes itself.
+                <DropdownMenuRadioItem
+                  key={household.household_id}
+                  value={household.household_id}
+                  closeOnClick
+                >
                   {household.name}
                 </DropdownMenuRadioItem>
               ))}
