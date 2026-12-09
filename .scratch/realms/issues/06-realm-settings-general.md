@@ -1,6 +1,6 @@
 # 06: The Realm settings shell and General
 
-Status: claimed
+Status: resolved
 Blocked by: 04
 Waits on backend: no.
 
