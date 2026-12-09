@@ -9,6 +9,7 @@ import {
   neighbourRealm,
   seededHousehold,
   seededRealm,
+  withoutAdmission,
 } from "./db";
 
 const api = "http://localhost/api";
@@ -237,5 +238,34 @@ describe("the Realm's Households", () => {
       ).items.map(({ name }) => name);
     expect(await names(seededRealm.id)).toEqual([seededHousehold.name, "Cabin"]);
     expect(await names(neighbourRealm.id)).toEqual(["Flat", "Boat"]);
+  });
+});
+
+describe("a revoked Admission (`?mock-revoke-me`)", () => {
+  it("takes the Realm away, and the rest stays", async () => {
+    mockDb.reset("multi-realm");
+
+    mockDb.write(withoutAdmission(mockDb.read(), neighbourRealm.id));
+
+    expect((await realms()).items.map(({ id }) => id)).toEqual([seededRealm.id]);
+    expect((await call("GET", `/realms/${neighbourRealm.id}`)).status).toBe(404);
+    expect((await call("GET", `/realms/${neighbourRealm.id}/households`)).status).toBe(404);
+    expect((await call("GET", `/realms/${seededRealm.id}/households`)).status).toBe(200);
+  });
+
+  it("leaves the User Unregistered when it was their last", async () => {
+    mockDb.write(withoutAdmission(mockDb.read(), seededRealm.id));
+
+    const registrationRequired = problem("/problems/registration-required");
+    expect(await call("GET", "/realms")).toEqual({ status: 403, body: registrationRequired });
+    expect(await call("GET", "/me")).toEqual({ status: 403, body: registrationRequired });
+    expect(
+      await call("GET", `/realms/${seededRealm.id}/households/${seededHousehold.household_id}`),
+    ).toEqual({
+      status: 403,
+      body: registrationRequired,
+    });
+    // The Realm itself is 404 to the Unregistered, as in the backend.
+    expect((await call("GET", `/realms/${seededRealm.id}`)).status).toBe(404);
   });
 });

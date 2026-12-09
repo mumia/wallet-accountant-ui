@@ -286,6 +286,16 @@ export function withRealm(
   };
 }
 
+/**
+ * `state` with the mock User's Admission to `realmId` revoked, as if by an
+ * Operator in another browser (`?mock-revoke-me`, src/mocks/browser.ts): the
+ * Realm and its Households are no longer theirs; with no Realm left they are
+ * Unregistered.
+ */
+export function withoutAdmission(state: MockState, realmId: string): MockState {
+  return { ...state, realms: state.realms.filter(({ id }) => id !== realmId) };
+}
+
 /** `state` with the mock User no longer a member of `householdId`, in whichever Realm. */
 export function withoutHousehold(state: MockState, householdId: string): MockState {
   return {

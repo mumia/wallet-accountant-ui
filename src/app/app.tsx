@@ -6,6 +6,7 @@ import { AuthProvider } from "react-oidc-context";
 import { createApi } from "../api/client";
 import { ApiContext } from "../api/context";
 import { Toaster } from "../components/toaster";
+import { handleApiError } from "./api-errors";
 import type { Config } from "./config";
 import { createQueryClient } from "./query-client";
 import { createAppRouter } from "./router";
@@ -17,13 +18,22 @@ export function App({ config }: { config: Config }) {
   const [wiring] = useState(() => {
     const session = createSession(config);
     const api = createApi({ baseUrl: config.apiBaseUrl, auth: session.apiAuth });
-    const queryClient = createQueryClient();
-    return {
-      session,
-      api,
-      queryClient,
-      router: createAppRouter({ api: api.api, fetchClient: api.fetchClient, queryClient }),
-    };
+    // App-wide failures need the router, which needs the query client.
+    const queryClient = createQueryClient({
+      onApiError: (error) => {
+        handleApiError(error, {
+          pathname: () => router.latestLocation.pathname,
+          toRegister: () =>
+            void router.navigate({
+              to: "/register",
+              search: { reason: "no-admission" },
+              replace: true,
+            }),
+        });
+      },
+    });
+    const router = createAppRouter({ api: api.api, fetchClient: api.fetchClient, queryClient });
+    return { session, api, queryClient, router };
   });
 
   return (

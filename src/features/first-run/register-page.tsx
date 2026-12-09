@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { InfoIcon } from "lucide-react";
 import { useId } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -11,6 +12,7 @@ import { useApi } from "../../api/context";
 import { errorStatus } from "../../api/problem";
 import type { components } from "../../api/schema.gen";
 import { FormAlert } from "../../components/form-alert";
+import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../../components/ui/field";
 import { Input } from "../../components/ui/input";
@@ -23,8 +25,16 @@ type Redemption = components["schemas"]["Redemption"];
 /**
  * Redeem an Invitation (spec, "First run"): for someone signed in who isn't a
  * User yet. `invitationCode` comes from an Invitation link and only prefills.
+ * `noAdmission`: the User lost their last Admission and was sent here (realms
+ * spec, "Losing your place").
  */
-export function RegisterPage({ invitationCode }: { invitationCode?: string | undefined }) {
+export function RegisterPage({
+  invitationCode,
+  noAdmission = false,
+}: {
+  invitationCode?: string | undefined;
+  noAdmission?: boolean;
+}) {
   const { t } = useTranslation("firstRun");
   const { t: tCommon } = useTranslation();
   const auth = useAuth();
@@ -93,6 +103,12 @@ export function RegisterPage({ invitationCode }: { invitationCode?: string | und
         }}
       >
         <FieldGroup>
+          {noAdmission && (
+            <Alert>
+              <InfoIcon aria-hidden="true" />
+              <AlertDescription>{t("register.noAdmission")}</AlertDescription>
+            </Alert>
+          )}
           {failure !== undefined && <FormAlert error={failure} />}
           <Field data-invalid={codeError !== undefined}>
             <FieldLabel htmlFor={codeId}>{t("register.code")}</FieldLabel>

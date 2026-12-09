@@ -6,7 +6,8 @@
     "codeRequired": "Type the Invitation code you were given",
     "codeTooLong": "An Invitation code has at most 256 characters",
     "redeem": "Redeem",
-    "redeeming": "Redeeming…"
+    "redeeming": "Redeeming…",
+    "noAdmission": "You're no longer admitted to any Realm. Redeem a new Invitation to get back in."
   },
   "createHousehold": {
     "title": "Create your Household",
