@@ -1,6 +1,6 @@
 # 04: The Realm row and switching Realms
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 02
 Waits on backend: no.
 

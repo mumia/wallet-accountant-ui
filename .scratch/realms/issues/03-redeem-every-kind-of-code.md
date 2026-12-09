@@ -1,6 +1,6 @@
 # 03: Redeem every kind of code
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 02
 Waits on backend: no.
 

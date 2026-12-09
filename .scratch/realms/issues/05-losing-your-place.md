@@ -1,6 +1,6 @@
 # 05: Unregistered and no longer admitted
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 02
 Waits on backend: no.
 
