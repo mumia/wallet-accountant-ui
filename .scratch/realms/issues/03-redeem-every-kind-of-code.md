@@ -1,6 +1,6 @@
 # 03: Redeem every kind of code
 
-Status: claimed
+Status: resolved
 Blocked by: 02
 Waits on backend: no.
 
