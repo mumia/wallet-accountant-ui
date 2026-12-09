@@ -38,3 +38,17 @@ export const comboboxListOpen = {
   "aria-hidden-focus":
     "Base UI hides the page only while the list is open, and leaving the input closes it",
 };
+
+/**
+ * A Base UI Menu that is open puts a focus guard each side of its trigger:
+ * aria-hidden, tabbable, and only there to move focus into the menu. axe lets
+ * them through when it sees a modal open, which it guesses from five points of
+ * the viewport all landing on the menu's backdrop. The backdrop leaves a hole
+ * over the trigger, so a trigger under one of those points (the Household
+ * switcher, below the Realm row, sits under the top-left one) turns the guess,
+ * and the guards, into a violation.
+ */
+export const menuOpen = {
+  "aria-hidden-focus":
+    "Base UI's focus guards beside an open menu's trigger only move focus into the menu",
+};

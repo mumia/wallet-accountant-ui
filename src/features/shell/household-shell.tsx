@@ -36,6 +36,7 @@ import { saveLastLocation } from "../../lib/last-location";
 import { notificationsInterval } from "../../lib/notifications";
 import { HouseholdSwitcher } from "./household-switcher";
 import { NotAMemberError } from "./not-a-member";
+import { RealmRow } from "../../components/realm-row";
 import { NotificationsBell } from "./notifications-bell";
 import { UserMenu } from "./user-menu";
 import { useRealmId } from "../../lib/realm-id";
@@ -80,6 +81,7 @@ export function HouseholdShell({
     <SidebarProvider>
       <Sidebar>
         <SidebarHeader>
+          <SidebarRealmRow />
           <div className="flex items-center gap-1">
             <HouseholdSwitcher current={household} households={households.items} />
             <NotificationsBell householdId={householdId} />
@@ -179,6 +181,19 @@ export function HouseholdShell({
         </div>
       </SidebarInset>
     </SidebarProvider>
+  );
+}
+
+/** The Realm row in the sidebar, which closes the drawer when it switches Realms. */
+function SidebarRealmRow() {
+  const { setOpenMobile } = useSidebar();
+  return (
+    <RealmRow
+      className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+      onSwitch={() => {
+        setOpenMobile(false);
+      }}
+    />
   );
 }
 

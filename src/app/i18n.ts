@@ -8,6 +8,7 @@ import accounts from "../locales/en/accounts.json";
 import categories from "../locales/en/categories.json";
 import budgets from "../locales/en/budgets.json";
 import members from "../locales/en/members.json";
+import realms from "../locales/en/realms.json";
 import rules from "../locales/en/rules.json";
 import scheduled from "../locales/en/scheduled.json";
 import connections from "../locales/en/connections.json";
@@ -22,6 +23,7 @@ export const resources = {
     common,
     firstRun,
     shell,
+    realms,
     accounts,
     categories,
     rules,
