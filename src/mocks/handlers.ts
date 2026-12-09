@@ -13,6 +13,7 @@ import {
 } from "./db";
 import { badRequest, http, withExactAmounts } from "./http";
 import { withCounts } from "./months";
+import { admissionHandlers } from "./admission-handlers";
 import { accountHandlers, checkOpeningCount, openingBalanceTransaction } from "./account-handlers";
 import { budgetHandlers } from "./budget-handlers";
 import { mergedOnMove } from "./budgets";
@@ -147,6 +148,7 @@ export function createHandlers(db: MockDb) {
 
     ...realmGuard(db),
     ...realmHandlers(db),
+    ...admissionHandlers(db),
 
     http.get("/currencies", ({ response }) =>
       response(200).json({
