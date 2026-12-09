@@ -1,6 +1,6 @@
 # 05: Unregistered and no longer admitted
 
-Status: claimed
+Status: resolved
 Blocked by: 02
 Waits on backend: no.
 
