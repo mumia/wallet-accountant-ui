@@ -1,6 +1,6 @@
 # 10: Real-stack smoke test: Realms
 
-Status: claimed
+Status: resolved
 Blocked by: 03, 07, 08
 Waits on backend: no.
 
@@ -41,3 +41,5 @@ A smoke test on the real stack, following the existing smoke pattern (see the Ma
 
 1. In `../wallet-accountant`, at v0.18.0 or later: `make local-down`, once that cluster can go.
 2. Here: `make local-smoke` (add `SMOKE_KEEP=1` to keep the cluster afterwards; `WA_REPO=…` if the backend isn't at `../wallet-accountant`). It needs docker, k3d, kubectl, flux, mkcert, curl, jq and openssl on the host. A failed run's traces and screenshots are in `bin/smoke-results`.
+
+Smoke run on 2026-12-09 against wallet-accountant v0.18.0-1-g768c8e8: `make local-smoke` passed in 752s (browser test 49.8s), first try, no selector changes needed.
