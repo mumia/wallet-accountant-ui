@@ -134,6 +134,8 @@ describe("POST /redemptions", () => {
       status: 422,
       body: problem("/problems/invalid-realm"),
     });
+    // Neither refusal admits to the Realm or uses the code.
+    expect((await realms()).items.map(({ id }) => id)).toEqual([seededRealm.id]);
 
     expect(await redeem("BOOTSTRAP-2026", " The Silvas ")).toEqual({
       status: 201,
@@ -206,6 +208,10 @@ describe("POST /registrations", () => {
     mockDb.reset("new-user");
     expect((await register("BOOTSTRAP-2026")).body).toEqual(
       problem("/problems/realm-name-required"),
+    );
+    expect((await call("GET", "/me")).status).toBe(403);
+    expect((await register("BOOTSTRAP-2026", " ")).body).toEqual(
+      problem("/problems/invalid-realm"),
     );
     expect((await call("GET", "/me")).status).toBe(403);
     expect((await register("BOOTSTRAP-2026", "The Silvas")).body).toEqual({

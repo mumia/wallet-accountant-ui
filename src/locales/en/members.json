@@ -26,7 +26,8 @@
       "copyCode": "Copy code",
       "copied": "Copied",
       "warning": "It works once and expires {{expires}}. You won't see this code again after you close this dialog.",
-      "done": "Done"
+      "done": "Done",
+      "admitted": "They'll also be admitted to {{realm}}."
     },
     "revokeDialog": {
       "title": "Revoke this Invitation?",
