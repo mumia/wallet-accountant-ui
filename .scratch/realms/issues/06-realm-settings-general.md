@@ -1,6 +1,6 @@
 # 06: The Realm settings shell and General
 
-Status: ready-for-agent
+Status: claimed
 Blocked by: 04
 Waits on backend: no.
 
