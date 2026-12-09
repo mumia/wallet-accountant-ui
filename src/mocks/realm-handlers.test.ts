@@ -9,6 +9,7 @@ import {
   neighbourRealm,
   seededHousehold,
   seededRealm,
+  withDemotion,
   withoutAdmission,
 } from "./db";
 
@@ -273,5 +274,68 @@ describe("a revoked Admission (`?mock-revoke-me`)", () => {
     });
     // The Realm itself is 404 to the Unregistered, as in the backend.
     expect((await call("GET", `/realms/${seededRealm.id}`)).status).toBe(404);
+  });
+});
+
+describe("PATCH /realms/{realm_id} (changeRealm)", () => {
+  const rename = (realmId: string, name: unknown) => call("PATCH", `/realms/${realmId}`, { name });
+
+  it("renames the Realm for an Operator, trimmed, and lists it so", async () => {
+    expect(await rename(seededRealm.id, "  The Silvas ")).toEqual({
+      status: 200,
+      body: { id: seededRealm.id, name: "The Silvas", is_operator: true },
+    });
+    expect((await realms()).items).toEqual([
+      { id: seededRealm.id, name: "The Silvas", is_operator: true },
+    ]);
+    expect((await call("GET", `/realms/${seededRealm.id}`)).body).toMatchObject({
+      name: "The Silvas",
+    });
+  });
+
+  it("refuses a name of only spaces with invalid-realm, and an empty or too long one with 400", async () => {
+    expect(await rename(seededRealm.id, "   ")).toEqual({
+      status: 422,
+      body: problem("/problems/invalid-realm"),
+    });
+    expect((await rename(seededRealm.id, "")).status).toBe(400);
+    expect((await rename(seededRealm.id, "x".repeat(201))).status).toBe(400);
+    expect((await realms()).items[0]?.name).toBe(seededRealm.name);
+  });
+
+  it("answers operator-required to someone admitted who isn't an Operator, before checking the name", async () => {
+    mockDb.reset("member-only");
+
+    expect(await rename(seededRealm.id, "   ")).toEqual({
+      status: 403,
+      body: problem("/problems/operator-required"),
+    });
+    expect((await realms()).items[0]?.name).toBe(seededRealm.name);
+  });
+
+  it("answers 404 for a Realm the caller isn't admitted to", async () => {
+    expect((await rename(neighbourRealm.id, "Ours now")).status).toBe(404);
+  });
+});
+
+describe("a demotion from another browser (`?mock-demote-me`)", () => {
+  it("answers the next Operator-only call operator-required, and the User is no longer an Operator", async () => {
+    mockDb.write(withDemotion(mockDb.read()));
+
+    expect(await call("PATCH", `/realms/${seededRealm.id}`, { name: "The Silvas" })).toEqual({
+      status: 403,
+      body: problem("/problems/operator-required"),
+    });
+    expect((await realms()).items).toEqual([
+      { id: seededRealm.id, name: seededRealm.name, is_operator: false },
+    ]);
+  });
+
+  it("waits for an Operator-only call: others go through", async () => {
+    mockDb.write(withDemotion(mockDb.read()));
+
+    expect((await realms()).items[0]?.is_operator).toBe(true);
+    expect((await call("GET", `/realms/${seededRealm.id}/households`)).status).toBe(200);
+    expect((await realms()).items[0]?.is_operator).toBe(true);
   });
 });

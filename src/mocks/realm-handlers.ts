@@ -88,7 +88,31 @@ const alreadyRegistered: Problem = {
   detail:
     "This identity is already a User admitted to a Realm. Redeem the code with POST /redemptions.",
 };
+export const operatorRequired: Problem = {
+  type: "/problems/operator-required",
+  title: "Operator required",
+  status: 403,
+  detail: "Only an Operator of the Realm may do this.",
+};
 const notFound: Problem = { type: "about:blank", title: "Not Found", status: 404 };
+
+/**
+ * The 403 `operator-required` every Operator-only operation of `realmId`
+ * answers someone admitted who isn't one of its Operators, or undefined for
+ * an Operator. `realmGuard` has already answered 404 for anyone not admitted.
+ * A pending `?mock-demote-me` demotes the mock User here, first.
+ */
+export function operatorRefusal(db: MockDb, realmId: string): Problem | undefined {
+  let state = db.read();
+  if (state.demotion === true) {
+    state = withRealm({ ...state, demotion: false }, realmId, (realm) => ({
+      ...realm,
+      isOperator: false,
+    }));
+    db.write(state);
+  }
+  return realmOf(state, realmId)?.isOperator === true ? undefined : operatorRequired;
+}
 
 /** What an unused code redeems, if it is one: a fixed code, or one a member issued. */
 function invitationFor(state: MockState, code: string): FixedInvitation | undefined {
@@ -258,6 +282,31 @@ export function realmHandlers(db: MockDb) {
 
     http.get("/realms/{realm_id}", ({ params, response }) => {
       const realm = realmOf(db.read(), params.realm_id);
+      return realm === undefined
+        ? response(404).json(notFound)
+        : response(200).json(realmOut(realm));
+    }),
+
+    // In the backend's order: the body's schema, the Realm, the Operator, the name.
+    http.patch("/realms/{realm_id}", async ({ params, request, response }) => {
+      const { name } = await request.json();
+      if (realmNameOutOfBounds(name)) {
+        return response.untyped(badRequest("Invalid value for: name."));
+      }
+      if (realmOf(db.read(), params.realm_id) === undefined) {
+        return response(404).json(notFound);
+      }
+      const refusal = operatorRefusal(db, params.realm_id);
+      if (refusal !== undefined) {
+        return response(403).json(refusal);
+      }
+      const trimmed = name.trim();
+      if (trimmed === "") {
+        return response(422).json(invalidRealm);
+      }
+      const next = withRealm(db.read(), params.realm_id, (realm) => ({ ...realm, name: trimmed }));
+      db.write(next);
+      const realm = realmOf(next, params.realm_id);
       return realm === undefined
         ? response(404).json(notFound)
         : response(200).json(realmOut(realm));

@@ -15,8 +15,14 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as RealmsRealmIdRouteRouteImport } from './routes/realms/$realmId/route'
 import { Route as RealmsRealmIdIndexRouteImport } from './routes/realms/$realmId/index'
+import { Route as RealmsRealmIdSettingsRouteRouteImport } from './routes/realms/$realmId/settings/route'
 import { Route as RealmsRealmIdHouseholdsHouseholdIdRouteRouteImport } from './routes/realms/$realmId/households/$householdId/route'
 import { Route as RealmsRealmIdHouseholdsNewRouteImport } from './routes/realms/$realmId/households/new'
+import { Route as RealmsRealmIdSettingsIndexRouteImport } from './routes/realms/$realmId/settings/index'
+import { Route as RealmsRealmIdSettingsAdmissionsRouteImport } from './routes/realms/$realmId/settings/admissions'
+import { Route as RealmsRealmIdSettingsGeneralRouteImport } from './routes/realms/$realmId/settings/general'
+import { Route as RealmsRealmIdSettingsInvitationsRouteImport } from './routes/realms/$realmId/settings/invitations'
+import { Route as RealmsRealmIdSettingsNotificationsRouteImport } from './routes/realms/$realmId/settings/notifications'
 import { Route as RealmsRealmIdHouseholdsHouseholdIdIndexRouteImport } from './routes/realms/$realmId/households/$householdId/index'
 import { Route as RealmsRealmIdHouseholdsHouseholdIdBudgetsRouteImport } from './routes/realms/$realmId/households/$householdId/budgets'
 import { Route as RealmsRealmIdHouseholdsHouseholdIdCategoriesRouteImport } from './routes/realms/$realmId/households/$householdId/categories'
@@ -71,6 +77,12 @@ const RealmsRealmIdIndexRoute = RealmsRealmIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => RealmsRealmIdRouteRoute,
 } as any)
+const RealmsRealmIdSettingsRouteRoute =
+  RealmsRealmIdSettingsRouteRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => RealmsRealmIdRouteRoute,
+  } as any)
 const RealmsRealmIdHouseholdsHouseholdIdRouteRoute =
   RealmsRealmIdHouseholdsHouseholdIdRouteRouteImport.update({
     id: '/households/$householdId',
@@ -82,6 +94,36 @@ const RealmsRealmIdHouseholdsNewRoute =
     id: '/households/new',
     path: '/households/new',
     getParentRoute: () => RealmsRealmIdRouteRoute,
+  } as any)
+const RealmsRealmIdSettingsIndexRoute =
+  RealmsRealmIdSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => RealmsRealmIdSettingsRouteRoute,
+  } as any)
+const RealmsRealmIdSettingsAdmissionsRoute =
+  RealmsRealmIdSettingsAdmissionsRouteImport.update({
+    id: '/admissions',
+    path: '/admissions',
+    getParentRoute: () => RealmsRealmIdSettingsRouteRoute,
+  } as any)
+const RealmsRealmIdSettingsGeneralRoute =
+  RealmsRealmIdSettingsGeneralRouteImport.update({
+    id: '/general',
+    path: '/general',
+    getParentRoute: () => RealmsRealmIdSettingsRouteRoute,
+  } as any)
+const RealmsRealmIdSettingsInvitationsRoute =
+  RealmsRealmIdSettingsInvitationsRouteImport.update({
+    id: '/invitations',
+    path: '/invitations',
+    getParentRoute: () => RealmsRealmIdSettingsRouteRoute,
+  } as any)
+const RealmsRealmIdSettingsNotificationsRoute =
+  RealmsRealmIdSettingsNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => RealmsRealmIdSettingsRouteRoute,
   } as any)
 const RealmsRealmIdHouseholdsHouseholdIdIndexRoute =
   RealmsRealmIdHouseholdsHouseholdIdIndexRouteImport.update({
@@ -260,9 +302,15 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/realms/$realmId': typeof RealmsRealmIdRouteRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/realms/$realmId/settings': typeof RealmsRealmIdSettingsRouteRouteWithChildren
   '/realms/$realmId/': typeof RealmsRealmIdIndexRoute
   '/realms/$realmId/households/$householdId': typeof RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren
   '/realms/$realmId/households/new': typeof RealmsRealmIdHouseholdsNewRoute
+  '/realms/$realmId/settings/admissions': typeof RealmsRealmIdSettingsAdmissionsRoute
+  '/realms/$realmId/settings/general': typeof RealmsRealmIdSettingsGeneralRoute
+  '/realms/$realmId/settings/invitations': typeof RealmsRealmIdSettingsInvitationsRoute
+  '/realms/$realmId/settings/notifications': typeof RealmsRealmIdSettingsNotificationsRoute
+  '/realms/$realmId/settings/': typeof RealmsRealmIdSettingsIndexRoute
   '/realms/$realmId/households/$householdId/budgets': typeof RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute
   '/realms/$realmId/households/$householdId/categories': typeof RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute
   '/realms/$realmId/households/$householdId/members': typeof RealmsRealmIdHouseholdsHouseholdIdMembersRoute
@@ -294,6 +342,11 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/realms/$realmId': typeof RealmsRealmIdIndexRoute
   '/realms/$realmId/households/new': typeof RealmsRealmIdHouseholdsNewRoute
+  '/realms/$realmId/settings/admissions': typeof RealmsRealmIdSettingsAdmissionsRoute
+  '/realms/$realmId/settings/general': typeof RealmsRealmIdSettingsGeneralRoute
+  '/realms/$realmId/settings/invitations': typeof RealmsRealmIdSettingsInvitationsRoute
+  '/realms/$realmId/settings/notifications': typeof RealmsRealmIdSettingsNotificationsRoute
+  '/realms/$realmId/settings': typeof RealmsRealmIdSettingsIndexRoute
   '/realms/$realmId/households/$householdId/budgets': typeof RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute
   '/realms/$realmId/households/$householdId/categories': typeof RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute
   '/realms/$realmId/households/$householdId/members': typeof RealmsRealmIdHouseholdsHouseholdIdMembersRoute
@@ -324,9 +377,15 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/realms/$realmId': typeof RealmsRealmIdRouteRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/realms/$realmId/settings': typeof RealmsRealmIdSettingsRouteRouteWithChildren
   '/realms/$realmId/': typeof RealmsRealmIdIndexRoute
   '/realms/$realmId/households/$householdId': typeof RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren
   '/realms/$realmId/households/new': typeof RealmsRealmIdHouseholdsNewRoute
+  '/realms/$realmId/settings/admissions': typeof RealmsRealmIdSettingsAdmissionsRoute
+  '/realms/$realmId/settings/general': typeof RealmsRealmIdSettingsGeneralRoute
+  '/realms/$realmId/settings/invitations': typeof RealmsRealmIdSettingsInvitationsRoute
+  '/realms/$realmId/settings/notifications': typeof RealmsRealmIdSettingsNotificationsRoute
+  '/realms/$realmId/settings/': typeof RealmsRealmIdSettingsIndexRoute
   '/realms/$realmId/households/$householdId/budgets': typeof RealmsRealmIdHouseholdsHouseholdIdBudgetsRoute
   '/realms/$realmId/households/$householdId/categories': typeof RealmsRealmIdHouseholdsHouseholdIdCategoriesRoute
   '/realms/$realmId/households/$householdId/members': typeof RealmsRealmIdHouseholdsHouseholdIdMembersRoute
@@ -359,9 +418,15 @@ export interface FileRouteTypes {
     | '/register'
     | '/realms/$realmId'
     | '/auth/callback'
+    | '/realms/$realmId/settings'
     | '/realms/$realmId/'
     | '/realms/$realmId/households/$householdId'
     | '/realms/$realmId/households/new'
+    | '/realms/$realmId/settings/admissions'
+    | '/realms/$realmId/settings/general'
+    | '/realms/$realmId/settings/invitations'
+    | '/realms/$realmId/settings/notifications'
+    | '/realms/$realmId/settings/'
     | '/realms/$realmId/households/$householdId/budgets'
     | '/realms/$realmId/households/$householdId/categories'
     | '/realms/$realmId/households/$householdId/members'
@@ -393,6 +458,11 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/realms/$realmId'
     | '/realms/$realmId/households/new'
+    | '/realms/$realmId/settings/admissions'
+    | '/realms/$realmId/settings/general'
+    | '/realms/$realmId/settings/invitations'
+    | '/realms/$realmId/settings/notifications'
+    | '/realms/$realmId/settings'
     | '/realms/$realmId/households/$householdId/budgets'
     | '/realms/$realmId/households/$householdId/categories'
     | '/realms/$realmId/households/$householdId/members'
@@ -422,9 +492,15 @@ export interface FileRouteTypes {
     | '/register'
     | '/realms/$realmId'
     | '/auth/callback'
+    | '/realms/$realmId/settings'
     | '/realms/$realmId/'
     | '/realms/$realmId/households/$householdId'
     | '/realms/$realmId/households/new'
+    | '/realms/$realmId/settings/admissions'
+    | '/realms/$realmId/settings/general'
+    | '/realms/$realmId/settings/invitations'
+    | '/realms/$realmId/settings/notifications'
+    | '/realms/$realmId/settings/'
     | '/realms/$realmId/households/$householdId/budgets'
     | '/realms/$realmId/households/$householdId/categories'
     | '/realms/$realmId/households/$householdId/members'
@@ -502,6 +578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RealmsRealmIdIndexRouteImport
       parentRoute: typeof RealmsRealmIdRouteRoute
     }
+    '/realms/$realmId/settings': {
+      id: '/realms/$realmId/settings'
+      path: '/settings'
+      fullPath: '/realms/$realmId/settings'
+      preLoaderRoute: typeof RealmsRealmIdSettingsRouteRouteImport
+      parentRoute: typeof RealmsRealmIdRouteRoute
+    }
     '/realms/$realmId/households/$householdId': {
       id: '/realms/$realmId/households/$householdId'
       path: '/households/$householdId'
@@ -515,6 +598,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/realms/$realmId/households/new'
       preLoaderRoute: typeof RealmsRealmIdHouseholdsNewRouteImport
       parentRoute: typeof RealmsRealmIdRouteRoute
+    }
+    '/realms/$realmId/settings/': {
+      id: '/realms/$realmId/settings/'
+      path: '/'
+      fullPath: '/realms/$realmId/settings/'
+      preLoaderRoute: typeof RealmsRealmIdSettingsIndexRouteImport
+      parentRoute: typeof RealmsRealmIdSettingsRouteRoute
+    }
+    '/realms/$realmId/settings/admissions': {
+      id: '/realms/$realmId/settings/admissions'
+      path: '/admissions'
+      fullPath: '/realms/$realmId/settings/admissions'
+      preLoaderRoute: typeof RealmsRealmIdSettingsAdmissionsRouteImport
+      parentRoute: typeof RealmsRealmIdSettingsRouteRoute
+    }
+    '/realms/$realmId/settings/general': {
+      id: '/realms/$realmId/settings/general'
+      path: '/general'
+      fullPath: '/realms/$realmId/settings/general'
+      preLoaderRoute: typeof RealmsRealmIdSettingsGeneralRouteImport
+      parentRoute: typeof RealmsRealmIdSettingsRouteRoute
+    }
+    '/realms/$realmId/settings/invitations': {
+      id: '/realms/$realmId/settings/invitations'
+      path: '/invitations'
+      fullPath: '/realms/$realmId/settings/invitations'
+      preLoaderRoute: typeof RealmsRealmIdSettingsInvitationsRouteImport
+      parentRoute: typeof RealmsRealmIdSettingsRouteRoute
+    }
+    '/realms/$realmId/settings/notifications': {
+      id: '/realms/$realmId/settings/notifications'
+      path: '/notifications'
+      fullPath: '/realms/$realmId/settings/notifications'
+      preLoaderRoute: typeof RealmsRealmIdSettingsNotificationsRouteImport
+      parentRoute: typeof RealmsRealmIdSettingsRouteRoute
     }
     '/realms/$realmId/households/$householdId/': {
       id: '/realms/$realmId/households/$householdId/'
@@ -680,6 +798,30 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface RealmsRealmIdSettingsRouteRouteChildren {
+  RealmsRealmIdSettingsAdmissionsRoute: typeof RealmsRealmIdSettingsAdmissionsRoute
+  RealmsRealmIdSettingsGeneralRoute: typeof RealmsRealmIdSettingsGeneralRoute
+  RealmsRealmIdSettingsInvitationsRoute: typeof RealmsRealmIdSettingsInvitationsRoute
+  RealmsRealmIdSettingsNotificationsRoute: typeof RealmsRealmIdSettingsNotificationsRoute
+  RealmsRealmIdSettingsIndexRoute: typeof RealmsRealmIdSettingsIndexRoute
+}
+
+const RealmsRealmIdSettingsRouteRouteChildren: RealmsRealmIdSettingsRouteRouteChildren =
+  {
+    RealmsRealmIdSettingsAdmissionsRoute: RealmsRealmIdSettingsAdmissionsRoute,
+    RealmsRealmIdSettingsGeneralRoute: RealmsRealmIdSettingsGeneralRoute,
+    RealmsRealmIdSettingsInvitationsRoute:
+      RealmsRealmIdSettingsInvitationsRoute,
+    RealmsRealmIdSettingsNotificationsRoute:
+      RealmsRealmIdSettingsNotificationsRoute,
+    RealmsRealmIdSettingsIndexRoute: RealmsRealmIdSettingsIndexRoute,
+  }
+
+const RealmsRealmIdSettingsRouteRouteWithChildren =
+  RealmsRealmIdSettingsRouteRoute._addFileChildren(
+    RealmsRealmIdSettingsRouteRouteChildren,
+  )
+
 interface RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdRouteRouteChildren {
   RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdToReviewRoute
   RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute: typeof RealmsRealmIdHouseholdsHouseholdIdAccountsAccountIdTransactionsRoute
@@ -774,12 +916,14 @@ const RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren =
   )
 
 interface RealmsRealmIdRouteRouteChildren {
+  RealmsRealmIdSettingsRouteRoute: typeof RealmsRealmIdSettingsRouteRouteWithChildren
   RealmsRealmIdIndexRoute: typeof RealmsRealmIdIndexRoute
   RealmsRealmIdHouseholdsHouseholdIdRouteRoute: typeof RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren
   RealmsRealmIdHouseholdsNewRoute: typeof RealmsRealmIdHouseholdsNewRoute
 }
 
 const RealmsRealmIdRouteRouteChildren: RealmsRealmIdRouteRouteChildren = {
+  RealmsRealmIdSettingsRouteRoute: RealmsRealmIdSettingsRouteRouteWithChildren,
   RealmsRealmIdIndexRoute: RealmsRealmIdIndexRoute,
   RealmsRealmIdHouseholdsHouseholdIdRouteRoute:
     RealmsRealmIdHouseholdsHouseholdIdRouteRouteWithChildren,

@@ -11,9 +11,9 @@ import { Button } from "./ui/button";
  * default (polite) priority: a high-priority one puts `aria-hidden` on a
  * focusable element (Base UI #5659).
  */
-export function Toaster({ children }: { children: ReactNode }) {
+export function Toaster({ children, manager }: { children: ReactNode; manager?: ToastManager }) {
   return (
-    <Toast.Provider>
+    <Toast.Provider {...(manager === undefined ? {} : { toastManager: manager })}>
       {children}
       <Toast.Portal>
         <Toast.Viewport className="fixed right-4 bottom-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
@@ -23,6 +23,12 @@ export function Toaster({ children }: { children: ReactNode }) {
     </Toast.Provider>
   );
 }
+
+/** Adds toasts from outside React, such as the app-wide API error handler (src/app/app.tsx). */
+export type ToastManager = ReturnType<typeof Toast.createToastManager>;
+
+/** A manager for `Toaster`'s `manager`, whose `add` shows a toast from anywhere. */
+export const createToastManager = (): ToastManager => Toast.createToastManager();
 
 /** A way on from a toast, as a button. */
 export interface ToastAction {

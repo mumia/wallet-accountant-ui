@@ -15,20 +15,12 @@ import { useApi } from "../../api/context";
 import { errorStatus } from "../../api/problem";
 import { useAccountLabels } from "../../components/account-labels";
 import { useOpenAddAccount } from "../../components/add-account";
-import { MainProvided } from "../../components/main-landmark";
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarProvider,
-  SidebarTrigger,
   useSidebar,
 } from "../../components/ui/sidebar";
 import { toReviewCount } from "../../lib/account-months";
@@ -36,9 +28,8 @@ import { saveLastLocation } from "../../lib/last-location";
 import { notificationsInterval } from "../../lib/notifications";
 import { HouseholdSwitcher } from "./household-switcher";
 import { NotAMemberError } from "./not-a-member";
-import { RealmRow } from "../../components/realm-row";
 import { NotificationsBell } from "./notifications-bell";
-import { UserMenu } from "./user-menu";
+import { ShellFrame } from "./shell-frame";
 import { useRealmId } from "../../lib/realm-id";
 
 /**
@@ -78,122 +69,93 @@ export function HouseholdShell({
   }, [realmId, householdId]);
 
   return (
-    <SidebarProvider>
-      <Sidebar>
-        <SidebarHeader>
-          <SidebarRealmRow />
-          <div className="flex items-center gap-1">
-            <HouseholdSwitcher current={household} households={households.items} />
-            <NotificationsBell householdId={householdId} />
-          </div>
-        </SidebarHeader>
-        <SidebarContent>
-          <nav aria-label={t("navigation")}>
-            <SidebarGroup>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <NavLink
-                    to="/realms/$realmId/households/$householdId"
-                    householdId={householdId}
-                    icon={<LayoutListIcon aria-hidden="true" />}
-                  >
-                    {t("overview")}
-                  </NavLink>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroup>
-            <AccountsGroup householdId={householdId} />
-            <SidebarGroup>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <NavLink
-                    to="/realms/$realmId/households/$householdId/categories"
-                    householdId={householdId}
-                    icon={<FolderTreeIcon aria-hidden="true" />}
-                  >
-                    {t("categories")}
-                  </NavLink>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  {/* The Rule form's pages are under Rules too. */}
-                  <NavLink
-                    to="/realms/$realmId/households/$householdId/rules"
-                    householdId={householdId}
-                    icon={<ListChecksIcon aria-hidden="true" />}
-                    fuzzy
-                  >
-                    {t("rules")}
-                  </NavLink>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <NavLink
-                    to="/realms/$realmId/households/$householdId/budgets"
-                    householdId={householdId}
-                    icon={<PiggyBankIcon aria-hidden="true" />}
-                  >
-                    {t("budgets")}
-                  </NavLink>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  {/* Adding one is under Scheduled too. */}
-                  <NavLink
-                    to="/realms/$realmId/households/$householdId/scheduled"
-                    householdId={householdId}
-                    icon={<CalendarClockIcon aria-hidden="true" />}
-                    fuzzy
-                    badge={<OverdueCount householdId={householdId} />}
-                  >
-                    {t("scheduled")}
-                  </NavLink>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroup>
-            <SidebarGroup>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <NavLink
-                    to="/realms/$realmId/households/$householdId/members"
-                    householdId={householdId}
-                    icon={<UsersIcon aria-hidden="true" />}
-                  >
-                    {t("members")}
-                  </NavLink>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroup>
-          </nav>
-        </SidebarContent>
-        <SidebarFooter>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <UserMenu />
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarFooter>
-      </Sidebar>
-      <SidebarInset>
-        <header className="flex h-12 items-center gap-2 border-b px-4">
-          <SidebarTrigger />
-          <span className="truncate font-medium md:hidden">{household.name}</span>
-        </header>
-        <div className="flex-1 p-4 md:p-6">
-          <MainProvided>{children}</MainProvided>
+    <ShellFrame
+      header={
+        <div className="flex items-center gap-1">
+          <HouseholdSwitcher current={household} households={households.items} />
+          <NotificationsBell householdId={householdId} />
         </div>
-      </SidebarInset>
-    </SidebarProvider>
-  );
-}
-
-/** The Realm row in the sidebar, which closes the drawer when it switches Realms. */
-function SidebarRealmRow() {
-  const { setOpenMobile } = useSidebar();
-  return (
-    <RealmRow
-      className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-      onSwitch={() => {
-        setOpenMobile(false);
-      }}
-    />
+      }
+      nav={
+        <nav aria-label={t("navigation")}>
+          <SidebarGroup>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <NavLink
+                  to="/realms/$realmId/households/$householdId"
+                  householdId={householdId}
+                  icon={<LayoutListIcon aria-hidden="true" />}
+                >
+                  {t("overview")}
+                </NavLink>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+          <AccountsGroup householdId={householdId} />
+          <SidebarGroup>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <NavLink
+                  to="/realms/$realmId/households/$householdId/categories"
+                  householdId={householdId}
+                  icon={<FolderTreeIcon aria-hidden="true" />}
+                >
+                  {t("categories")}
+                </NavLink>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                {/* The Rule form's pages are under Rules too. */}
+                <NavLink
+                  to="/realms/$realmId/households/$householdId/rules"
+                  householdId={householdId}
+                  icon={<ListChecksIcon aria-hidden="true" />}
+                  fuzzy
+                >
+                  {t("rules")}
+                </NavLink>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <NavLink
+                  to="/realms/$realmId/households/$householdId/budgets"
+                  householdId={householdId}
+                  icon={<PiggyBankIcon aria-hidden="true" />}
+                >
+                  {t("budgets")}
+                </NavLink>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                {/* Adding one is under Scheduled too. */}
+                <NavLink
+                  to="/realms/$realmId/households/$householdId/scheduled"
+                  householdId={householdId}
+                  icon={<CalendarClockIcon aria-hidden="true" />}
+                  fuzzy
+                  badge={<OverdueCount householdId={householdId} />}
+                >
+                  {t("scheduled")}
+                </NavLink>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+          <SidebarGroup>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <NavLink
+                  to="/realms/$realmId/households/$householdId/members"
+                  householdId={householdId}
+                  icon={<UsersIcon aria-hidden="true" />}
+                >
+                  {t("members")}
+                </NavLink>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+        </nav>
+      }
+      title={household.name}
+    >
+      {children}
+    </ShellFrame>
   );
 }
 

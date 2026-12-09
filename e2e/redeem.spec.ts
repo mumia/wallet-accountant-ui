@@ -65,9 +65,10 @@ for (const [on, scenario] of [
     await realmNameField(page).fill("The Silvas");
     await press(page, on);
 
-    // An Operator with no Household: the Realm, until Realm settings exist.
-    await expect(page).toHaveURL(founded);
-    await expect(page.getByText("You have no Households in The Silvas yet.")).toBeVisible();
+    // An Operator: Realm settings, with no Household to go back to.
+    await expect(page).toHaveURL(`${founded}/settings/general`);
+    await expect(page.getByRole("textbox", { name: "Realm name" })).toHaveValue("The Silvas");
+    await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
     await page.goto("/");
     await expect(page).toHaveURL(founded);
   });
@@ -79,11 +80,10 @@ for (const [on, scenario] of [
     await expect(page).toHaveURL(neighbours);
     await expect(realmNameField(page)).toHaveCount(0);
 
-    // Recovery makes an Operator of The Examples, who lands in its Realm.
+    // Recovery makes an Operator of The Examples, who lands in its Realm settings.
     await redeem(page, on, on === "register" ? "new-user" : "member-only", "RECOVERY-2026");
-    await expect(page).toHaveURL(
-      on === "register" ? examples : new RegExp(`${examples}/households/`),
-    );
+    await expect(page).toHaveURL(`${examples}/settings/general`);
+    await expect(page.getByRole("heading", { level: 1, name: "General" })).toBeVisible();
 
     await redeem(page, on, scenario, on === "register" ? "WELCOME-2026" : "JOIN-BEACH-2026");
     await expect(page).toHaveURL(beachHouse);

@@ -160,6 +160,12 @@ export interface MockState {
    */
   othersLeave?: boolean;
   /**
+   * An Operator demotes the mock User, from another browser, just before
+   * their next Operator-only call (`?mock-demote-me`): that call answers 403
+   * `operator-required`, and the Realm it names lists them as no Operator.
+   */
+  demotion?: boolean;
+  /**
    * Transactions are listed without `match_inseparable`, as a backend before
    * v0.17.0 lists them: an old row offers Unmatch on a Match that can't be
    * removed, which then gets 409 `match-inseparable`.
@@ -294,6 +300,15 @@ export function withRealm(
  */
 export function withoutAdmission(state: MockState, realmId: string): MockState {
   return { ...state, realms: state.realms.filter(({ id }) => id !== realmId) };
+}
+
+/**
+ * `state` with an Operator about to demote the mock User from another browser
+ * (`?mock-demote-me`, src/mocks/browser.ts): it happens at their next
+ * Operator-only call (`asOperator` in src/mocks/realm-handlers.ts).
+ */
+export function withDemotion(state: MockState): MockState {
+  return { ...state, demotion: true };
 }
 
 /** `state` with the mock User no longer a member of `householdId`, in whichever Realm. */

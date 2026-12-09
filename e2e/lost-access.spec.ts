@@ -56,3 +56,23 @@ for (const [where, path] of [
     await expectAccessible(page);
   });
 }
+
+test("demoted while in Realm settings: taken to the Realm, and told why", async ({ page }) => {
+  await page.goto(`${home}?mock-scenario=household`);
+  await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
+
+  // Another Operator demotes the User just before their next Operator-only call.
+  await page.goto(`${examples}/settings/general?mock-demote-me`);
+  await page.getByRole("textbox", { name: "Realm name" }).fill("The Silvas");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page).toHaveURL(home);
+  await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
+  await expect(page.getByText("You're no longer an Operator of this Realm.")).toBeVisible();
+  // With one Realm and no Realm settings, the Realm row has nothing to open.
+  await expect(page.getByRole("button", { name: /^Realm/ })).toHaveCount(0);
+  await expectAccessible(page);
+
+  await page.goto(`${examples}/settings/general`);
+  await expect(page).toHaveURL(home);
+});

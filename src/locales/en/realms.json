@@ -2,6 +2,34 @@
   "row": {
     "realm": "Realm",
     "realms": "Realms",
-    "operator": "Operator"
+    "operator": "Operator",
+    "settings": "Realm settings"
+  },
+  "emptyRealm": {
+    "settings": "Realm settings"
+  },
+  "settings": {
+    "title": "Realm settings",
+    "navigation": "Realm settings",
+    "general": "General",
+    "admissions": "Admissions",
+    "invitations": "Invitations",
+    "notifications": "Notifications",
+    "backTo": "Back to {{household}}",
+    "noLongerOperator": "You're no longer an Operator of this Realm.",
+    "placeholder": "This section is on its way."
+  },
+  "general": {
+    "title": "General",
+    "name": "Realm name",
+    "nameRequired": "Give the Realm a name",
+    "nameTooLong": "A Realm's name has at most 200 characters",
+    "save": "Save",
+    "saving": "Saving…",
+    "renamed": "Realm renamed",
+    "realmId": "Realm ID",
+    "copyRealmId": "Copy Realm ID",
+    "copied": "Copied.",
+    "realmIdHelp": "If every Operator loses their sign-in, whoever runs this deployment needs this ID to recover the Realm with bootstrap --realm."
   }
 }

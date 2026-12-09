@@ -12,10 +12,12 @@ import { FirstRunCard } from "./first-run-card";
 /**
  * A Realm with no Households of the User's (realms spec, "Routes"): they're
  * offered to create one, under the Realm row, which names the Realm and
- * switches to another. The Realm's layout route has read the Realm.
+ * switches to another; an Operator is offered Realm settings too. The Realm's
+ * layout route has read the Realm.
  */
 export function EmptyRealmPage() {
   const { t } = useTranslation("firstRun");
+  const { t: tRealms } = useTranslation("realms");
   const { api } = useApi();
   const realmId = useRealmId();
   const { data: realm } = api.useSuspenseQuery("get", "/realms/{realm_id}", {
@@ -32,9 +34,24 @@ export function EmptyRealmPage() {
       description={t("emptyRealm.description", { realm: realm.name })}
       above={<RealmRow />}
     >
-      <Link to="/realms/$realmId/households/new" params={{ realmId }} className={buttonVariants()}>
-        {t("emptyRealm.create")}
-      </Link>
+      <div className="flex flex-wrap gap-2">
+        <Link
+          to="/realms/$realmId/households/new"
+          params={{ realmId }}
+          className={buttonVariants()}
+        >
+          {t("emptyRealm.create")}
+        </Link>
+        {realm.is_operator && (
+          <Link
+            to="/realms/$realmId/settings/general"
+            params={{ realmId }}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {tRealms("emptyRealm.settings")}
+          </Link>
+        )}
+      </div>
     </FirstRunCard>
   );
 }

@@ -22,6 +22,8 @@
 // path (`/realms/<ID>/…`), as an Operator would from another browser; with no
 // Realm left, they are Unregistered and every call under a Realm answers 403
 // `registration-required`.
+// `?mock-demote-me` has an Operator demote the User from another browser just
+// before their next Operator-only call, which answers 403 `operator-required`.
 // `?mock-others-leave` has the other members of a Household leave just before
 // the User's next Remove or Leave in it: Remove gets 404, Leave 409 last-member.
 // `?mock-old-rows` lists Transactions without `match_inseparable`, as a backend
@@ -37,6 +39,7 @@ import {
   isScenario,
   withHistory,
   withInvitation,
+  withDemotion,
   withMember,
   withoutAdmission,
 } from "./db";
@@ -85,6 +88,7 @@ const memberParameter = "mock-member";
 const removalParameter = "mock-remove-me";
 const invitationParameter = "mock-invitation";
 const revocationParameter = "mock-revoke-me";
+const demotionParameter = "mock-demote-me";
 const othersLeaveParameter = "mock-others-leave";
 const historyParameter = "mock-history";
 const oldRowsParameter = "mock-old-rows";
@@ -138,6 +142,11 @@ export async function startMockApi(): Promise<void> {
       db.write(withoutAdmission(db.read(), decodeURIComponent(realmId)));
     }
     url.searchParams.delete(revocationParameter);
+    window.history.replaceState(window.history.state, "", url);
+  }
+  if (url.searchParams.has(demotionParameter)) {
+    db.write(withDemotion(db.read()));
+    url.searchParams.delete(demotionParameter);
     window.history.replaceState(window.history.state, "", url);
   }
   const history = Number(url.searchParams.get(historyParameter) ?? "0");

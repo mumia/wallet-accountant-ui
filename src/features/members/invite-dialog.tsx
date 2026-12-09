@@ -1,10 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CopyIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/context";
 import type { components } from "../../api/schema.gen";
+import { CopyField, useCopiedStatus } from "../../components/copy-field";
 import { FormAlert } from "../../components/form-alert";
 import { Button } from "../../components/ui/button";
 import {
@@ -16,8 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { Field, FieldGroup, FieldLabel } from "../../components/ui/field";
-import { Input } from "../../components/ui/input";
+import { FieldGroup } from "../../components/ui/field";
 import { invitationLink } from "../../lib/invitation-link";
 import { dateAndTime } from "./invitation-dates";
 import { useRealmId } from "../../lib/realm-id";
@@ -134,23 +132,7 @@ export function InviteDialog({
 /** Step 2: the Invitation link and the bare code, each with a copy button. */
 function IssuedCode({ invitation }: { invitation: IssuedInvitation }) {
   const { t } = useTranslation("members");
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  // Emptied first, so a second copy is announced again.
-  const announceCopied = () => {
-    setCopied(false);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      setCopied(true);
-    }, 100);
-  };
+  const [copied, announceCopied] = useCopiedStatus();
 
   return (
     <>
@@ -175,62 +157,5 @@ function IssuedCode({ invitation }: { invitation: IssuedInvitation }) {
         <DialogClose render={<Button />}>{t("invitations.inviteDialog.done")}</DialogClose>
       </DialogFooter>
     </>
-  );
-}
-
-/**
- * A read-only field with a copy button. Copying uses the Clipboard API; where
- * there is none (or it refuses), the field's text is selected instead, for the
- * User to copy by hand.
- */
-export function CopyField({
-  label,
-  copyLabel,
-  value,
-  onCopied,
-}: {
-  label: string;
-  copyLabel: string;
-  value: string;
-  onCopied: () => void;
-}) {
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const select = () => {
-    input.current?.focus();
-    input.current?.select();
-  };
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className="flex gap-2">
-        <Input
-          id={id}
-          ref={input}
-          readOnly
-          value={value}
-          className="font-mono"
-          onFocus={(event) => {
-            event.currentTarget.select();
-          }}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            // Missing outside a secure context, whatever the DOM types say.
-            const { clipboard } = navigator as Partial<Navigator>;
-            if (clipboard === undefined) {
-              select();
-              return;
-            }
-            clipboard.writeText(value).then(onCopied, select);
-          }}
-        >
-          <CopyIcon aria-hidden="true" />
-          {copyLabel}
-        </Button>
-      </div>
-    </Field>
   );
 }

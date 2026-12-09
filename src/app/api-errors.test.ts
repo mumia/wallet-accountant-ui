@@ -10,13 +10,27 @@ const registrationRequired: Problem = {
   status: 403,
 };
 
+const operatorRequired: Problem = {
+  type: "/problems/operator-required",
+  title: "Operator required",
+  status: 403,
+};
+
 function actionsAt(pathname: string) {
   const toRegister = vi.fn<() => void>();
-  const actions: ApiErrorActions = { pathname: () => pathname, toRegister };
-  return { actions, toRegister };
+  const refreshRealms = vi.fn<() => void>();
+  const leaveRealmSettings = vi.fn<(realmId: string) => void>();
+  const actions: ApiErrorActions = {
+    pathname: () => pathname,
+    toRegister,
+    refreshRealms,
+    leaveRealmSettings,
+  };
+  return { actions, toRegister, refreshRealms, leaveRealmSettings };
 }
 
-const realm = "/realms/0190f5f2-7c00-7000-8000-000000000a01";
+const realmId = "0190f5f2-7c00-7000-8000-000000000a01";
+const realm = `/realms/${realmId}`;
 const inAHousehold = `${realm}/households/0190f5f2-7c00-7000-8000-000000000001`;
 
 describe("handleApiError", () => {
@@ -32,7 +46,7 @@ describe("handleApiError", () => {
   );
 
   it.each([
-    ["another 403", { ...registrationRequired, type: "/problems/operator-required" }],
+    ["another 403", { ...registrationRequired, type: "/problems/forbidden" }],
     ["a 404", { type: "about:blank", title: "Not Found", status: 404 }],
     ["registration-required with another status", { ...registrationRequired, status: 409 }],
     ["a network error", new TypeError("Failed to fetch")],
@@ -55,6 +69,46 @@ describe("handleApiError", () => {
       expect(toRegister).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("handleApiError and the Operator role", () => {
+  it.each([`${realm}/settings/general`, `${realm}/settings/admissions`, `${realm}/settings`])(
+    "takes a demoted Operator at %s out of Realm settings, to the Realm, with the Realms read again",
+    (pathname) => {
+      const { actions, refreshRealms, leaveRealmSettings, toRegister } = actionsAt(pathname);
+
+      handleApiError(operatorRequired, actions);
+
+      expect(refreshRealms).toHaveBeenCalledOnce();
+      expect(leaveRealmSettings).toHaveBeenCalledExactlyOnceWith(realmId);
+      expect(toRegister).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([inAHousehold, realm, "/"])(
+    "outside Realm settings (%s), only reads the Realms again",
+    (pathname) => {
+      const { actions, refreshRealms, leaveRealmSettings } = actionsAt(pathname);
+
+      handleApiError(operatorRequired, actions);
+
+      expect(refreshRealms).toHaveBeenCalledOnce();
+      expect(leaveRealmSettings).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves any other failure in Realm settings to the screen", () => {
+    const { actions, refreshRealms, leaveRealmSettings } = actionsAt(`${realm}/settings/general`);
+
+    handleApiError(
+      { type: "/problems/invalid-realm", title: "Invalid Realm", status: 422 },
+      actions,
+    );
+    handleApiError({ ...operatorRequired, status: 409 }, actions);
+
+    expect(refreshRealms).not.toHaveBeenCalled();
+    expect(leaveRealmSettings).not.toHaveBeenCalled();
+  });
 });
 
 describe("the query client", () => {

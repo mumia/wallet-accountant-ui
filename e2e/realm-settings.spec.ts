@@ -1,0 +1,149 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { expectAccessible, menuOpen } from "./axe";
+
+// Realm settings (realms spec, "Realm settings"), Operators only. Every
+// scenario's Realm, "The Examples", holds Home and Cabin, and the User is its
+// Operator; `member-only` is admitted to it as no Operator; `multi-realm` is
+// also admitted to "The Neighbours" (Flat), as no Operator.
+const examplesId = "0190f5f2-7c00-7000-8000-000000000a01";
+const examples = `/realms/${examplesId}`;
+const neighbours = "/realms/0190f5f2-7c00-7000-8000-000000000a02";
+const home = `${examples}/households/0190f5f2-7c00-7000-8000-000000000001`;
+const cabin = `${examples}/households/0190f5f2-7c00-7000-8000-000000000002`;
+const flat = `${neighbours}/households/0190f5f2-7c00-7000-8000-000000000004`;
+const general = `${examples}/settings/general`;
+
+const sidebar = (page: Page) => page.locator("[data-slot=sidebar]");
+const realmRow = (page: Page) => page.getByRole("button", { name: /^Realm/ });
+const settingsNav = (page: Page) => page.getByRole("navigation", { name: "Realm settings" });
+const nameField = (page: Page) => page.getByRole("textbox", { name: "Realm name" });
+
+test("an Operator opens Realm settings from the Realm row, in the same shell", async ({ page }) => {
+  await page.goto(`${cabin}?mock-scenario=household`);
+
+  // One Realm: the row opens only for Realm settings.
+  await realmRow(page).click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(0);
+  await expectAccessible(page, menuOpen);
+  await page.getByRole("menuitem", { name: "Realm settings" }).click();
+
+  await expect(page).toHaveURL(general);
+  await expect(page.getByRole("heading", { level: 1, name: "General" })).toBeVisible();
+  await expect(settingsNav(page).getByRole("link")).toHaveText([
+    "General",
+    "Admissions",
+    "Invitations",
+    "Notifications",
+    "Back to Cabin",
+  ]);
+  await expect(settingsNav(page).getByRole("link", { name: "General" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("navigation", { name: "Household" })).toHaveCount(0);
+  // The header stays: the Realm row, the Household switcher, the bell.
+  await expect(page.getByRole("button", { name: /^Household/ })).toContainText("Cabin");
+  await expect(sidebar(page).getByRole("button", { name: /^Notifications/ })).toBeVisible();
+  await expectAccessible(page);
+
+  for (const section of ["Admissions", "Invitations", "Notifications"]) {
+    await settingsNav(page).getByRole("link", { name: section }).click();
+    await expect(page).toHaveURL(`${examples}/settings/${section.toLowerCase()}`);
+    await expect(page.getByRole("heading", { level: 1, name: section })).toBeVisible();
+  }
+
+  await settingsNav(page).getByRole("link", { name: "Back to Cabin" }).click();
+  await expect(page).toHaveURL(cabin);
+  await expect(page.getByRole("navigation", { name: "Household" })).toBeVisible();
+});
+
+test("/settings opens General", async ({ page }) => {
+  await page.goto(`${examples}/settings?mock-scenario=household`);
+
+  await expect(page).toHaveURL(general);
+  await expect(page.getByRole("heading", { level: 1, name: "General" })).toBeVisible();
+});
+
+test("with two Realms, Realm settings is offered for the Realm the User is an Operator of", async ({
+  page,
+}) => {
+  await page.goto(`${cabin}?mock-scenario=multi-realm`);
+  await realmRow(page).click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(2);
+  await expect(page.getByRole("menuitem", { name: "Realm settings" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.goto(flat);
+  await realmRow(page).click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(2);
+  await expect(page.getByRole("menuitem", { name: "Realm settings" })).toHaveCount(0);
+});
+
+test("an Operator's empty Realm links to Realm settings, with no Household to go back to", async ({
+  page,
+}) => {
+  await page.goto(`${examples}?mock-scenario=registered`);
+
+  await page.getByRole("link", { name: "Realm settings" }).click();
+
+  await expect(page).toHaveURL(general);
+  await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Household/ })).toHaveCount(0);
+});
+
+test("someone admitted who isn't an Operator can't reach Realm settings, even by its address", async ({
+  page,
+}) => {
+  await page.goto(`${home}?mock-scenario=member-only`);
+  await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
+  // One Realm, no Realm settings: nothing to open.
+  await expect(realmRow(page)).toHaveCount(0);
+
+  for (const section of ["general", "admissions", "invitations", "notifications"]) {
+    await page.goto(`${examples}/settings/${section}`);
+    await expect(page).toHaveURL(home);
+    await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
+  }
+
+  await page.goto(`${neighbours}/settings/general`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "You're no longer admitted to this Realm" }),
+  ).toBeVisible();
+});
+
+test("an Operator renames the Realm, and the Realm row follows", async ({ page }) => {
+  await page.goto(`${general}?mock-scenario=household`);
+  await expect(nameField(page)).toHaveValue("The Examples");
+
+  // A name of only spaces is the backend's `invalid-realm`, on the field.
+  await nameField(page).fill("   ");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(nameField(page)).toHaveAccessibleDescription(/The Realm's name must not be blank\./);
+  await expect(nameField(page)).toHaveAttribute("aria-invalid", "true");
+  await expectAccessible(page);
+
+  await nameField(page).fill("The Silvas");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(sidebar(page).getByText("The Silvas", { exact: true })).toBeVisible();
+  await expect(nameField(page)).toHaveAttribute("aria-invalid", "false");
+  await page.reload();
+  await expect(nameField(page)).toHaveValue("The Silvas");
+  await expect(sidebar(page).getByText("The Silvas", { exact: true })).toBeVisible();
+});
+
+test("an Operator copies the Realm ID, told what it's for", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(`${general}?mock-scenario=household`);
+
+  const id = page.getByRole("textbox", { name: "Realm ID" });
+  await expect(id).toHaveValue(examplesId);
+  await expect(id).toHaveAttribute("readonly");
+  await expect(id).toHaveAccessibleDescription(/bootstrap --realm/);
+
+  await page.getByRole("button", { name: "Copy Realm ID" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(examplesId);
+});

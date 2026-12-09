@@ -30,9 +30,9 @@ describe("where a redemption lands", () => {
     expect(readLastLocation()).toEqual({ lastRealmId: "r-1", householdByRealm: {} });
   });
 
-  it("lands an Operator made by a bootstrap or recovery code in the Realm, until Realm settings exist", () => {
+  it("lands an Operator made by a bootstrap or recovery code in Realm settings", () => {
     expect(landAfterRedemption({ realm: realm(true) })).toEqual({
-      to: "/realms/$realmId",
+      to: "/realms/$realmId/settings/general",
       params: { realmId: "r-1" },
     });
     expect(readLastLocation()).toEqual({ lastRealmId: "r-1", householdByRealm: {} });

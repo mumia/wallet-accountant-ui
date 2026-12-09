@@ -27,7 +27,8 @@ async function switchHousehold(page: Page, name: string) {
 test("with one Realm, the sidebar names it above the Household, with nothing to open", async ({
   page,
 }) => {
-  await page.goto(`${home}?mock-scenario=household`);
+  // Not an Operator, so no Realm settings either (e2e/realm-settings.spec.ts).
+  await page.goto(`${home}?mock-scenario=member-only`);
 
   await expect(sidebar(page).getByText("The Examples", { exact: true })).toBeVisible();
   await expect(realmSwitcher(page)).toHaveCount(0);
@@ -71,7 +72,11 @@ test("a Realm with no Households of the User's is named on its empty state", asy
 
   await expect(page.getByRole("heading", { level: 1, name: "No Households yet" })).toBeVisible();
   await expect(page.getByRole("main").getByText("The Examples", { exact: true })).toBeVisible();
-  await expect(realmSwitcher(page)).toHaveCount(0);
+  // One Realm: its Operator's row opens only for Realm settings (e2e/realm-settings.spec.ts).
+  await realmSwitcher(page).click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Realm settings" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expectAccessible(page);
 });
 

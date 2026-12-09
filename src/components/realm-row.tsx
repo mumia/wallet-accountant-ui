@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDownIcon } from "lucide-react";
+import { ChevronsUpDownIcon, SettingsIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "cn";
@@ -8,9 +8,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { useRealmId } from "../lib/realm-id";
@@ -19,7 +21,9 @@ import { useRealmId } from "../lib/realm-id";
  * The Realm row (realms spec, "The Realm row and the switcher"): the current
  * Realm's name, always. With two or more Realms it opens a dropdown of them,
  * Operator ones marked, the current one checked; choosing one goes to that
- * Realm, whose index opens its last or first Household.
+ * Realm, whose index opens its last or first Household. For an Operator of
+ * the current Realm it also offers Realm settings, so it opens for them even
+ * with one Realm.
  *
  * Used in the sidebar header, above the Household switcher, and on a Realm
  * with no Households. `onSwitch` runs before leaving (the drawer closes).
@@ -43,8 +47,8 @@ export function RealmRow({
   });
   // The list names the Realm; a list read before an Admission falls back on the Realm itself.
   const current = realms.items.find(({ id }) => id === realmId) ?? realm;
-  // Ticket 06 adds Realm settings for Operators, which makes the row open for them too.
   const switchable = realms.items.length >= 2;
+  const operator = current.is_operator;
 
   const label = (
     <span className="grid min-w-0 flex-1 text-left leading-tight">
@@ -54,7 +58,7 @@ export function RealmRow({
   );
   const row = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm";
 
-  if (!switchable) {
+  if (!switchable && !operator) {
     return <div className={cn(row, className)}>{label}</div>;
   }
 
@@ -71,28 +75,43 @@ export function RealmRow({
         <ChevronsUpDownIcon aria-hidden="true" className="ml-auto size-4 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-60">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t("row.realms")}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={realmId}
-            onValueChange={(id: string) => {
+        {switchable && (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("row.realms")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={realmId}
+              onValueChange={(id: string) => {
+                onSwitch?.();
+                void navigate({ to: "/realms/$realmId", params: { realmId: id } });
+              }}
+            >
+              {realms.items.map(({ id, name, is_operator }) => (
+                // The shell stays mounted across Realms, so the menu closes itself.
+                <DropdownMenuRadioItem key={id} value={id} closeOnClick>
+                  <span className="truncate">{name}</span>
+                  {is_operator && (
+                    <span className="ml-auto rounded-md border px-1.5 text-xs text-muted-foreground">
+                      {t("row.operator")}
+                    </span>
+                  )}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+        )}
+        {switchable && operator && <DropdownMenuSeparator />}
+        {operator && (
+          <DropdownMenuItem
+            onClick={() => {
               onSwitch?.();
-              void navigate({ to: "/realms/$realmId", params: { realmId: id } });
+              void navigate({ to: "/realms/$realmId/settings/general", params: { realmId } });
             }}
           >
-            {realms.items.map(({ id, name, is_operator }) => (
-              // The shell stays mounted across Realms, so the menu closes itself.
-              <DropdownMenuRadioItem key={id} value={id} closeOnClick>
-                <span className="truncate">{name}</span>
-                {is_operator && (
-                  <span className="ml-auto rounded-md border px-1.5 text-xs text-muted-foreground">
-                    {t("row.operator")}
-                  </span>
-                )}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
+            <SettingsIcon aria-hidden="true" />
+            {t("row.settings")}
+            {/* Ticket 09: the unread Realm Notification count goes here, ml-auto. */}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
