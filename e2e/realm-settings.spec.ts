@@ -80,7 +80,7 @@ test("with two Realms, Realm settings is offered for the Realm the User is an Op
   await expect(page.getByRole("menuitem", { name: "Realm settings" })).toHaveCount(0);
 });
 
-test("an Operator's empty Realm links to Realm settings, with no Household to go back to", async ({
+test("an Operator's empty Realm links to Realm settings, which links to Create Household", async ({
   page,
 }) => {
   await page.goto(`${examples}?mock-scenario=registered`);
@@ -90,6 +90,9 @@ test("an Operator's empty Realm links to Realm settings, with no Household to go
   await expect(page).toHaveURL(general);
   await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Household/ })).toHaveCount(0);
+
+  await settingsNav(page).getByRole("link", { name: "Create Household" }).click();
+  await expect(page).toHaveURL(`${examples}/households/new`);
 });
 
 test("someone admitted who isn't an Operator can't reach Realm settings, even by its address", async ({

@@ -65,10 +65,12 @@ for (const [on, scenario] of [
     await realmNameField(page).fill("The Silvas");
     await press(page, on);
 
-    // An Operator: Realm settings, with no Household to go back to.
+    // An Operator: Realm settings, with no Household to go back to, but one to create.
     await expect(page).toHaveURL(`${founded}/settings/general`);
     await expect(page.getByRole("textbox", { name: "Realm name" })).toHaveValue("The Silvas");
     await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
+    await page.getByRole("link", { name: "Create Household" }).click();
+    await expect(page).toHaveURL(`${founded}/households/new`);
     await page.goto("/");
     await expect(page).toHaveURL(founded);
   });
