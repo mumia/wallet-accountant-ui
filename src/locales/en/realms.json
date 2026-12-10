@@ -16,6 +16,7 @@
     "invitations": "Invitations",
     "notifications": "Notifications",
     "backTo": "Back to {{household}}",
+    "createHousehold": "Create Household",
     "noLongerOperator": "You're no longer an Operator of this Realm."
   },
   "general": {

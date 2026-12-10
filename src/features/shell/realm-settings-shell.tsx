@@ -1,5 +1,12 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { ArrowLeftIcon, BellIcon, MailIcon, SettingsIcon, UserCheckIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  BellIcon,
+  MailIcon,
+  PlusIcon,
+  SettingsIcon,
+  UserCheckIcon,
+} from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -29,7 +36,8 @@ export type RealmSettingsSection =
  * Realm settings' shell (realms spec, "Realm settings: Same shell"): the
  * sidebar header stays (the Realm row, and the Household switcher and bell of
  * the Realm's last Household), and the nav lists the sections instead of the
- * Household's, with **Back to {Household}** when there's one to go back to.
+ * Household's, with **Back to {Household}** when there's one to go back to,
+ * else **Create Household**, so a new Realm's Operator can leave settings.
  * The settings route has read the Realm's Households and checked the User is
  * an Operator.
  */
@@ -103,17 +111,19 @@ export function RealmSettingsShell({ children }: { children: ReactNode }) {
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroup>
-          {household !== undefined && (
-            <SidebarGroup>
-              <SidebarMenu>
-                <SidebarMenuItem>
+          <SidebarGroup>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                {household === undefined ? (
+                  <CreateHouseholdLink>{t("settings.createHousehold")}</CreateHouseholdLink>
+                ) : (
                   <BackLink householdId={household.household_id}>
                     {t("settings.backTo", { household: household.name })}
                   </BackLink>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroup>
-          )}
+                )}
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
         </nav>
       }
       title={t("settings.title")}
@@ -175,6 +185,27 @@ function BackLink({ householdId, children }: { householdId: string; children: Re
     >
       <ArrowLeftIcon aria-hidden="true" />
       <span className="truncate">{children}</span>
+    </SidebarMenuButton>
+  );
+}
+
+function CreateHouseholdLink({ children }: { children: ReactNode }) {
+  const realmId = useRealmId();
+  const { setOpenMobile } = useSidebar();
+  return (
+    <SidebarMenuButton
+      render={
+        <Link
+          to="/realms/$realmId/households/new"
+          params={{ realmId }}
+          onClick={() => {
+            setOpenMobile(false);
+          }}
+        />
+      }
+    >
+      <PlusIcon aria-hidden="true" />
+      <span>{children}</span>
     </SidebarMenuButton>
   );
 }
